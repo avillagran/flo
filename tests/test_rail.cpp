@@ -219,6 +219,13 @@ TEST(saved_addresses_meet_connected_locations) {
     CHECK(share_holds_uri(smb, "smb://nas/fotos/2026"));
     CHECK(!share_holds_uri(smb, "smb://nas/fotos2"));
     CHECK_EQ(share_uri_of(smb, "/run/g/smb-share:server=nas,share=fotos/2026"), std::string("smb://nas/fotos/2026"));
+    // And back: a saved address to the folder under the bridge.
+    CHECK_EQ(share_local_of(s, "sftp://box/home/ana/my%20docs"),
+             std::string("/run/g/sftp:host=box,user=ana/home/ana/my docs"));
+    CHECK_EQ(share_local_of(s, "sftp://ana@box/"), std::string("/run/g/sftp:host=box,user=ana"));
+    CHECK_EQ(share_local_of(s, "sftp://box/home/../../etc"), std::string());
+    CHECK_EQ(share_local_of(s, "sftp://other/home"), std::string());
+    CHECK_EQ(share_local_of(smb, "smb://NAS/fotos/2026/"), std::string("/run/g/smb-share:server=nas,share=fotos/2026"));
     // The look of a saved location round-trips through the settings.
     const std::string d = private_dir("net-looks");
     Settings st;

@@ -61,6 +61,8 @@ std::string tilde(const std::string &path);
 // and the user's name ("\uF015 ana"); just the name without the font, or
 // with `plain` (window titles).
 std::string home_label(bool plain = false);
+// A saved location as the trail names it: its icon's glyph and its name.
+std::string location_label(const std::string &name, const std::string &icon);
 // Folio's typed paths: "~", "~/x", absolute, or relative to `cwd`.
 std::string expand_typed(const std::string &text, const std::string &cwd);
 // The system's name for a MIME type ("JPEG image").

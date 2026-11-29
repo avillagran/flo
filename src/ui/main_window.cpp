@@ -15,6 +15,7 @@
 #include "ui/app.h"
 #include "ui/commands.h"
 #include "ui/connect_dialog.h"
+#include "ui/location_dialog.h"
 #include "ui/details.h"
 #include "ui/favorites.h"
 #include "ui/operation_bar.h"
@@ -45,42 +46,6 @@
 #include <fstream>
 
 namespace flo::ui {
-
-// What a saved network location can look like in the rail: icons of the
-// toolkit's set and the theme's own colors, so they follow the theme.
-static const struct {
-    const char *icon, *label;
-} kLookIcons[] = {{"globe", "Globe"},       {"server", "Server"},     {"cloud", "Cloud"},
-                  {"laptop", "Laptop"},     {"monitor", "Computer"},  {"database", "Database"},
-                  {"terminal", "Terminal"}, {"folder", "Folder"},     {"archive", "Archive"},
-                  {"code", "Code"},         {"home", "Home"},         {"lock", "Lock"}};
-static const struct {
-    const char *name, *label;
-} kLookColors[] = {{"accent", "Accent"}, {"red", "Red"},   {"orange", "Orange"}, {"yellow", "Yellow"},
-                   {"green", "Green"},   {"cyan", "Cyan"}, {"blue", "Blue"},     {"magenta", "Magenta"}};
-
-static bool look_rgb(const std::string &name, fo::Rgb &out) {
-    const fo::Theme &t = fo::theme();
-    if (name == "accent")
-        out = t.accent();
-    else if (name == "red")
-        out = t.red();
-    else if (name == "orange")
-        out = t.orange();
-    else if (name == "yellow")
-        out = t.yellow();
-    else if (name == "green")
-        out = t.green();
-    else if (name == "cyan")
-        out = t.cyan();
-    else if (name == "blue")
-        out = t.blue();
-    else if (name == "magenta")
-        out = t.magenta();
-    else
-        return false;
-    return true;
-}
 
 // The connected location a rail row stands for: its folder, a tailnet
 // machine's SFTP mount, or the one holding a saved address.
@@ -1667,15 +1632,24 @@ void MainWindow::change_view() {
 std::string MainWindow::place_for(const std::string &folder) const {
     if (is_virtual_folder(folder))
         return folder;
-    std::string best;
+    std::string best, best_id;
     for (const auto &r : rail_->rows()) {
         const std::string &id = r.id;
-        if (id.empty() || id[0] != '/' || id == "/")
+        std::string path = id;
+        if (id.compare(0, 6, "mount:") == 0) {
+            // A saved location stands for its folder while it is connected.
+            path.clear();
+            if (const GvfsShare *s = share_of_row(id))
+                path = share_local_of(*s, id.substr(6));
+        }
+        if (path.empty() || path[0] != '/' || path == "/")
             continue;
-        if (path_inside(folder, id) && id.size() > best.size())
-            best = id;
+        if (path_inside(folder, path) && path.size() > best.size()) {
+            best = path;
+            best_id = id;
+        }
     }
-    return best;
+    return best_id;
 }
 
 // The rail's Favorites row opens the favorites hub (Files: Action::Bookmarks).
@@ -1716,6 +1690,10 @@ void MainWindow::rebuild_sidebar() {
     const PlacesData &pd = App::get().places();
     const auto &order = App::get().settings().rail_order;
     int cursor = rail_->cursor();
+    for (Pane *p : tabs_)
+        p->retrail();
+    if (dual_)
+        dual_->retrail();
     rail_->clear();
     // Files' rail (places_sidebar.rs): Favorites, Recents and Starred,
     // then Places (Home and the XDG folders), Bookmarks, Devices, Network
@@ -1892,26 +1870,35 @@ void MainWindow::set_location_look(const std::string &uri, const std::string &ic
 }
 
 void MainWindow::edit_location(const std::string &old_uri, const std::string &uri, const std::string &label) {
-    fo::DialogSpec s;
-    s.title = old_uri.empty() ? fo::tr("Save in the sidebar") : fo::tr("Edit the saved location");
-    s.message = fo::tr("The connection opens in the address's folder. Passwords are not saved here.");
-    s.fields = {{fo::tr("Name"), label}, {fo::tr("Address"), uri}};
-    s.buttons = {fo::tr("Cancel"), fo::tr("Save")};
-    fo::Dialog::ask(this, s, [this, old_uri](const fo::DialogAnswer &a) {
-        if (a.button != 1 || a.values.size() < 2)
-            return;
-        save_location(old_uri, a.values[1], a.values[0]);
+    App &app = App::get();
+    LocationDialog::Answer start{label, uri, "globe", ""};
+    if (const auto *look = app.settings().net_look(old_uri.empty() ? uri : old_uri)) {
+        if (!look->icon.empty())
+            start.icon = look->icon;
+        start.color = look->color;
+    }
+    // A connected location is walked to pick the folder; otherwise the
+    // address is typed.
+    const GvfsShare *share = nullptr;
+    for (const auto &s : app.places().shares)
+        if (share_holds_uri(s, uri))
+            share = &s;
+    LocationDialog::open(this, !old_uri.empty(), start, share, [this, old_uri](const LocationDialog::Answer &a) {
+        const std::string saved = save_location(old_uri, a.uri, a.name);
+        if (!saved.empty())
+            set_location_look(saved, a.icon, a.color);
     });
 }
 
-bool MainWindow::save_location(const std::string &old_uri, const std::string &address, const std::string &label) {
+std::string MainWindow::save_location(const std::string &old_uri, const std::string &address,
+                                      const std::string &label) {
     NetworkLocation loc;
     std::string why = parse_network_uri(address, loc);
     if (why.empty())
         why = places::save_remote(old_uri, loc.uri, label);
     if (!why.empty()) {
         fo::Toast::show(this, fo::tr(why.c_str()), 4, fo::Toast::Error);
-        return false;
+        return {};
     }
     App &app = App::get();
     if (!old_uri.empty() && old_uri != loc.uri) {
@@ -1925,7 +1912,7 @@ bool MainWindow::save_location(const std::string &old_uri, const std::string &ad
     }
     app.refresh_places();
     fo::Toast::show(this, old_uri.empty() ? fo::tr("Saved in the sidebar") : fo::tr("Saved location updated"), 3);
-    return true;
+    return loc.uri;
 }
 
 void MainWindow::disconnect_share(const std::string &path) {
@@ -1977,8 +1964,15 @@ void MainWindow::activate_row(const fo::SidebarRow &r) {
         connect_server();
     else if (id.compare(0, 8, "tailnet:") == 0)
         p->open_peer(id.substr(8));
-    else if (id.compare(0, 6, "mount:") == 0)
-        p->open_uri(id.substr(6));
+    else if (id.compare(0, 6, "mount:") == 0) {
+        // Already connected: straight to its folder, no new sign-in.
+        const GvfsShare *s = share_of_row(id);
+        const std::string local = s ? share_local_of(*s, id.substr(6)) : std::string();
+        if (!local.empty() && is_dir(local))
+            p->navigate(local);
+        else
+            p->open_uri(id.substr(6));
+    }
     else if (id.compare(0, 7, "volume:") == 0)
         p->mount_volume(id.substr(7));
     else

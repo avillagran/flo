@@ -146,6 +146,11 @@ std::string home_label(bool plain) {
     return std::string(fo::glyph::for_icon("home")) + "\xC2\xA0" + user;
 }
 
+std::string location_label(const std::string &name, const std::string &icon) {
+    const char *g = fo::glyph::available() ? fo::glyph::for_icon(icon) : "";
+    return *g ? std::string(g) + "\xC2\xA0" + name : name;
+}
+
 std::string expand_typed(const std::string &text, const std::string &cwd) {
     std::string t = text;
     while (!t.empty() && (t.back() == ' ' || t.back() == '\n'))

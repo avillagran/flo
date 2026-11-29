@@ -1072,6 +1072,10 @@
   "plural": false
  },
  {
+  "source": "Loading…",
+  "plural": false
+ },
+ {
   "source": "loading…",
   "plural": false
  },
@@ -1248,6 +1252,10 @@
   "plural": false
  },
  {
+  "source": "No folders inside; it opens here.",
+  "plural": false
+ },
+ {
   "source": "No matches",
   "plural": false
  },
@@ -1293,6 +1301,10 @@
  },
  {
   "source": "Not a valid type or application.",
+  "plural": false
+ },
+ {
+  "source": "Not connected: type the address, or connect first to pick the folder.",
   "plural": false
  },
  {
@@ -1396,6 +1408,10 @@
   "plural": false
  },
  {
+  "source": "Opens in",
+  "plural": false
+ },
+ {
   "source": "Orange",
   "plural": false
  },
@@ -1417,6 +1433,10 @@
  },
  {
   "source": "Password",
+  "plural": false
+ },
+ {
+  "source": "Passwords are not saved here.",
   "plural": false
  },
  {
@@ -2024,10 +2044,6 @@
   "plural": false
  },
  {
-  "source": "The connection opens in the address's folder. Passwords are not saved here.",
-  "plural": false
- },
- {
   "source": "The default couldn't be changed: %1",
   "plural": false
  },
@@ -2121,6 +2137,10 @@
  },
  {
   "source": "There's no folder %1",
+  "plural": false
+ },
+ {
+  "source": "This folder can't be read.",
   "plural": false
  },
  {

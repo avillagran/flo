@@ -130,6 +130,16 @@ Pane::Pane(MainWindow *win, int x, int y, int w, int h, const std::string &folde
     navigate(folder.empty() ? xdg::home() : folder, {}, false);
 }
 
+// Saved locations or connections changed: the trail may start elsewhere.
+void Pane::retrail() {
+    if (folder_.empty())
+        return;
+    auto before = crumbs_;
+    build_crumbs();
+    if (crumbs_ != before)
+        win_->pane_view_changed(this);
+}
+
 void Pane::relabel() {
     dismiss_->tooltip_text(fo::tr("Dismiss"));
     cancel_->copy_label(fo::tr("Cancel"));
@@ -225,6 +235,8 @@ std::string Pane::title(bool plain) const {
         return fo::tr("Trash");
     if (folder_ == xdg::home())
         return home_label(plain);
+    if (plain && crumbs_.size() == 1 && !root_plain_.empty())
+        return root_plain_;
     return crumbs_.empty() ? folder_ : crumbs_.back().first;
 }
 
@@ -451,7 +463,28 @@ void Pane::build_crumbs() {
         if (d.mounted && !d.path.empty() && d.path != "/" && path_inside(folder_, d.path) &&
             (!drive || d.path.size() > drive->path.size()))
             drive = &d;
-    if (path_inside(folder_, home)) {
+    root_plain_.clear();
+    // A saved network location is its own root, named and drawn as the
+    // sidebar shows it ("NODE" instead of "192 › home › node").
+    std::string saved, saved_label, saved_icon;
+    for (const auto &share : App::get().places().shares) {
+        if (!path_inside(folder_, share.path))
+            continue;
+        for (const auto &p : App::get().places().remote) {
+            const std::string local = share_local_of(share, p.uri);
+            if (!local.empty() && path_inside(folder_, local) && local.size() > saved.size()) {
+                saved = local;
+                saved_label = p.name;
+                const auto *look = App::get().settings().net_look(p.uri);
+                saved_icon = look && !look->icon.empty() ? look->icon : "globe";
+            }
+        }
+    }
+    if (!saved.empty()) {
+        root = saved;
+        root_label = location_label(saved_label, saved_icon);
+        root_plain_ = saved_label;
+    } else if (path_inside(folder_, home)) {
         // Inside the home folder the trail starts there, as the house and
         // the user's name: "/ › home › ana" spent room on every long path.
         root = home;

@@ -73,6 +73,9 @@ bool share_holds_uri(const GvfsShare &share, const std::string &uri);
 // The address of a folder inside a connected location: its URI plus the
 // folder's path under the bridge folder ("" when `local` is outside).
 std::string share_uri_of(const GvfsShare &share, const std::string &local);
+// The other way: where an address inside the location is under its bridge
+// folder ("" when it is elsewhere or climbs above it).
+std::string share_local_of(const GvfsShare &share, const std::string &uri);
 // The bridge folder when it exists ("" otherwise); with FLO_TEST_RUN, the
 // FLO_TEST_FAKE_GVFS fixture folder.
 std::string gvfs_dir();

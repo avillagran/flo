@@ -196,6 +196,7 @@ public:
     void show_message(const std::string &text, bool error = true);
     void dismiss_message();
     // The language changed: labels set once are set again.
+    void retrail();
     void relabel();
 
     void resize(int x, int y, int w, int h) override;
@@ -264,6 +265,7 @@ private:
     double grid_zoom_ = 1.0;
     std::vector<std::string> back_, forward_;
     std::vector<std::pair<std::string, std::string>> crumbs_; // label, path
+    std::string root_plain_; // a saved location's name when the trail starts there
     std::string pending_select_;
     // A restored tab's marks and focus, applied once its listing is complete.
     std::vector<std::string> restore_marks_;

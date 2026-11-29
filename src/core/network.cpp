@@ -3,6 +3,7 @@
 #include "core/json.h"
 #include "core/natural_sort.h"
 #include "core/process.h"
+#include "core/uri.h"
 #include "core/xdg.h"
 
 #include <algorithm>
@@ -352,6 +353,31 @@ std::string share_uri_of(const GvfsShare &share, const std::string &local) {
     if (rest.empty())
         return share.uri;
     return base + escape(rest, true);
+}
+
+std::string share_local_of(const GvfsShare &share, const std::string &uri) {
+    const std::string a = uri_key(share.uri), b = uri_key(uri);
+    if (a.empty() || b.empty() || b.compare(0, a.size(), a) != 0)
+        return {};
+    std::string rest = b.substr(a.size()), plain;
+    while (!rest.empty() && rest.back() == '/')
+        rest.pop_back();
+    if (!percent_decode(rest, plain) || plain.find('\0') != std::string::npos)
+        return {};
+    std::string local = share.path;
+    std::size_t i = 0;
+    while (i < plain.size()) {
+        std::size_t j = plain.find('/', i);
+        std::string part = plain.substr(i, j == std::string::npos ? std::string::npos : j - i);
+        if (part == "..")
+            return {}; // never above the location's folder
+        if (!part.empty() && part != ".")
+            local += "/" + part;
+        if (j == std::string::npos)
+            break;
+        i = j + 1;
+    }
+    return local;
 }
 
 std::vector<GvfsShare> scan_gvfs(const std::string &dir) {
