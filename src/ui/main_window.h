@@ -33,6 +33,7 @@ struct SidebarRow;
 
 namespace flo {
 struct Entry;
+struct GvfsShare;
 }
 
 namespace flo::ui {
@@ -192,6 +193,10 @@ private:
     // The rows of the section `row` is in that reorder, in rail order.
     std::vector<fo::SidebarRow> reorder_siblings(const fo::SidebarRow &row) const;
     void disconnect_share(const std::string &path);
+    void network_menu(const fo::SidebarRow &row, const GvfsShare *share, std::vector<fo::MenuItem> &m);
+    void edit_location(const std::string &old_uri, const std::string &uri, const std::string &label);
+    bool save_location(const std::string &old_uri, const std::string &address, const std::string &label);
+    static void set_location_look(const std::string &uri, const std::string &icon, const std::string &color);
     std::string place_for(const std::string &folder) const;
     Pane *make_pane(const std::string &folder, int view);
     void run_omnibar(const std::string &text);

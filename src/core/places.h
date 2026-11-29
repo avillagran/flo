@@ -51,7 +51,8 @@ std::vector<Bookmark> parse_bookmarks(const std::string &text);
 std::vector<Bookmark> read_bookmarks(const std::string &file = bookmarks_path());
 // Files' Bookmarks section: local, existing folders, no duplicates, in the
 // file's order (a place may be bookmarked too, as in Files).
-std::vector<Place> pinned(const std::vector<Bookmark> &bookmarks);
+// `hidden` leaves out folders the rail already shows elsewhere (Places).
+std::vector<Place> pinned(const std::vector<Bookmark> &bookmarks, const std::vector<std::string> &hidden = {});
 // Remote bookmarks (sftp://, smb://, ...), kept for GTK and listed.
 std::vector<Place> remote_bookmarks(const std::vector<Bookmark> &bookmarks);
 bool is_pinned(const std::string &path, const std::string &file = bookmarks_path());
@@ -63,7 +64,9 @@ bool unpin(const std::string &path, const std::string &file = bookmarks_path());
 // `index` among the Bookmarks section's rows (pinned(), the moved one left
 // out). Only that line moves; remote and other lines keep their places.
 // Returns "" or a sentence saying why not.
-std::string move_bookmark(const std::string &path, std::size_t index, const std::string &file = bookmarks_path());
+// `hidden` is the same list given to pinned().
+std::string move_bookmark(const std::string &path, std::size_t index, const std::string &file = bookmarks_path(),
+                          const std::vector<std::string> &hidden = {});
 // Files' favorite labels: sets the GTK label of a local bookmark ("" goes
 // back to the folder's name). The folder itself is never renamed. Returns
 // "" or a sentence saying why not (not a favorite, too long, a line break).
@@ -71,6 +74,14 @@ std::string relabel(const std::string &path, const std::string &label, const std
 // Files' default label for a new favorite: the folder's name, control
 // characters replaced, at most 96 bytes.
 std::string default_label(const std::string &path);
+// Saved network locations: remote lines of the GTK bookmarks file
+// ("sftp://box/home/ana/proj Proyecto"). The URI's path is where the
+// connection lands. With `old_uri` empty a new line is added (or the line
+// of `uri` relabelled); otherwise the line of `old_uri` is replaced in
+// place. Returns "" or a sentence saying why not.
+std::string save_remote(const std::string &old_uri, const std::string &uri, const std::string &label,
+                        const std::string &file = bookmarks_path());
+bool remove_remote(const std::string &uri, const std::string &file = bookmarks_path());
 
 // Drives from a mount table (Folio's physicalDrives): block devices that
 // aren't the system's own, the shortest mount point of each device.

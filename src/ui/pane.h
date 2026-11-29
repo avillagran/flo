@@ -72,7 +72,8 @@ public:
     bool is_dual() const { return dual_; }
     FileView *files() const; // the view holding the selection
     const std::vector<std::pair<std::string, std::string>> &crumbs() const { return crumbs_; }
-    std::string title() const;
+    // `plain`: the home folder without the Nerd Font house (window titles).
+    std::string title(bool plain = false) const;
     // Files' empty-state line for this listing (Starred and Recents have
     // their own).
     std::string empty_label() const;

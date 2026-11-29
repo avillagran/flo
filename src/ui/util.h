@@ -57,6 +57,10 @@ std::string place_icon(const std::string &icon);
 void apply_look(const Settings &s);
 // "/home/me/Pictures" -> "~/Pictures".
 std::string tilde(const std::string &path);
+// The home folder as the header and the tabs name it: the Nerd Font house
+// and the user's name ("\uF015 ana"); just the name without the font, or
+// with `plain` (window titles).
+std::string home_label(bool plain = false);
 // Folio's typed paths: "~", "~/x", absolute, or relative to `cwd`.
 std::string expand_typed(const std::string &text, const std::string &cwd);
 // The system's name for a MIME type ("JPEG image").

@@ -46,6 +46,53 @@
 
 namespace flo::ui {
 
+// What a saved network location can look like in the rail: icons of the
+// toolkit's set and the theme's own colors, so they follow the theme.
+static const struct {
+    const char *icon, *label;
+} kLookIcons[] = {{"globe", "Globe"},       {"server", "Server"},     {"cloud", "Cloud"},
+                  {"laptop", "Laptop"},     {"monitor", "Computer"},  {"database", "Database"},
+                  {"terminal", "Terminal"}, {"folder", "Folder"},     {"archive", "Archive"},
+                  {"code", "Code"},         {"home", "Home"},         {"lock", "Lock"}};
+static const struct {
+    const char *name, *label;
+} kLookColors[] = {{"accent", "Accent"}, {"red", "Red"},   {"orange", "Orange"}, {"yellow", "Yellow"},
+                   {"green", "Green"},   {"cyan", "Cyan"}, {"blue", "Blue"},     {"magenta", "Magenta"}};
+
+static bool look_rgb(const std::string &name, fo::Rgb &out) {
+    const fo::Theme &t = fo::theme();
+    if (name == "accent")
+        out = t.accent();
+    else if (name == "red")
+        out = t.red();
+    else if (name == "orange")
+        out = t.orange();
+    else if (name == "yellow")
+        out = t.yellow();
+    else if (name == "green")
+        out = t.green();
+    else if (name == "cyan")
+        out = t.cyan();
+    else if (name == "blue")
+        out = t.blue();
+    else if (name == "magenta")
+        out = t.magenta();
+    else
+        return false;
+    return true;
+}
+
+// The connected location a rail row stands for: its folder, a tailnet
+// machine's SFTP mount, or the one holding a saved address.
+static const GvfsShare *share_of_row(const std::string &id) {
+    for (const auto &s : App::get().places().shares)
+        if (s.path == id || (id.compare(0, 8, "tailnet:") == 0 && s.protocol == "SFTP" && s.title == id.substr(8)) ||
+            (id.compare(0, 6, "mount:") == 0 && share_holds_uri(s, id.substr(6))))
+            return &s;
+    return nullptr;
+}
+
+
 namespace {
 
 Pane::View view_from_settings(ViewMode m) {
@@ -214,12 +261,10 @@ MainWindow::MainWindow(int W, int H, const std::string &folder, const std::strin
     rail_->on_eject([this](const fo::SidebarRow &r) {
         std::string path = r.id;
         // Network locations disconnect (Files: Desconectar).
-        for (const auto &s : App::get().places().shares)
-            if (s.path == path || (path.compare(0, 8, "tailnet:") == 0 && s.protocol == "SFTP" &&
-                                   s.title == path.substr(8))) {
-                disconnect_share(s.path);
-                return;
-            }
+        if (const GvfsShare *s = share_of_row(path)) {
+            disconnect_share(s->path);
+            return;
+        }
         auto done = [this, path](bool ok, const std::string &, const std::string &error) {
             fo::Toast::show(this, ok ? fo::i18n::arg(fo::tr("You can remove %1 now"), path_basename(path))
                                      : (error.empty() ? fo::tr("The drive is busy") : error),
@@ -816,7 +861,7 @@ void MainWindow::pane_moved(Pane *p) {
     update_tabs();
     if (p != active_pane())
         return;
-    copy_label(("Flo \xC2\xB7 " + p->title()).c_str());
+    copy_label(("Flo \xC2\xB7 " + p->title(true)).c_str());
     rail_->set_active(place_for(p->folder()));
     details_->show_from(p);
     update_header();
@@ -1027,7 +1072,7 @@ void MainWindow::begin_filter(const std::string &text) {
 
 void MainWindow::begin_search() {
     field_mode_ = Field::Search;
-    field_->placeholder(fo::i18n::arg(fo::tr("Search %1 and below"), active_pane()->title()));
+    field_->placeholder(fo::i18n::arg(fo::tr("Search %1 and below"), active_pane()->title(true)));
     field_->set_text(active_pane()->query());
     layout();
     field_->take_focus();
@@ -1707,9 +1752,21 @@ void MainWindow::rebuild_sidebar() {
     }
     rail_->section_visible(drives_sec_, !pd.drives.empty());
     rail_->add_section(fo::tr("Network"));
-    for (const auto &p : pd.remote)
-        rail_->add_row({p.name, "globe", "mount:" + p.uri});
     std::vector<bool> shown(pd.shares.size(), false);
+    // Saved locations (remote GTK bookmarks) first, in the user's own icon
+    // and color; a connected one disconnects from its saved row.
+    for (const auto &p : pd.remote) {
+        fo::SidebarRow r(p.name, "globe", "mount:" + p.uri);
+        if (const auto *look = App::get().settings().net_look(p.uri)) {
+            if (!look->icon.empty())
+                r.icon = look->icon;
+            r.tinted = look_rgb(look->color, r.icon_color);
+        }
+        for (std::size_t k = 0; k < pd.shares.size(); ++k)
+            if (share_holds_uri(pd.shares[k], p.uri))
+                shown[k] = r.ejectable = true;
+        rail_->add_row(r);
+    }
     for (const auto &p : pd.peers) {
         fo::SidebarRow r(p.name, p.os == "linux" ? "server" : "laptop", "tailnet:" + p.host);
         // A connected machine disconnects from its own row.
@@ -1759,7 +1816,7 @@ void MainWindow::reorder_row(const fo::SidebarRow &row, int index) {
         return;
     if (row.section == marks_sec_) {
         // Bookmarks keep their order in the GTK bookmarks file.
-        std::string error = places::move_bookmark(row.id, std::size_t(index));
+        std::string error = places::move_bookmark(row.id, std::size_t(index), places::bookmarks_path(), app.place_paths());
         if (!error.empty())
             fo::Toast::show(this, fo::tr(error.c_str()), 3, fo::Toast::Error);
         app.refresh_places();
@@ -1776,6 +1833,99 @@ void MainWindow::reorder_row(const fo::SidebarRow &row, int index) {
     app.settings().rail_order = out;
     app.save_settings();
     app.refresh_places();
+}
+
+// Saved network locations: a connected one can be kept in the rail, with
+// the folder it opens in, a name, an icon and a color.
+void MainWindow::network_menu(const fo::SidebarRow &r, const GvfsShare *share, std::vector<fo::MenuItem> &m) {
+    m.push_back(fo::MenuItem::separator());
+    Pane *p = active_pane();
+    // The folder open now, when it is inside this location.
+    const std::string here = share && p ? share_uri_of(*share, p->folder()) : std::string();
+    if (r.id.compare(0, 6, "mount:") != 0) {
+        const std::string uri = here.empty() ? share->uri : here;
+        const std::string label = here.empty() || here == share->uri ? r.label : path_basename(p->folder());
+        m.push_back(fo::MenuItem(fo::tr("Save in the sidebar\xE2\x80\xA6"), "", [this, uri, label] {
+                        edit_location("", uri, label);
+                    }).with_icon("bookmark"));
+        return;
+    }
+    const std::string uri = r.id.substr(6), label = r.label;
+    m.push_back(fo::MenuItem(fo::tr("Edit\xE2\x80\xA6"), "", [this, uri, label] { edit_location(uri, uri, label); })
+                    .with_icon("edit"));
+    if (!here.empty() && here != uri)
+        m.push_back(fo::MenuItem(fo::tr("Open here from now on"), "", [this, uri, here, label] {
+                        save_location(uri, here, label);
+                    }).with_icon("pin"));
+    const auto *look = App::get().settings().net_look(uri);
+    const std::string icon = look ? look->icon : std::string(), color = look ? look->color : std::string();
+    std::vector<fo::MenuItem> icons, colors;
+    for (const auto &i : kLookIcons) {
+        const std::string name = i.icon;
+        icons.push_back(fo::MenuItem(fo::tr(i.label), "", [uri, name, color] { set_location_look(uri, name, color); })
+                            .with_icon(name)
+                            .check(icon.empty() ? name == "globe" : icon == name));
+    }
+    colors.push_back(fo::MenuItem(fo::tr("Theme text"), "", [uri, icon] { set_location_look(uri, icon, ""); })
+                         .check(color.empty()));
+    for (const auto &c : kLookColors) {
+        const std::string name = c.name;
+        colors.push_back(fo::MenuItem(fo::tr(c.label), "", [uri, icon, name] { set_location_look(uri, icon, name); })
+                             .check(color == name));
+    }
+    m.push_back(fo::MenuItem(fo::tr("Icon"), "", nullptr, icons));
+    m.push_back(fo::MenuItem(fo::tr("Color"), "", nullptr, colors));
+    m.push_back(fo::MenuItem(fo::tr("Remove from the sidebar"), "", [this, uri] {
+                    places::remove_remote(uri);
+                    App::get().settings().set_net_look(uri, "", "");
+                    App::get().save_settings();
+                    App::get().refresh_places();
+                    fo::Toast::show(this, fo::tr("Removed from the sidebar"), 3);
+                }).with_icon("trash"));
+}
+
+void MainWindow::set_location_look(const std::string &uri, const std::string &icon, const std::string &color) {
+    App &app = App::get();
+    app.settings().set_net_look(uri, icon == "globe" ? std::string() : icon, color);
+    app.save_settings();
+    app.refresh_places();
+}
+
+void MainWindow::edit_location(const std::string &old_uri, const std::string &uri, const std::string &label) {
+    fo::DialogSpec s;
+    s.title = old_uri.empty() ? fo::tr("Save in the sidebar") : fo::tr("Edit the saved location");
+    s.message = fo::tr("The connection opens in the address's folder. Passwords are not saved here.");
+    s.fields = {{fo::tr("Name"), label}, {fo::tr("Address"), uri}};
+    s.buttons = {fo::tr("Cancel"), fo::tr("Save")};
+    fo::Dialog::ask(this, s, [this, old_uri](const fo::DialogAnswer &a) {
+        if (a.button != 1 || a.values.size() < 2)
+            return;
+        save_location(old_uri, a.values[1], a.values[0]);
+    });
+}
+
+bool MainWindow::save_location(const std::string &old_uri, const std::string &address, const std::string &label) {
+    NetworkLocation loc;
+    std::string why = parse_network_uri(address, loc);
+    if (why.empty())
+        why = places::save_remote(old_uri, loc.uri, label);
+    if (!why.empty()) {
+        fo::Toast::show(this, fo::tr(why.c_str()), 4, fo::Toast::Error);
+        return false;
+    }
+    App &app = App::get();
+    if (!old_uri.empty() && old_uri != loc.uri) {
+        // The look goes with the location to its new address.
+        if (const auto *look = app.settings().net_look(old_uri)) {
+            const auto keep = *look;
+            app.settings().set_net_look(old_uri, "", "");
+            app.settings().set_net_look(loc.uri, keep.icon, keep.color);
+        }
+        app.save_settings();
+    }
+    app.refresh_places();
+    fo::Toast::show(this, old_uri.empty() ? fo::tr("Saved in the sidebar") : fo::tr("Saved location updated"), 3);
+    return true;
 }
 
 void MainWindow::disconnect_share(const std::string &path) {
@@ -1847,10 +1997,8 @@ void MainWindow::sidebar_context(const fo::SidebarRow &r, int x, int y) {
     }
     m.push_back(fo::MenuItem(fo::tr("Open"), "Enter", [this, row] { activate_row(row); }));
     bool local = !r.id.empty() && r.id[0] == '/';
-    const GvfsShare *share = nullptr;
-    for (const auto &s : App::get().places().shares)
-        if (s.path == r.id || (r.id.compare(0, 8, "tailnet:") == 0 && s.protocol == "SFTP" && s.title == r.id.substr(8)))
-            share = &s;
+    const GvfsShare *share = share_of_row(r.id);
+    const bool saved = r.id.compare(0, 6, "mount:") == 0;
     if (local) {
         std::string id = r.id;
         m.push_back(fo::MenuItem(fo::tr("Open in a new tab"), "Ctrl+Enter", [this, id] { new_tab(id); }));
@@ -1862,6 +2010,8 @@ void MainWindow::sidebar_context(const fo::SidebarRow &r, int x, int y) {
             m.push_back(fo::MenuItem(fo::tr("Unpin"), "Ctrl+D", [this, id] { active_pane()->toggle_pin(id); }));
         m.push_back(fo::MenuItem(fo::tr("Terminal here"), "Ctrl+.", [id] { open_terminal(id); }));
     }
+    if (saved || share)
+        network_menu(r, share, m);
     if (share) {
         std::string path = share->path;
         m.push_back(fo::MenuItem::separator());

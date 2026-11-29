@@ -101,9 +101,9 @@ std::vector<Bookmark> read_bookmarks(const std::string &file) {
     return parse_bookmarks(text);
 }
 
-std::vector<Place> pinned(const std::vector<Bookmark> &bookmarks) {
+std::vector<Place> pinned(const std::vector<Bookmark> &bookmarks, const std::vector<std::string> &hidden) {
     std::vector<Place> out;
-    std::set<std::string> seen;
+    std::set<std::string> seen(hidden.begin(), hidden.end());
     for (const auto &b : bookmarks) {
         if (b.path.empty() || !seen.insert(b.path).second || !is_dir(b.path))
             continue;
@@ -185,12 +185,13 @@ bool unpin(const std::string &path, const std::string &file) {
     return lines.size() != before && write_lines(file, lines);
 }
 
-std::string move_bookmark(const std::string &path, std::size_t index, const std::string &file) {
+std::string move_bookmark(const std::string &path, std::size_t index, const std::string &file,
+                          const std::vector<std::string> &hidden) {
     const std::string clean = clean_path(absolute_path(path));
     auto lines = raw_lines(file);
     // The Bookmarks section's rows, as pinned() lists them, with their lines.
     std::vector<std::pair<std::string, std::size_t>> rows;
-    std::set<std::string> seen;
+    std::set<std::string> seen(hidden.begin(), hidden.end());
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const auto b = parse_bookmarks(lines[i]);
         if (b.empty() || b[0].path.empty() || !seen.insert(b[0].path).second || !is_dir(b[0].path))
@@ -245,6 +246,69 @@ std::string relabel(const std::string &path, const std::string &label, const std
     if (!write_lines(file, lines))
         return "Couldn't save the favorites to " + file + ".";
     return {};
+}
+
+static std::string check_label(const std::string &label, std::string &out) {
+    if (label.size() > 96)
+        return "A label holds 1 to 96 bytes.";
+    for (unsigned char c : label)
+        if (c < 0x20 || c == 0x7f)
+            return "Type a single line without control characters.";
+    out = label;
+    while (!out.empty() && out.back() == ' ')
+        out.pop_back();
+    while (!out.empty() && out.front() == ' ')
+        out.erase(out.begin());
+    return {};
+}
+
+std::string save_remote(const std::string &old_uri, const std::string &uri, const std::string &label,
+                        const std::string &file) {
+    if (uri.empty() || uri.find_first_of(" \t\r\n") != std::string::npos || uri_scheme(uri).empty() ||
+        !uri_to_path(uri).empty())
+        return "Type a network address such as sftp://server/folder.";
+    std::string t;
+    std::string why = check_label(label, t);
+    if (!why.empty())
+        return why;
+    const std::string line = t.empty() ? uri : uri + " " + t;
+    auto lines = raw_lines(file);
+    const std::string find = old_uri.empty() ? uri : old_uri;
+    bool found = false;
+    for (auto &l : lines)
+        if (l.substr(0, l.find(' ')) == find && !found) {
+            l = line;
+            found = true;
+        }
+    if (!found && !old_uri.empty())
+        return "The saved location no longer exists.";
+    if (!found)
+        lines.push_back(line);
+    // Saving an address another line already has keeps one of them.
+    if (!old_uri.empty() && old_uri != uri) {
+        bool kept = false;
+        lines.erase(std::remove_if(lines.begin(), lines.end(),
+                                   [&](const std::string &l) {
+                                       if (l.substr(0, l.find(' ')) != uri)
+                                           return false;
+                                       if (!kept && l == line)
+                                           return !(kept = true);
+                                       return true;
+                                   }),
+                    lines.end());
+    }
+    if (!write_lines(file, lines))
+        return "Couldn't save the bookmarks to " + file + ".";
+    return {};
+}
+
+bool remove_remote(const std::string &uri, const std::string &file) {
+    auto lines = raw_lines(file);
+    const auto before = lines.size();
+    lines.erase(std::remove_if(lines.begin(), lines.end(),
+                               [&](const std::string &l) { return l.substr(0, l.find(' ')) == uri; }),
+                lines.end());
+    return lines.size() != before && write_lines(file, lines);
 }
 
 std::string default_label(const std::string &path) {

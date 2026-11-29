@@ -65,6 +65,14 @@ GvfsShare gvfs_share(const std::string &path, const std::string &name);
 // Connected locations, sorted by label (hidden names skipped). Reading the
 // bridge root is answered by gvfsd-fuse from memory, never by a server.
 std::vector<GvfsShare> scan_gvfs(const std::string &dir);
+// Saved locations and connected ones meet here. A saved address belongs to
+// a connected location when it lies inside its URI (the scheme's alias,
+// any user and a trailing slash aside): "sftp://box/home/ana" is inside
+// "sftp://ana@box/".
+bool share_holds_uri(const GvfsShare &share, const std::string &uri);
+// The address of a folder inside a connected location: its URI plus the
+// folder's path under the bridge folder ("" when `local` is outside).
+std::string share_uri_of(const GvfsShare &share, const std::string &local);
 // The bridge folder when it exists ("" otherwise); with FLO_TEST_RUN, the
 // FLO_TEST_FAKE_GVFS fixture folder.
 std::string gvfs_dir();

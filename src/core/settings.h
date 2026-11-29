@@ -62,6 +62,17 @@ struct Settings {
     // Servers connected to lately (Connect dialog), newest first
     // ([network] recent, space separated: checked URIs have no spaces).
     std::vector<std::string> recent_servers;
+    // How a saved network location looks in the rail: an icon name and a
+    // theme color (red, green, yellow, blue, magenta, cyan, orange, accent;
+    // "" for the plain foreground). [network] looks: space-separated
+    // "icon,color,uri" (checked URIs have no spaces).
+    struct NetLook {
+        std::string uri, icon, color;
+    };
+    std::vector<NetLook> net_looks;
+    const NetLook *net_look(const std::string &uri) const;
+    // Sets or clears (both empty) the look of `uri`.
+    void set_net_look(const std::string &uri, const std::string &icon, const std::string &color);
 
     static std::string path(); // $XDG_CONFIG_HOME/flo/flo.conf
     // Missing file or keys give the defaults; bad values are ignored.

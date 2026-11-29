@@ -3,6 +3,7 @@
 #include "core/rail_order.h"
 #include "core/xdg.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <sstream>
 
@@ -167,6 +168,40 @@ void Settings::read_from(const Ini &ini) {
             }
         }
     }
+    net_looks.clear();
+    {
+        std::string all = ini.get("network", "looks"), cur;
+        for (char c : all + " ") {
+            if (c != ' ') {
+                cur += c;
+                continue;
+            }
+            const auto a = cur.find(','), b = a == std::string::npos ? a : cur.find(',', a + 1);
+            if (b != std::string::npos && b + 1 < cur.size() && net_looks.size() < 64) {
+                NetLook l{cur.substr(b + 1), cur.substr(0, a), cur.substr(a + 1, b - a - 1)};
+                const bool clean = l.icon.size() < 32 && l.color.size() < 16 &&
+                                   l.icon.find_first_not_of("abcdefghijklmnopqrstuvwxyz-0123456789") == std::string::npos &&
+                                   l.color.find_first_not_of("abcdefghijklmnopqrstuvwxyz") == std::string::npos;
+                if (clean && !net_look(l.uri))
+                    net_looks.push_back(std::move(l));
+            }
+            cur.clear();
+        }
+    }
+}
+
+const Settings::NetLook *Settings::net_look(const std::string &uri) const {
+    for (const auto &l : net_looks)
+        if (l.uri == uri)
+            return &l;
+    return nullptr;
+}
+
+void Settings::set_net_look(const std::string &uri, const std::string &icon, const std::string &color) {
+    net_looks.erase(std::remove_if(net_looks.begin(), net_looks.end(), [&](const NetLook &l) { return l.uri == uri; }),
+                    net_looks.end());
+    if (!uri.empty() && uri.find(' ') == std::string::npos && (!icon.empty() || !color.empty()))
+        net_looks.push_back({uri, icon, color});
 }
 
 void Settings::write_to(Ini &ini) const {
@@ -190,6 +225,12 @@ void Settings::write_to(Ini &ini) const {
         for (const auto &u : recent_servers)
             all += (all.empty() ? "" : " ") + u;
         ini.set("network", "recent", all);
+    }
+    if (!net_looks.empty() || ini.has("network", "looks")) {
+        std::string all;
+        for (const auto &l : net_looks)
+            all += (all.empty() ? "" : " ") + l.icon + "," + l.color + "," + l.uri;
+        ini.set("network", "looks", all);
     }
     if (!previous_file_manager.empty() || ini.has("defaults", "previous-file-manager"))
         ini.set("defaults", "previous-file-manager", previous_file_manager);

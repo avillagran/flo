@@ -202,11 +202,19 @@ void App::trim_soon() {
     Fl::add_timeout(1.5, trim, nullptr);
 }
 
+std::vector<std::string> App::place_paths() const {
+    std::vector<std::string> out;
+    for (const auto &p : places_.places)
+        out.push_back(p.path);
+    return out;
+}
+
 void App::refresh_places() {
     places_.home = xdg::home();
     places_.places = places::xdg_places();
     auto bookmarks = places::read_bookmarks();
-    places_.pinned = places::pinned(bookmarks);
+    // A folder already in Places is not listed again under Bookmarks.
+    places_.pinned = places::pinned(bookmarks, place_paths());
     places_.remote = places::remote_bookmarks(bookmarks);
     places_.views = places::views();
     if (!devices_started_)

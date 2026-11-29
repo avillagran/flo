@@ -7,6 +7,7 @@
 #include "core/xdg.h"
 
 #include "fltk-omarchy/i18n.h"
+#include "fltk-omarchy/icons.h"
 
 #include <FL/Fl.H>
 
@@ -133,6 +134,16 @@ std::string tilde(const std::string &path) {
     if (path_inside(path, home))
         return "~" + path.substr(home.size());
     return path;
+}
+
+std::string home_label(bool plain) {
+    static const std::string user = [] {
+        std::string u = g_get_user_name() ? g_get_user_name() : "";
+        return u.empty() ? path_basename(xdg::home()) : u;
+    }();
+    if (plain || !fo::glyph::available())
+        return user;
+    return std::string(fo::glyph::for_icon("home")) + "\xC2\xA0" + user;
 }
 
 std::string expand_typed(const std::string &text, const std::string &cwd) {

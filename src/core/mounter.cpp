@@ -255,10 +255,23 @@ bool Mounter::mount(const std::string &uri, bool trusted_host, MountCallbacks ca
                         local = p;
                         g_free(p);
                     }
+                    // An address with a folder in it lands there; the bare
+                    // server lands in the matching home folder.
+                    std::string root;
+                    if (GMount *mount = g_file_find_enclosing_mount(G_FILE(src), nullptr, nullptr)) {
+                        if (GFile *r = g_mount_get_root(mount)) {
+                            if (char *rp = g_file_get_path(r)) {
+                                root = rp;
+                                g_free(rp);
+                            }
+                            g_object_unref(r);
+                        }
+                        g_object_unref(mount);
+                    }
                     if (local.empty())
                         message = "GVfs mounted it but gave no local folder for it";
                     else
-                        landing = landing_for(local);
+                        landing = !root.empty() && root != local && is_dir(local) ? local : landing_for(local);
                 } else {
                     const bool cancelled = error && g_error_matches(error, G_IO_ERROR, G_IO_ERROR_FAILED_HANDLED);
                     message = cancelled ? std::string() : std::string(error ? error->message : "mount failed");

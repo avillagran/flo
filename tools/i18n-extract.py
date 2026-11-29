@@ -16,6 +16,11 @@ import re
 root = pathlib.Path(__file__).resolve().parent.parent
 # Strings that reach fo::tr() through a variable.
 DYNAMIC = [
+    # Saved network locations (ui/main_window.cpp): the icon and color
+    # menus, and the core reasons (core/places.cpp save_remote).
+    "Globe", "Server", "Cloud", "Laptop", "Computer", "Database", "Terminal", "Archive", "Code", "Lock",
+    "Accent", "Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Magenta",
+    "Type a network address such as sftp://server/folder.", "The saved location no longer exists.",
     # Sidebar places (Files' XDG places, and views).
     "Home", "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos",
     "Recents", "Trash",

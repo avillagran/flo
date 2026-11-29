@@ -116,6 +116,8 @@ public:
     // Re-reads home folders, bookmarks and views (cheap, synchronous) and
     // tells every window.
     void refresh_places();
+    // The Places rows' folders (Bookmarks leaves them out).
+    std::vector<std::string> place_paths() const;
     // Re-reads the connected GVfs locations (after a connect or disconnect;
     // otherwise with the 15 s network poll) and tells every window.
     void refresh_shares();

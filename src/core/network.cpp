@@ -313,6 +313,47 @@ GvfsShare gvfs_share(const std::string &path, const std::string &name) {
     return s;
 }
 
+// "ssh://ana@box:22/x" -> "sftp://box:22/x/": the alias, the user and
+// the password dropped, a slash at the end. "" when it is no URI.
+static std::string uri_key(const std::string &uri) {
+    const auto colon = uri.find("://");
+    if (colon == std::string::npos || uri.compare(0, 5, "file:") == 0)
+        return {};
+    std::string scheme = uri.substr(0, colon);
+    for (auto &c : scheme)
+        c = char(std::tolower(static_cast<unsigned char>(c)));
+    if (scheme == "ssh")
+        scheme = "sftp";
+    std::string rest = uri.substr(colon + 3);
+    const auto slash = rest.find('/');
+    std::string authority = rest.substr(0, slash);
+    std::string path = slash == std::string::npos ? "/" : rest.substr(slash);
+    if (const auto at = authority.rfind('@'); at != std::string::npos)
+        authority = authority.substr(at + 1);
+    for (auto &c : authority)
+        c = char(std::tolower(static_cast<unsigned char>(c)));
+    if (path.empty() || path.back() != '/')
+        path += '/';
+    return scheme + "://" + authority + path;
+}
+
+bool share_holds_uri(const GvfsShare &share, const std::string &uri) {
+    const std::string a = uri_key(share.uri), b = uri_key(uri);
+    return !a.empty() && !b.empty() && b.compare(0, a.size(), a) == 0;
+}
+
+std::string share_uri_of(const GvfsShare &share, const std::string &local) {
+    if (uri_key(share.uri).empty() || !path_inside(local, share.path))
+        return {};
+    std::string base = share.uri;
+    while (!base.empty() && base.back() == '/')
+        base.pop_back();
+    const std::string rest = local.substr(share.path.size());
+    if (rest.empty())
+        return share.uri;
+    return base + escape(rest, true);
+}
+
 std::vector<GvfsShare> scan_gvfs(const std::string &dir) {
     std::vector<GvfsShare> out;
     DIR *d = dir.empty() ? nullptr : ::opendir(dir.c_str());

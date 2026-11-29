@@ -200,6 +200,10 @@
   "plural": false
  },
  {
+  "source": "Accent",
+  "plural": false
+ },
+ {
   "source": "Accessed: %1",
   "plural": false
  },
@@ -213,6 +217,10 @@
  },
  {
   "source": "Actions on files",
+  "plural": false
+ },
+ {
+  "source": "Address",
   "plural": false
  },
  {
@@ -273,6 +281,10 @@
  },
  {
   "source": "Back / forward",
+  "plural": false
+ },
+ {
+  "source": "Blue",
   "plural": false
  },
  {
@@ -392,7 +404,15 @@
   "plural": false
  },
  {
+  "source": "Cloud",
+  "plural": false
+ },
+ {
   "source": "Code",
+  "plural": false
+ },
+ {
+  "source": "Color",
   "plural": false
  },
  {
@@ -413,6 +433,10 @@
  },
  {
   "source": "Compress…",
+  "plural": false
+ },
+ {
+  "source": "Computer",
   "plural": false
  },
  {
@@ -564,7 +588,15 @@
   "plural": true
  },
  {
+  "source": "Cyan",
+  "plural": false
+ },
+ {
   "source": "Data",
+  "plural": false
+ },
+ {
+  "source": "Database",
   "plural": false
  },
  {
@@ -681,6 +713,14 @@
  },
  {
   "source": "Edit the path; >command or :place opens a catalog",
+  "plural": false
+ },
+ {
+  "source": "Edit the saved location",
+  "plural": false
+ },
+ {
+  "source": "Edit…",
   "plural": false
  },
  {
@@ -884,6 +924,10 @@
   "plural": false
  },
  {
+  "source": "Globe",
+  "plural": false
+ },
+ {
   "source": "Go back",
   "plural": false
  },
@@ -893,6 +937,10 @@
  },
  {
   "source": "Go to the parent folder",
+  "plural": false
+ },
+ {
+  "source": "Green",
   "plural": false
  },
  {
@@ -937,6 +985,10 @@
  },
  {
   "source": "Home/End go to the ends. Shift extends the range; Ctrl moves the focus without replacing marks.",
+  "plural": false
+ },
+ {
+  "source": "Icon",
   "plural": false
  },
  {
@@ -988,6 +1040,10 @@
   "plural": false
  },
  {
+  "source": "Laptop",
+  "plural": false
+ },
+ {
   "source": "Link permissions %1 · read-only, the target's are not changed",
   "plural": false
  },
@@ -1024,7 +1080,15 @@
   "plural": false
  },
  {
+  "source": "Lock",
+  "plural": false
+ },
+ {
   "source": "Looking for servers on this network…",
+  "plural": false
+ },
+ {
+  "source": "Magenta",
   "plural": false
  },
  {
@@ -1312,6 +1376,10 @@
   "plural": false
  },
  {
+  "source": "Open here from now on",
+  "plural": false
+ },
+ {
   "source": "Open in a new tab",
   "plural": false
  },
@@ -1325,6 +1393,10 @@
  },
  {
   "source": "Open with…",
+  "plural": false
+ },
+ {
+  "source": "Orange",
   "plural": false
  },
  {
@@ -1488,6 +1560,10 @@
   "plural": false
  },
  {
+  "source": "Red",
+  "plural": false
+ },
+ {
   "source": "Redo",
   "plural": false
  },
@@ -1520,6 +1596,10 @@
   "plural": false
  },
  {
+  "source": "Remove from the sidebar",
+  "plural": false
+ },
+ {
   "source": "Removed from Recents: %1 · the file was not touched",
   "plural": false
  },
@@ -1529,6 +1609,10 @@
  },
  {
   "source": "Removed from Starred: %1 · the file was not touched",
+  "plural": false
+ },
+ {
+  "source": "Removed from the sidebar",
   "plural": false
  },
  {
@@ -1612,6 +1696,14 @@
   "plural": false
  },
  {
+  "source": "Save in the sidebar",
+  "plural": false
+ },
+ {
+  "source": "Save in the sidebar…",
+  "plural": false
+ },
+ {
   "source": "Save only this group",
   "plural": false
  },
@@ -1621,6 +1713,14 @@
  },
  {
   "source": "Save this folder's view",
+  "plural": false
+ },
+ {
+  "source": "Saved in the sidebar",
+  "plural": false
+ },
+ {
+  "source": "Saved location updated",
   "plural": false
  },
  {
@@ -1721,6 +1821,10 @@
  },
  {
   "source": "Sent to %1",
+  "plural": false
+ },
+ {
+  "source": "Server",
   "plural": false
  },
  {
@@ -1880,6 +1984,10 @@
   "plural": false
  },
  {
+  "source": "Terminal",
+  "plural": false
+ },
+ {
   "source": "Terminal here",
   "plural": false
  },
@@ -1913,6 +2021,10 @@
  },
  {
   "source": "the command palette",
+  "plural": false
+ },
+ {
+  "source": "The connection opens in the address's folder. Passwords are not saved here.",
   "plural": false
  },
  {
@@ -1972,6 +2084,10 @@
   "plural": false
  },
  {
+  "source": "The saved location no longer exists.",
+  "plural": false
+ },
+ {
   "source": "The session can't be saved.",
   "plural": false
  },
@@ -1981,6 +2097,10 @@
  },
  {
   "source": "The starred list can't be saved.",
+  "plural": false
+ },
+ {
+  "source": "Theme text",
   "plural": false
  },
  {
@@ -2045,6 +2165,10 @@
  },
  {
   "source": "Type a name",
+  "plural": false
+ },
+ {
+  "source": "Type a network address such as sftp://server/folder.",
   "plural": false
  },
  {
@@ -2177,6 +2301,10 @@
  },
  {
   "source": "Working",
+  "plural": false
+ },
+ {
+  "source": "Yellow",
   "plural": false
  },
  {

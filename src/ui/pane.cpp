@@ -216,7 +216,7 @@ std::string Pane::empty_label() const {
     return fo::tr("Empty");
 }
 
-std::string Pane::title() const {
+std::string Pane::title(bool plain) const {
     if (in_starred())
         return fo::tr("Starred");
     if (in_recents())
@@ -224,7 +224,7 @@ std::string Pane::title() const {
     if (folder_ == trash::home_trash() + "/files")
         return fo::tr("Trash");
     if (folder_ == xdg::home())
-        return fo::tr("Home");
+        return home_label(plain);
     return crumbs_.empty() ? folder_ : crumbs_.back().first;
 }
 
@@ -451,7 +451,12 @@ void Pane::build_crumbs() {
         if (d.mounted && !d.path.empty() && d.path != "/" && path_inside(folder_, d.path) &&
             (!drive || d.path.size() > drive->path.size()))
             drive = &d;
-    if (drive && !path_inside(drive->path, home)) {
+    if (path_inside(folder_, home)) {
+        // Inside the home folder the trail starts there, as the house and
+        // the user's name: "/ › home › ana" spent room on every long path.
+        root = home;
+        root_label = home_label();
+    } else if (drive && !path_inside(drive->path, home)) {
         // A drive is its own root, named as the sidebar names it.
         root = drive->path;
         root_label = drive->name;
@@ -464,7 +469,7 @@ void Pane::build_crumbs() {
         root_label = root_label.substr(0, root_label.find_first_of(".,"));
     }
     // Files' chips: every folder from the root, the home folder named Home.
-    crumbs_.push_back({root == home ? fo::tr("Home") : root_label, root});
+    crumbs_.push_back({root == home ? home_label() : root_label, root});
     std::string rest = folder_.substr(root.size());
     std::string acc = root == "/" ? "" : root;
     size_t i = rest.empty() ? 0 : (rest[0] == '/' ? 1 : 0);
@@ -473,7 +478,7 @@ void Pane::build_crumbs() {
         std::string part = rest.substr(i, j == std::string::npos ? std::string::npos : j - i);
         acc += "/" + part;
         if (!part.empty())
-            crumbs_.push_back({acc == home ? fo::tr("Home") : part, acc});
+            crumbs_.push_back({acc == home ? home_label() : part, acc});
         if (j == std::string::npos)
             break;
         i = j + 1;
@@ -2089,7 +2094,7 @@ void Pane::draw() {
         bool active = win_->active_pane() == this;
         fo::Rgb c = active ? t.accent() : t.dim();
         fo::icon::draw("folder", x() + 10, top + 6, 13, c);
-        std::string where = title() + " \xC2\xB7 " + (in_recents() ? std::string() : folder_);
+        std::string where = title(true) + " \xC2\xB7 " + (in_recents() ? std::string() : folder_);
         fo::text::draw(where, x() + 28, top, w() - 60, kDualHeader - 4, c, fo::text::REGULAR, 11);
         fo::icon::draw("filter", x() + w() - 26, top + 7, 11, filter_.empty() ? t.dim() : t.accent());
         if (active)

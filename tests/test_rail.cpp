@@ -157,3 +157,79 @@ TEST(gvfs_scan_lists_and_fake_disconnect_moves_aside) {
     CHECK(is_dir(outside.path));
     ::unsetenv("FLO_TEST_FAKE_GVFS");
 }
+
+TEST(bookmarks_already_in_places_are_hidden) {
+    const std::string d = private_dir("bookmark-hidden");
+    const std::string file = d + "/gtk-3.0/bookmarks";
+    ::mkdir((d + "/gtk-3.0").c_str(), 0700);
+    for (const char *n : {"docs", "a", "b"})
+        ::mkdir((d + "/" + n).c_str(), 0700);
+    auto uri = [&](const char *n) { return path_to_uri(d + "/" + n); };
+    write_file(file, uri("docs") + " Docs\n" + uri("a") + "\n" + uri("b") + "\n");
+    const std::vector<std::string> hidden = {d + "/docs"};
+    auto names = [&] {
+        std::string out;
+        for (const auto &p : places::pinned(places::read_bookmarks(file), hidden))
+            out += p.name + ",";
+        return out;
+    };
+    CHECK_EQ(names(), std::string("a,b,"));
+    // Indices count the rows shown: b to the top goes before a, not docs.
+    CHECK_EQ(places::move_bookmark(d + "/b", 0, file, hidden), std::string());
+    CHECK_EQ(names(), std::string("b,a,"));
+    CHECK_EQ(read_file(file), uri("docs") + " Docs\n" + uri("b") + "\n" + uri("a") + "\n");
+}
+
+TEST(saved_network_locations_keep_their_folder_and_name) {
+    const std::string d = private_dir("saved-remote");
+    const std::string file = d + "/gtk-3.0/bookmarks";
+    ::mkdir((d + "/gtk-3.0").c_str(), 0700);
+    ::mkdir((d + "/x").c_str(), 0700);
+    write_file(file, path_to_uri(d + "/x") + " X\n");
+    CHECK_EQ(places::save_remote("", "sftp://box/home/ana/proj", "Proyecto", file), std::string());
+    auto remote = places::remote_bookmarks(places::read_bookmarks(file));
+    CHECK(remote.size() == 1 && remote[0].uri == "sftp://box/home/ana/proj" && remote[0].name == "Proyecto");
+    // Edited in place: a new folder and name, the line where it was.
+    CHECK_EQ(places::save_remote("sftp://box/home/ana/proj", "sftp://box/srv/www", " Web ", file), std::string());
+    CHECK_EQ(read_file(file), path_to_uri(d + "/x") + " X\nsftp://box/srv/www Web\n");
+    CHECK(!places::save_remote("sftp://gone/", "sftp://box/", "B", file).empty());
+    CHECK(!places::save_remote("", "file:///etc", "Etc", file).empty());
+    CHECK(!places::save_remote("", "sftp://box/a b", "Sp", file).empty());
+    CHECK(!places::save_remote("", "sftp://box/", "two\nlines", file).empty());
+    // Saving the same address again only relabels it.
+    CHECK_EQ(places::save_remote("", "sftp://box/srv/www", "", file), std::string());
+    CHECK_EQ(read_file(file), path_to_uri(d + "/x") + " X\nsftp://box/srv/www\n");
+    CHECK(places::remove_remote("sftp://box/srv/www", file));
+    CHECK(!places::remove_remote("sftp://box/srv/www", file));
+    CHECK_EQ(read_file(file), path_to_uri(d + "/x") + " X\n");
+}
+
+TEST(saved_addresses_meet_connected_locations) {
+    GvfsShare s = gvfs_share("/run/g/sftp:host=box,user=ana", "sftp:host=box,user=ana");
+    CHECK_EQ(s.uri, std::string("sftp://ana@box/"));
+    CHECK(share_holds_uri(s, "sftp://box/home/ana"));
+    CHECK(share_holds_uri(s, "ssh://BOX/"));
+    CHECK(!share_holds_uri(s, "sftp://boxer/"));
+    CHECK(!share_holds_uri(s, "smb://box/"));
+    CHECK_EQ(share_uri_of(s, "/run/g/sftp:host=box,user=ana/home/ana/my docs"),
+             std::string("sftp://ana@box/home/ana/my%20docs"));
+    CHECK_EQ(share_uri_of(s, "/run/g/sftp:host=box,user=ana"), std::string("sftp://ana@box/"));
+    CHECK_EQ(share_uri_of(s, "/home/ana"), std::string());
+    GvfsShare smb = gvfs_share("/run/g/smb-share:server=nas,share=fotos", "smb-share:server=nas,share=fotos");
+    CHECK(share_holds_uri(smb, "smb://nas/fotos/2026"));
+    CHECK(!share_holds_uri(smb, "smb://nas/fotos2"));
+    CHECK_EQ(share_uri_of(smb, "/run/g/smb-share:server=nas,share=fotos/2026"), std::string("smb://nas/fotos/2026"));
+    // The look of a saved location round-trips through the settings.
+    const std::string d = private_dir("net-looks");
+    Settings st;
+    st.set_net_look("sftp://box/srv", "server", "green");
+    st.set_net_look("smb://nas/fotos", "", "red");
+    st.set_net_look("bad uri", "server", "");
+    CHECK(st.save(d + "/flo.conf"));
+    Settings back = Settings::load(d + "/flo.conf");
+    CHECK(back.net_looks.size() == 2);
+    CHECK(back.net_look("sftp://box/srv") && back.net_look("sftp://box/srv")->color == "green");
+    CHECK(back.net_look("smb://nas/fotos") && back.net_look("smb://nas/fotos")->icon.empty());
+    back.set_net_look("sftp://box/srv", "", "");
+    CHECK(!back.net_look("sftp://box/srv"));
+}
