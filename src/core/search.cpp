@@ -1,5 +1,6 @@
 #include "core/search.h"
 #include "core/fsutil.h"
+#include "core/name_filter.h"
 #include "core/natural_sort.h"
 #include "core/process.h"
 #include "core/xdg.h"
@@ -18,6 +19,14 @@
 
 namespace flo {
 
+bool query_is_glob(const std::string &query) {
+    return query.find_first_of("*?[") != std::string::npos;
+}
+
+bool query_matches(const std::string &query, const std::string &name) {
+    return query_is_glob(query) ? glob_match(query, name) : contains_folded(name, fold_case(query));
+}
+
 SearchStats search_walk(const std::string &root_in, const std::string &query, const SearchOptions &opt,
                         const CancelToken *cancel, const std::function<void(std::vector<Entry> &&)> &on_batch,
                         const std::unordered_set<std::string> *skip) {
@@ -27,7 +36,9 @@ SearchStats search_walk(const std::string &root_in, const std::string &query, co
     struct stat top;
     if (::stat(root.c_str(), &top) != 0 || !S_ISDIR(top.st_mode))
         return stats;
+    const bool glob = query_is_glob(query);
     const std::string needle = fold_case(query);
+    auto hit = [&](const std::string &name) { return glob ? glob_match(query, name) : contains_folded(name, needle); };
     EntryOptions eopt;
     eopt.sniff = false; // names only; never read file contents while walking
 
@@ -87,7 +98,7 @@ SearchStats search_walk(const std::string &root_in, const std::string &query, co
             }
             if (walk)
                 folders.push_back(child_rel);
-            if (stats.matches < opt.limit && contains_folded(name, needle) && !(skip && skip->count(child_rel))) {
+            if (stats.matches < opt.limit && hit(name) && !(skip && skip->count(child_rel))) {
                 Entry e;
                 if (stat_entry(fd, name, e, eopt)) {
                     e.name = child_rel;
@@ -125,7 +136,43 @@ std::string locate_pattern(const std::string &root, const std::string &query) {
     std::string r = clean_path(root);
     if (r != "/")
         r += "/";
-    return "^" + escape(r) + "(.*/)?[^/]*" + escape(query) + "[^/]*$";
+    if (!query_is_glob(query))
+        return "^" + escape(r) + "(.*/)?[^/]*" + escape(query) + "[^/]*$";
+    // The glob as a regular expression over the last component; an unclosed
+    // "[" stays a literal, as in glob_match.
+    std::string g;
+    for (size_t i = 0; i < query.size(); ++i) {
+        const char c = query[i];
+        if (c == '*') {
+            g += "[^/]*";
+        } else if (c == '?') {
+            g += "[^/]";
+        } else if (c == '[') {
+            size_t j = i + 1;
+            if (j < query.size() && (query[j] == '!' || query[j] == '^'))
+                ++j;
+            if (j < query.size() && query[j] == ']')
+                ++j;
+            while (j < query.size() && query[j] != ']')
+                ++j;
+            if (j >= query.size()) {
+                g += "\\[";
+                continue;
+            }
+            std::string body = query.substr(i + 1, j - i - 1);
+            if (!body.empty() && body[0] == '!')
+                body[0] = '^';
+            std::string cls;
+            for (char b : body)
+                if (b != '/' && b != '\\')
+                    cls += b;
+            g += "[" + cls + "]";
+            i = j;
+        } else {
+            g += escape(std::string(1, c));
+        }
+    }
+    return "^" + escape(r) + "(.*/)?" + g + "$";
 }
 
 bool search_locate(const std::string &root_in, const std::string &query, const SearchOptions &opt,
@@ -159,7 +206,6 @@ bool search_locate(const std::string &root_in, const std::string &query, const S
         return false;
     if (r.exit_code != 0 && (r.exit_code != 1 || !r.err.empty()))
         return false;
-    const std::string needle = fold_case(query);
     const std::string prefix = root == "/" ? "/" : root + "/";
     EntryOptions eopt;
     eopt.sniff = false;
@@ -176,7 +222,7 @@ bool search_locate(const std::string &root_in, const std::string &query, const S
             continue; // plocate's -i also folds the folder's own name
         std::string rel = path.substr(prefix.size());
         const std::string name = path_basename(path);
-        if (!contains_folded(name, needle) || found.count(rel))
+        if (!query_matches(query, name) || found.count(rel))
             continue;
         if (!opt.show_hidden) {
             bool hidden = rel[0] == '.' || rel.find("/.") != std::string::npos;

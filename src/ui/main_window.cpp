@@ -324,6 +324,15 @@ void MainWindow::build_header() {
         } else if (field_mode_ == Field::Search) {
             active_pane()->set_query(text);
             active_pane()->focus_view();
+        } else if (!text.empty() && active_pane()->model().entries.empty()) {
+            // Nothing here matches: search the subfolders for it instead.
+            active_pane()->set_filter("");
+            field_mode_ = Field::Search;
+            field_->placeholder(fo::i18n::arg(fo::tr("Search %1 and below"), active_pane()->title(true)));
+            layout();
+            update_header();
+            active_pane()->set_query(text);
+            active_pane()->focus_view();
         } else {
             active_pane()->focus_view(); // Files: Enter returns to the list
         }

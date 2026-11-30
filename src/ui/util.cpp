@@ -136,6 +136,10 @@ std::string tilde(const std::string &path) {
     return path;
 }
 
+// Nerd Font glyphs draw wider than their advance and touch the next
+// letter after one space; two no-break spaces leave a visible gap.
+static const char *const kGlyphGap = "\xC2\xA0\xC2\xA0";
+
 std::string home_label(bool plain) {
     static const std::string user = [] {
         std::string u = g_get_user_name() ? g_get_user_name() : "";
@@ -143,12 +147,12 @@ std::string home_label(bool plain) {
     }();
     if (plain || !fo::glyph::available())
         return user;
-    return std::string(fo::glyph::for_icon("home")) + "\xC2\xA0" + user;
+    return std::string(fo::glyph::for_icon("home")) + kGlyphGap + user;
 }
 
 std::string location_label(const std::string &name, const std::string &icon) {
     const char *g = fo::glyph::available() ? fo::glyph::for_icon(icon) : "";
-    return *g ? std::string(g) + "\xC2\xA0" + name : name;
+    return *g ? std::string(g) + kGlyphGap + name : name;
 }
 
 std::string expand_typed(const std::string &text, const std::string &cwd) {

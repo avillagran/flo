@@ -1,4 +1,6 @@
-// "/" search: names under a folder. When plocate is installed and its
+// "/" search: names under a folder. A query with *, ? or [...] is a glob
+// over the whole name ("*.mp4"); anything else matches names containing it.
+// When plocate is installed and its
 // database answers, its matches inside the folder come first (Folio's plan:
 // search by name with the plocate database Omarchy already maintains);
 // then a live breadth-first walk (nearest first) adds what the database
@@ -54,8 +56,13 @@ bool search_locate(const std::string &root, const std::string &query, const Sear
                    const CancelToken *cancel, std::vector<Entry> &out, std::unordered_set<std::string> &found);
 
 // The extended regular expression plocate gets: a name containing `query`
-// anywhere below `root`.
+// (or matching it, for a glob) anywhere below `root`.
 std::string locate_pattern(const std::string &root, const std::string &query);
+
+// Whether a query is a glob (has *, ? or [) and how a name is tested
+// against it (case-insensitive either way).
+bool query_is_glob(const std::string &query);
+bool query_matches(const std::string &query, const std::string &name);
 
 class Searcher {
 public:

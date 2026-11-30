@@ -217,6 +217,8 @@ std::vector<fo::SortHeader::Column> Pane::list_header_columns() const {
 }
 
 std::string Pane::empty_label() const {
+    if (!filter_.empty() && query_.empty())
+        return std::string(fo::tr("No matches")) + " \xC2\xB7 " + fo::tr("Search in subfolders") + ": Enter";
     if (!query_.empty() || !filter_.empty())
         return fo::tr("No matches");
     if (in_starred())

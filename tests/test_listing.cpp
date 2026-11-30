@@ -250,8 +250,12 @@ TEST(search_uses_plocate_then_walks_for_the_rest) {
 }
 
 TEST(locate_pattern_escapes) {
-    CHECK_EQ(locate_pattern("/home/me/My (old) files", "a.b*"),
-             std::string("^/home/me/My \\(old\\) files/(.*/)?[^/]*a\\.b\\*[^/]*$"));
+    CHECK_EQ(locate_pattern("/home/me/My (old) files", "a.b+"),
+             std::string("^/home/me/My \\(old\\) files/(.*/)?[^/]*a\\.b\\+[^/]*$"));
+    // Globs match the whole last component.
+    CHECK_EQ(locate_pattern("/v", "*.mp4"), std::string("^/v/(.*/)?[^/]*\\.mp4$"));
+    CHECK_EQ(locate_pattern("/v", "a?[!0-9].[mM]*"), std::string("^/v/(.*/)?a[^/][^0-9]\\.[mM][^/]*$"));
+    CHECK_EQ(locate_pattern("/v", "a[b"), std::string("^/v/(.*/)?a\\[b$"));
     CHECK_EQ(locate_pattern("/", "x"), std::string("^/(.*/)?[^/]*x[^/]*$"));
 }
 
@@ -293,6 +297,25 @@ TEST(watcher_debounces_changes) {
     CHECK(atomic_write_file(d + "/watched.xbel", "b", 0600));
     CHECK(pump_until(q, [&] { return file_changes > 0; }, 3000));
     w.unwatch(id);
+}
+
+TEST(search_takes_glob_queries) {
+    const std::string d = private_dir("search-glob");
+    ::mkdir((d + "/Videos").c_str(), 0700);
+    write_file(d + "/Videos/clip.MP4", "");
+    write_file(d + "/Videos/clip.mp4.part", "");
+    write_file(d + "/notes-mp4.txt", "");
+    write_file(d + "/talk.mp4", "");
+    CHECK(query_is_glob("*.mp4") && !query_is_glob("mp4"));
+    CHECK(query_matches("*.mp4", "clip.MP4") && !query_matches("*.mp4", "clip.mp4.part"));
+    CHECK(query_matches("mp4", "notes-mp4.txt"));
+    std::set<std::string> found;
+    SearchOptions opt;
+    search_walk(d, "*.mp4", opt, nullptr, [&](std::vector<Entry> &&b) {
+        for (auto &e : b)
+            found.insert(e.name);
+    });
+    CHECK(found == std::set<std::string>({"talk.mp4", "Videos/clip.MP4"}));
 }
 
 TEST(search_walks_breadth_first_without_following_links) {
