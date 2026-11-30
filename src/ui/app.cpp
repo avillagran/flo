@@ -358,7 +358,8 @@ void App::init_services() {
     g_prev_dispatch = Fl::event_dispatch();
     Fl::event_dispatch(flo_dispatch);
 
-    queue_ = std::make_unique<EventQueue>();
+    if (!queue_) // run_portal() makes it first
+        queue_ = std::make_unique<EventQueue>();
     Fl::add_fd(queue_->fd(), FL_READ, [](int, void *q) { static_cast<EventQueue *>(q)->dispatch(); }, queue_.get());
     thumb_service_ = std::make_unique<ThumbnailService>(*queue_);
     thumbs_ = std::make_unique<ThumbImages>(*thumb_service_);
@@ -394,11 +395,11 @@ MainWindow *App::open_picker(std::shared_ptr<PickerSession> s) {
 // xdg-desktop-portal; it opens one picker window per request and leaves
 // after a minute without any (a later request starts it again).
 int App::run_portal() {
-    init_services();
-    fo::i18n::on_change([this] {
-        for (MainWindow *w : windows_)
-            w->language_changed();
-    });
+    // The bus name comes first: xdg-desktop-portal waits for it before it
+    // answers anything, and opening the display asks the portal for the
+    // cursor theme (libdecor), so starting the display first stalls both
+    // until the activation times out and the portal drops Flo.
+    queue_ = std::make_unique<EventQueue>();
     portal_ = std::make_unique<PortalService>(
         *queue_,
         [this](PickerRequest req, PortalService::Reply reply) {
@@ -421,6 +422,11 @@ int App::run_portal() {
     portal_->start([&lost](bool owned) {
         if (!owned)
             lost = true;
+    });
+    init_services();
+    fo::i18n::on_change([this] {
+        for (MainWindow *w : windows_)
+            w->language_changed();
     });
     const double idle_limit = std::getenv("FLO_PORTAL_IDLE") ? std::atof(std::getenv("FLO_PORTAL_IDLE")) : 60.0;
     auto last_busy = std::chrono::steady_clock::now();
