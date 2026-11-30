@@ -11,6 +11,7 @@
 #include <climits>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <sstream>
 
 namespace flo::default_apps {
@@ -528,6 +529,129 @@ std::string install_portal_backend(const std::string &exe) {
             return err;
     }
     return {};
+}
+
+// --- Omarchy's file manager shortcut ---------------------------------------------
+
+namespace {
+
+constexpr const char *kBlockBegin = "flo --default: begin.";
+constexpr const char *kBlockEnd = "flo --default: end.";
+
+bool ends_with(const std::string &s, const std::string &tail) {
+    return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
+}
+
+// The text without Flo's block (and the blank line written before it).
+// `found` says whether there was one; an unterminated block is left alone.
+std::string without_block(const std::string &text, bool &found) {
+    found = false;
+    std::vector<std::string> lines;
+    std::size_t pos = 0;
+    while (pos < text.size()) {
+        std::size_t nl = text.find('\n', pos);
+        if (nl == std::string::npos)
+            nl = text.size();
+        lines.push_back(text.substr(pos, nl - pos));
+        pos = nl + 1;
+    }
+    std::size_t b = lines.size(), e = lines.size();
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (b == lines.size() && lines[i].find(kBlockBegin) != std::string::npos)
+            b = i;
+        else if (b != lines.size() && lines[i].find(kBlockEnd) != std::string::npos) {
+            e = i;
+            break;
+        }
+    }
+    if (b == lines.size() || e == lines.size())
+        return text;
+    found = true;
+    if (b > 0 && lines[b - 1].empty())
+        --b;
+    lines.erase(lines.begin() + long(b), lines.begin() + long(e) + 1);
+    std::string out;
+    for (const auto &l : lines)
+        out += l + "\n";
+    if (!text.empty() && text.back() != '\n' && !out.empty())
+        out.pop_back();
+    return out;
+}
+
+} // namespace
+
+std::string omarchy_bindings_path() {
+    const std::string dir = xdg::config_home() + "/hypr/";
+    for (const char *name : {"bindings.lua", "bindings.conf"}) {
+        struct stat st;
+        if (::stat((dir + name).c_str(), &st) == 0 && S_ISREG(st.st_mode))
+            return dir + name;
+    }
+    return {};
+}
+
+std::string omarchy_shortcut_block(const std::string &file, const std::string &command) {
+    if (command.empty() || command.size() > 1024)
+        return {};
+    for (unsigned char c : command)
+        if (!(std::isalnum(c) || std::strchr("/._+-", c)))
+            return {};
+    if (ends_with(file, ".lua"))
+        return std::string("-- ") + kBlockBegin + " Written by Flo (Preferences > Default applications); "
+               "removing the block brings back the previous shortcut.\n"
+               "hl.unbind(\"SUPER + SHIFT + F\")\n"
+               "o.bind(\"SUPER + SHIFT + F\", \"File manager\", { launch = \"" + command + "\" })\n"
+               "hl.unbind(\"SUPER + ALT + SHIFT + F\")\n"
+               "o.bind(\"SUPER + ALT + SHIFT + F\", \"File manager (cwd)\", { launch = '" + command +
+               " \"$(omarchy-cmd-terminal-cwd)\"' })\n"
+               "-- " + kBlockEnd + "\n";
+    return std::string("# ") + kBlockBegin + " Written by Flo (Preferences > Default applications); "
+           "removing the block brings back the previous shortcut.\n"
+           "unbind = SUPER SHIFT, F\n"
+           "bindd = SUPER SHIFT, F, File manager, exec, uwsm-app -- " + command + "\n"
+           "unbind = SUPER ALT SHIFT, F\n"
+           "bindd = SUPER ALT SHIFT, F, File manager (cwd), exec, uwsm-app -- " + command +
+           " \"$(omarchy-cmd-terminal-cwd)\"\n"
+           "# " + kBlockEnd + "\n";
+}
+
+bool omarchy_shortcut_is_flo() {
+    const std::string file = omarchy_bindings_path();
+    std::string text;
+    bool exists = false, found = false;
+    if (file.empty() || !read_text(file, text, exists) || !exists)
+        return false;
+    without_block(text, found);
+    return found;
+}
+
+std::string set_omarchy_shortcut(const std::string &command) {
+    const std::string file = omarchy_bindings_path();
+    if (file.empty())
+        return "Omarchy's bindings file was not found.";
+    const std::string block = omarchy_shortcut_block(file, command);
+    if (block.empty())
+        return "The command can't be written in the bindings.";
+    std::string text;
+    bool exists = false, found = false;
+    if (!read_text(file, text, exists))
+        return "The file can't be read.";
+    text = without_block(text, found);
+    if (!text.empty() && text.back() != '\n')
+        text += '\n';
+    if (!text.empty())
+        text += '\n';
+    return write_text(file, text + block);
+}
+
+std::string remove_omarchy_shortcut() {
+    const std::string file = omarchy_bindings_path();
+    std::string text;
+    bool exists = false, found = false;
+    if (file.empty() || !read_text(file, text, exists) || !exists)
+        return {};
+    text = without_block(text, found);
+    return found ? write_text(file, text) : std::string();
 }
 
 } // namespace flo::default_apps

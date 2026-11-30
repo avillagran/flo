@@ -1,6 +1,7 @@
 #include "ui/main_window.h"
 
 #include "core/default_apps.h"
+#include "core/process.h"
 #include "core/fsutil.h"
 #include "core/portal_service.h"
 #include "core/uri.h"
@@ -34,6 +35,7 @@
 #include "fltk-omarchy/text.h"
 #include "fltk-omarchy/widgets.h"
 
+#include <cstdlib>
 #include <FL/Fl.H>
 #include <FL/Fl_Input_.H>
 
@@ -1464,6 +1466,30 @@ std::string self_exe() {
     return n > 0 ? std::string(buf, size_t(n)) : std::string();
 }
 
+// What the shortcut runs: "flo" when that is on the PATH, else this binary.
+std::string flo_command() {
+    return xdg::find_program("flo").empty() ? self_exe() : std::string("flo");
+}
+
+std::string short_home(const std::string &file) {
+    const std::string home = xdg::home();
+    if (file.compare(0, home.size() + 1, home + "/") == 0)
+        return "~" + file.substr(home.size());
+    return file;
+}
+
+// Hyprland picks up the new bindings (it may already watch the file).
+void reload_hyprland() {
+    if (!std::getenv("HYPRLAND_INSTANCE_SIGNATURE"))
+        return;
+    const std::string hyprctl = xdg::find_program("hyprctl");
+    if (hyprctl.empty())
+        return;
+    RunOptions ro;
+    ro.timeout_ms = 3000;
+    run_process({hyprctl, "reload"}, ro);
+}
+
 } // namespace
 
 std::vector<fo::MenuItem> MainWindow::defaults_items() {
@@ -1476,7 +1502,13 @@ std::vector<fo::MenuItem> MainWindow::defaults_items() {
     const std::string fc = default_apps::file_chooser_backend(desk);
     const bool fc_flo = fc == default_apps::kPortalName;
     const auto prev_fc = default_apps::Previous::decode(s.previous_file_chooser);
+    const bool omarchy = !default_apps::omarchy_bindings_path().empty();
+    const bool key_flo = omarchy && default_apps::omarchy_shortcut_is_flo();
     std::vector<MenuItem> m;
+    m.push_back(MenuItem(fo::tr("Use Flo for everything"), "", [this] { use_flo_for_everything(); })
+                    .with_icon("check")
+                    .check(fm_flo && fc_flo && (key_flo || !omarchy)));
+    m.push_back(MenuItem::separator());
     m.push_back(MenuItem(fo::i18n::arg(fo::tr("Folders open with: %1"), app_label(fm))).disabled());
     m.push_back(MenuItem(fo::tr("Use Flo as the default file manager"), "", [this] { use_flo_as_file_manager(); })
                     .with_icon("folder")
@@ -1496,7 +1528,95 @@ std::vector<fo::MenuItem> MainWindow::defaults_items() {
                                            backend_label(prev_fc.had ? prev_fc.value : std::string())),
                              "", [this] { restore_file_chooser(); })
                         .with_icon("undo"));
+    if (omarchy) {
+        m.push_back(MenuItem::separator());
+        m.push_back(MenuItem(fo::tr("Open Flo with Super+Shift+F"), "", [this] { toggle_omarchy_shortcut(); })
+                        .with_icon("keyboard")
+                        .check(key_flo));
+    }
     return m;
+}
+
+void MainWindow::use_flo_for_everything() {
+    fo::Dialog::confirm(
+        this, fo::tr("Use Flo for everything"),
+        fo::tr("Flo will open folders, pick files for apps and open with Super+Shift+F. Each part can be "
+               "restored from here. Restart xdg-desktop-portal or log in again for apps to pick files with Flo."),
+        fo::tr("Use Flo"), [this](bool ok) {
+            if (!ok)
+                return;
+            Settings &s = App::get().settings();
+            std::string err;
+            if (file_manager_id() != default_apps::kFloDesktopId) {
+                default_apps::Previous prev;
+                err = default_apps::set_default(default_apps::mimeapps_path(), default_apps::kDirectoryMime,
+                                                default_apps::kFloDesktopId, &prev);
+                if (err.empty())
+                    s.previous_file_manager = prev.encode();
+            }
+            const auto desk = default_apps::current_desktops();
+            if (err.empty() && default_apps::file_chooser_backend(desk) != default_apps::kPortalName) {
+                err = default_apps::install_portal_backend(self_exe());
+                default_apps::Previous prev;
+                if (err.empty())
+                    err = default_apps::set_file_chooser(desk, default_apps::kPortalName, &prev);
+                if (err.empty())
+                    s.previous_file_chooser = prev.encode();
+            }
+            if (err.empty() && !default_apps::omarchy_bindings_path().empty() &&
+                !default_apps::omarchy_shortcut_is_flo()) {
+                err = default_apps::set_omarchy_shortcut(flo_command());
+                if (err.empty())
+                    reload_hyprland();
+            }
+            App::get().save_settings();
+            if (!err.empty()) {
+                fo::Toast::show(this, fo::tr(err.c_str()), 4, fo::Toast::Error);
+                return;
+            }
+            fo::Toast::show(this, fo::tr("Flo is used for everything now \xC2\xB7 restart xdg-desktop-portal to apply"), 4);
+        });
+}
+
+void MainWindow::toggle_omarchy_shortcut() {
+    const std::string file = default_apps::omarchy_bindings_path();
+    if (file.empty())
+        return;
+    if (default_apps::omarchy_shortcut_is_flo()) {
+        fo::Dialog::confirm(
+            this, fo::tr("Open Flo with Super+Shift+F"),
+            fo::i18n::arg(fo::tr("Super+Shift+F will open the previous file manager again: the block Flo added "
+                                 "to %1 is removed."),
+                          short_home(file)),
+            fo::tr("Restore"), [this](bool ok) {
+                if (!ok)
+                    return;
+                std::string err = default_apps::remove_omarchy_shortcut();
+                if (!err.empty()) {
+                    fo::Toast::show(this, fo::tr(err.c_str()), 4, fo::Toast::Error);
+                    return;
+                }
+                reload_hyprland();
+                fo::Toast::show(this, fo::tr("Super+Shift+F opens the previous file manager again"), 3);
+            });
+        return;
+    }
+    fo::Dialog::confirm(
+        this, fo::tr("Open Flo with Super+Shift+F"),
+        fo::i18n::arg(fo::tr("Flo will add a marked block for Super+Shift+F at the end of %1; the rest stays. "
+                             "Unchecking removes it and the previous shortcut comes back."),
+                      short_home(file)),
+        fo::tr("Use Flo"), [this](bool ok) {
+            if (!ok)
+                return;
+            std::string err = default_apps::set_omarchy_shortcut(flo_command());
+            if (!err.empty()) {
+                fo::Toast::show(this, fo::tr(err.c_str()), 4, fo::Toast::Error);
+                return;
+            }
+            reload_hyprland();
+            fo::Toast::show(this, fo::tr("Super+Shift+F opens Flo now"), 3);
+        });
 }
 
 void MainWindow::use_flo_as_file_manager() {

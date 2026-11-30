@@ -182,3 +182,47 @@ TEST(default_apps_backend_registration_is_user_level) {
     CHECK(read_file(installed_dbus_service()).find("Exec=/opt/flo/bin/flo --portal\n") != std::string::npos);
     CHECK(!install_portal_backend("relative/flo").empty());
 }
+
+TEST(default_apps_omarchy_shortcut_is_one_removable_block) {
+    EnvScope env;
+    std::string d = private_xdg("defaults-omarchy");
+    CHECK_EQ(omarchy_bindings_path(), std::string());
+    CHECK(!set_omarchy_shortcut("flo").empty());
+    CHECK_EQ(remove_omarchy_shortcut(), std::string());
+    make_dirs(d + "/config/hypr", 0700);
+    const std::string file = d + "/config/hypr/bindings.lua";
+    const std::string before = "-- mine\no.bind(\"SUPER + B\", \"Browser\", { launch = \"chromium\" })\n"
+                               "-- folio --default: begin.\nhl.unbind(\"SUPER + SHIFT + F\")\n-- folio --default: end.\n";
+    write_file(file, before);
+    CHECK_EQ(omarchy_bindings_path(), file);
+    CHECK(!omarchy_shortcut_is_flo());
+    // Commands that would need quoting are refused and change nothing.
+    CHECK(!set_omarchy_shortcut("flo; rm").empty());
+    CHECK(!set_omarchy_shortcut("/a b/flo").empty());
+    CHECK_EQ(read_file(file), before);
+    CHECK_EQ(set_omarchy_shortcut("/home/me/.local/bin/flo"), std::string());
+    std::string now = read_file(file);
+    CHECK(now.compare(0, before.size(), before) == 0);
+    CHECK(now.find("{ launch = \"/home/me/.local/bin/flo\" }") != std::string::npos);
+    CHECK(now.find("{ launch = '/home/me/.local/bin/flo \"$(omarchy-cmd-terminal-cwd)\"' }") != std::string::npos);
+    CHECK(omarchy_shortcut_is_flo());
+    // Setting it again replaces the block instead of adding another.
+    CHECK_EQ(set_omarchy_shortcut("flo"), std::string());
+    now = read_file(file);
+    CHECK_EQ(now.find("flo --default: begin."), now.rfind("flo --default: begin."));
+    CHECK(now.find("{ launch = \"flo\" }") != std::string::npos);
+    CHECK_EQ(remove_omarchy_shortcut(), std::string());
+    CHECK_EQ(read_file(file), before);
+    CHECK(!omarchy_shortcut_is_flo());
+    // The older hyprlang config gets the same block in its own syntax.
+    ::unlink(file.c_str());
+    const std::string conf = d + "/config/hypr/bindings.conf";
+    write_file(conf, "bind = SUPER, B, exec, chromium");
+    CHECK_EQ(set_omarchy_shortcut("flo"), std::string());
+    now = read_file(conf);
+    CHECK(now.find("bind = SUPER, B, exec, chromium\n\n# flo --default: begin.") == 0);
+    CHECK(now.find("bindd = SUPER SHIFT, F, File manager, exec, uwsm-app -- flo\n") != std::string::npos);
+    CHECK_EQ(remove_omarchy_shortcut(), std::string());
+    // (the file ends with a newline now)
+    CHECK_EQ(read_file(conf), std::string("bind = SUPER, B, exec, chromium\n"));
+}

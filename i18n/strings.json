@@ -860,6 +860,18 @@
   "plural": false
  },
  {
+  "source": "Flo is used for everything now · restart xdg-desktop-portal to apply",
+  "plural": false
+ },
+ {
+  "source": "Flo will add a marked block for Super+Shift+F at the end of %1; the rest stays. Unchecking removes it and the previous shortcut comes back.",
+  "plural": false
+ },
+ {
+  "source": "Flo will open folders, pick files for apps and open with Super+Shift+F. Each part can be restored from here. Restart xdg-desktop-portal or log in again for apps to pick files with Flo.",
+  "plural": false
+ },
+ {
   "source": "Flo's program path is unknown.",
   "plural": false
  },
@@ -1381,6 +1393,10 @@
  },
  {
   "source": "Open containing folder",
+  "plural": false
+ },
+ {
+  "source": "Open Flo with Super+Shift+F",
   "plural": false
  },
  {
@@ -1976,6 +1992,18 @@
   "plural": false
  },
  {
+  "source": "Super+Shift+F opens Flo now",
+  "plural": false
+ },
+ {
+  "source": "Super+Shift+F opens the previous file manager again",
+  "plural": false
+ },
+ {
+  "source": "Super+Shift+F will open the previous file manager again: the block Flo added to %1 is removed.",
+  "plural": false
+ },
+ {
   "source": "Switch pane, or the sidebar and the list",
   "plural": false
  },
@@ -2257,6 +2285,10 @@
  },
  {
   "source": "Use Flo as the file chooser",
+  "plural": false
+ },
+ {
+  "source": "Use Flo for everything",
   "plural": false
  },
  {

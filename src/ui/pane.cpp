@@ -1587,6 +1587,7 @@ void Pane::set_query(const std::string &q) {
     files()->set_current(-1, true);
     files()->show_folders(true);
     files()->empty_text(fo::tr("No matches"));
+    win_->pane_selected(this);
     SearchOptions o;
     o.show_hidden = hidden_;
     searcher_->start(
@@ -1595,12 +1596,14 @@ void Pane::set_query(const std::string &q) {
             for (auto &e : batch)
                 model_.entries.push_back(std::move(e));
             files()->reload(false);
+            win_->pane_selected(this); // the status bar counts the matches as they come
         },
         [this](const SearchStats &) {
             searching_ = false;
             model_.loading = false;
             place_children();
             files()->redraw();
+            win_->pane_selected(this);
         });
     place_children();
     redraw();

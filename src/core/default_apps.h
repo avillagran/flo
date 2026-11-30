@@ -14,6 +14,13 @@
 // installed system-wide, user-level copies go to $XDG_DATA_HOME
 // (install_portal_backend()).
 //
+// Omarchy's Super+Shift+F (and Super+Alt+Shift+F, in the terminal's
+// folder): a marked block at the end of the user's Hyprland bindings,
+// $XDG_CONFIG_HOME/hypr/bindings.lua (or bindings.conf on Omarchy before
+// the Lua config). Later lines win, so the block overrides Omarchy's
+// default and any earlier override (folio's, flea's); removing the block
+// brings those back. Nothing else in the file changes.
+//
 // Every change returns what it replaced (a Previous), which restore puts
 // back exactly: the old value, or no line at all when there was none.
 #pragma once
@@ -101,5 +108,17 @@ std::string installed_dbus_service();
 // Writes the user-level flo.portal and D-Bus service (for `exe`) under
 // $XDG_DATA_HOME when no system-wide copy exists. Returns "" or the reason.
 std::string install_portal_backend(const std::string &exe);
+
+// The user's Omarchy bindings file, or "" when there is none.
+std::string omarchy_bindings_path();
+// The block that makes the shortcuts run `command` ("flo" or a path), in
+// the syntax of `file` (.lua or .conf); "" for a command it can't quote.
+std::string omarchy_shortcut_block(const std::string &file, const std::string &command);
+// Whether the file holds Flo's block.
+bool omarchy_shortcut_is_flo();
+// Puts Flo's block at the end of the file (replacing an earlier one), or
+// takes it out. Return "" or the reason.
+std::string set_omarchy_shortcut(const std::string &command);
+std::string remove_omarchy_shortcut();
 
 } // namespace flo::default_apps

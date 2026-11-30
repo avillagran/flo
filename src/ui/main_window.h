@@ -96,6 +96,8 @@ public:
     void restore_file_manager();
     void use_flo_as_file_chooser();
     void restore_file_chooser();
+    void use_flo_for_everything();
+    void toggle_omarchy_shortcut();
 
     // The session: this window's tabs (not the dual pane), and showing a
     // saved one. The owner window saves it again when it closes.
