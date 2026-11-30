@@ -109,9 +109,11 @@ Files (left) and Flo (right), from
 More of Flo alone in [docs/screenshots/](docs/screenshots/): drives and
 network, the SFTP prompt, rename, conflict, trash, undo, empty folder,
 shortcuts and the preview; the narrow header at 420, 800 and 1900 px
-(`narrow/`), the Connect dialog, Default applications, the file chooser
-(`picker-open.png`, `picker-save.png`) and Folio's icons before and after
-(`folio-icons/`).
+(`narrow/`), the Connect dialog, Default applications with "Use Flo for
+everything" (`preferences-defaults.png`), a filter with no matches and the
+same glob searched in the subfolders (`filter-no-matches.png`,
+`search-glob.png`), the file chooser (`picker-open.png`, `picker-save.png`)
+and Folio's icons before and after (`folio-icons/`).
 
 ## Memory
 
@@ -145,6 +147,26 @@ Reported separately (child processes, gone when idle):
 | `flo preview` showing a 1600x1200 photo (exits when closed) | 23.7 MiB | 40.5 MiB |
 
 For reference: a bare FLTK window is about 9 MiB.
+
+## Binaries
+
+Each release on GitHub carries `flo-VERSION-linux-x86_64.tar.gz` and
+`flo-VERSION-linux-aarch64.tar.gz`, built and tested by GitHub Actions from
+the tagged commit (`.github/workflows/release.yml`) on Ubuntu 24.04, so they
+run on it and newer distributions such as Arch. Each archive has a build
+provenance attestation; check it before installing:
+
+```sh
+gh attestation verify flo-VERSION-linux-x86_64.tar.gz --repo avillagran/flo
+tar -xzf flo-VERSION-linux-x86_64.tar.gz
+cp -r flo-VERSION-linux-x86_64/bin flo-VERSION-linux-x86_64/share ~/.local/
+```
+
+Runtime libraries: GLib, cairo, pango, fontconfig, libdecor, Wayland,
+libxkbcommon, X11 (Xft, Xinerama, Xcursor, Xfixes, Xrender), libpng and
+libjpeg-turbo; `bsdtar` for compress and extract. Then Preferences →
+Default applications → "Use Flo for everything" makes it the file manager,
+the file chooser and, on Omarchy, what Super+Shift+F opens.
 
 ## Building
 

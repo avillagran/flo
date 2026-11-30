@@ -1506,7 +1506,7 @@ std::vector<fo::MenuItem> MainWindow::defaults_items() {
     const bool key_flo = omarchy && default_apps::omarchy_shortcut_is_flo();
     std::vector<MenuItem> m;
     m.push_back(MenuItem(fo::tr("Use Flo for everything"), "", [this] { use_flo_for_everything(); })
-                    .with_icon("check")
+                    .with_icon("layers")
                     .check(fm_flo && fc_flo && (key_flo || !omarchy)));
     m.push_back(MenuItem::separator());
     m.push_back(MenuItem(fo::i18n::arg(fo::tr("Folders open with: %1"), app_label(fm))).disabled());
