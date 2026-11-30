@@ -23,12 +23,44 @@ std::string extension_of(const std::string &name) {
 
 } // namespace
 
+// A [...] class at p[pi] (pi on the "["): whether c is in it, and where the class
+// ends. Ranges (a-z), negation ([!..] or [^..]) and a leading "]" work as in
+// fnmatch. An unclosed "[" is a plain character.
+static bool class_match(const std::string &p, size_t pi, char c, size_t &next) {
+    size_t i = pi + 1;
+    bool neg = i < p.size() && (p[i] == '!' || p[i] == '^');
+    if (neg)
+        ++i;
+    size_t first = i;
+    bool hit = false;
+    while (i < p.size() && (p[i] != ']' || i == first)) {
+        char lo = char(std::tolower(static_cast<unsigned char>(p[i])));
+        if (i + 2 < p.size() && p[i + 1] == '-' && p[i + 2] != ']') {
+            char hi = char(std::tolower(static_cast<unsigned char>(p[i + 2])));
+            hit = hit || (lo <= c && c <= hi);
+            i += 3;
+        } else {
+            hit = hit || lo == c;
+            ++i;
+        }
+    }
+    if (i >= p.size()) { // no closing "]"
+        next = pi + 1;
+        return c == '[';
+    }
+    next = i + 1;
+    return hit != neg;
+}
+
 bool glob_match(const std::string &p, const std::string &t) {
     size_t pi = 0, ti = 0, star = std::string::npos, mark = 0;
     while (ti < t.size()) {
         char pc = pi < p.size() ? char(std::tolower(static_cast<unsigned char>(p[pi]))) : 0;
         char tc = char(std::tolower(static_cast<unsigned char>(t[ti])));
-        if (pi < p.size() && (pc == '?' || pc == tc)) {
+        size_t next = 0;
+        if (pi < p.size() && pc == '[' && class_match(p, pi, tc, next)) {
+            pi = next, ++ti;
+        } else if (pi < p.size() && pc != '[' && pc != '*' && (pc == '?' || pc == tc)) {
             ++pi, ++ti;
         } else if (pi < p.size() && pc == '*') {
             star = pi++;

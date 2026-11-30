@@ -37,7 +37,8 @@ private:
     std::string error_;
 };
 
-// Case-insensitive (ASCII) glob over a whole string: * and ?.
+// Case-insensitive (ASCII) glob over a whole string: *, ? and [...] classes
+// (Chrome and GTK send portal filters as "*.[mM][pP]4").
 bool glob_match(const std::string &pattern, const std::string &text);
 
 } // namespace flo

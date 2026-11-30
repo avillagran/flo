@@ -2,6 +2,7 @@
 // as xdg-desktop-portal sends and expects them.
 #include "harness.h"
 
+#include "core/name_filter.h"
 #include "core/portal_service.h"
 
 #include <gio/gio.h>
@@ -41,6 +42,23 @@ TEST(portal_open_options_parse_every_documented_key) {
     PickerFilter any{"All images", {{1, "image/*"}}};
     CHECK(filter_matches(any, "x", "image/webp"));
     CHECK(!filter_matches(any, "x", "imagex/webp"));
+}
+
+// Chrome turns accept="video/*" into case-insensitive globs with classes.
+TEST(portal_filters_match_bracket_globs) {
+    PickerFilter videos{"Video files", {{0, "*.[mM][pP]4"}, {0, "*.[wW][eE][bB][mM]"}}};
+    CHECK(filter_matches(videos, "clip.mp4", "video/mp4"));
+    CHECK(filter_matches(videos, "CLIP.MP4", ""));
+    CHECK(filter_matches(videos, "a.b.webm", ""));
+    CHECK(!filter_matches(videos, "clip.mp3", "audio/mpeg"));
+    CHECK(!filter_matches(videos, "mp4", ""));
+    CHECK(glob_match("file[0-9].txt", "file7.txt"));
+    CHECK(!glob_match("file[!0-9].txt", "file7.txt"));
+    CHECK(glob_match("file[^0-9].txt", "fileX.txt"));
+    CHECK(glob_match("[]]x", "]x"));
+    CHECK(glob_match("a[b", "a[b"));
+    CHECK(!glob_match("a[b", "ab"));
+    CHECK(glob_match("*.[jJ][pP]*[gG]", "photo.JPEG"));
 }
 
 TEST(portal_save_options_and_results) {
