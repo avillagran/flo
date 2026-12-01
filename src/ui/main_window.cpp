@@ -280,6 +280,13 @@ MainWindow::~MainWindow() {
     }
 }
 
+bool MainWindow::shows_inside(const std::string &root) const {
+    for (Pane *p : tabs_)
+        if (path_inside(p->folder(), root))
+            return true;
+    return dual_ && path_inside(dual_->folder(), root);
+}
+
 Pane *MainWindow::make_pane(const std::string &folder, int view) {
     Fl_Group::current(nullptr);
     auto *p = new Pane(this, kRail, kTop, std::max(100, w() - kRail), std::max(100, h() - kTop - kStatus), folder,

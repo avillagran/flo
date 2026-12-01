@@ -146,6 +146,8 @@ private:
     void places_changed();
     void start_network_poll();
     static void network_tick(void *);
+    // Restarts gvfsd-fuse once it has grown (core/gvfs_fuse.h).
+    void check_gvfs_fuse();
     std::unique_ptr<EventQueue> queue_;
     std::unique_ptr<ThumbnailService> thumb_service_;
     std::unique_ptr<ThumbImages> thumbs_;
@@ -173,6 +175,8 @@ private:
     std::string clip_text_;
     int bookmarks_watch_ = 0;
     bool devices_started_ = false, polling_ = false;
+    bool gvfs_checking_ = false, gvfs_failed_ = false;
+    unsigned network_ticks_ = 0;
     int network_jobs_ = 0;
 };
 

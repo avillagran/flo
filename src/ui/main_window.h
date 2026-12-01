@@ -60,6 +60,8 @@ public:
     // pane(0) is the current tab, pane(1) the dual view's second pane.
     // Null while the first pane is being made.
     Pane *active_pane() const { return active_ == 1 && dual_ ? dual_ : tabs_.empty() ? nullptr : tabs_[size_t(tab_)]; }
+    // Whether any tab or the second pane shows a folder inside `root`.
+    bool shows_inside(const std::string &root) const;
     Pane *pane(int i) const { return i == 0 ? (tabs_.empty() ? nullptr : tabs_[size_t(tab_)]) : i == 1 ? dual_ : nullptr; }
     const std::vector<Pane *> &tab_panes() const { return tabs_; }
     bool split() const { return dual_ != nullptr; }

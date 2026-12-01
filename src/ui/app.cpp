@@ -3,6 +3,7 @@
 
 #include "core/clipboard.h"
 #include "core/fsutil.h"
+#include "core/gvfs_fuse.h"
 #include "core/xdg.h"
 #include "ui/main_window.h"
 #include "ui/pane.h"
@@ -251,7 +252,43 @@ void App::network_tick(void *data) {
     });
     app->network_->refresh_dropbox([app](std::string status) { app->places_.dropbox = std::move(status); });
     app->refresh_shares();
+    if (app->network_ticks_++ % 4 == 0) // when a window opens, then every minute
+        app->check_gvfs_fuse();
     Fl::add_timeout(15.0, network_tick, app);
+}
+
+// gvfsd-fuse holds on to files looked up through it (core/gvfs_fuse.h).
+// When a window opens and then every minute: past 16 MB (it starts at about 3 MB),
+// with nothing inside the bridge (Flo's own panes included) and no connect
+// or disconnect running, it is started again; the connections stay. A bridge
+// that could not be restarted is left alone for the rest of the session.
+// FLO_GVFS_FUSE_LIMIT_MB changes the limit (0 turns the check off).
+void App::check_gvfs_fuse() {
+    uint64_t limit_kb = 16 * 1024;
+    if (const char *env = std::getenv("FLO_GVFS_FUSE_LIMIT_MB"); env && *env)
+        limit_kb = std::strtoull(env, nullptr, 10) * 1024;
+    if (limit_kb == 0)
+        return;
+    const std::string root = gvfs_root();
+    if (gvfs_checking_ || gvfs_failed_ || network_busy())
+        return;
+    for (MainWindow *w : windows_)
+        if (w->shows_inside(root))
+            return;
+    gvfs_checking_ = true;
+    gvfs_fuse::check_async(root, limit_kb, queue_->poster(), [this](gvfs_fuse::Check c) {
+        gvfs_checking_ = false;
+        if (c.outcome == gvfs_fuse::Outcome::Restarted) {
+            std::fprintf(stderr, "flo: gvfsd-fuse used %llu MB; restarted it (%llu MB now)\n",
+                         (unsigned long long)(c.before_kb / 1024), (unsigned long long)(c.after_kb / 1024));
+            refresh_shares();
+        } else if (c.outcome == gvfs_fuse::Outcome::Failed) {
+            gvfs_failed_ = true;
+            std::fprintf(stderr, "flo: gvfsd-fuse uses %llu MB and could not be restarted\n",
+                         (unsigned long long)(c.before_kb / 1024));
+            refresh_shares();
+        }
+    });
 }
 
 void App::refresh_shares() {

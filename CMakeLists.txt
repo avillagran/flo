@@ -39,6 +39,7 @@ add_library(flo-core STATIC
   src/core/folder_views.cpp
   src/core/fsutil.cpp
   src/core/gmain_thread.cpp
+  src/core/gvfs_fuse.cpp
   src/core/json.cpp
   src/core/lister.cpp
   src/core/mounter.cpp
