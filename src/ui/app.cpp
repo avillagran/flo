@@ -4,6 +4,7 @@
 #include "core/clipboard.h"
 #include "core/fsutil.h"
 #include "core/gvfs_fuse.h"
+#include "core/omarchy_icons.h"
 #include "core/xdg.h"
 #include "ui/main_window.h"
 #include "ui/pane.h"
@@ -517,6 +518,16 @@ int App::run(const std::string &folder, const std::string &select, bool restore)
             app->places_changed();
         });
     }, this);
+
+    // Flo's icon in the theme's colors under Omarchy (core/omarchy_icons.h),
+    // drawn again only when a template or the packaged icon moved. Never in a
+    // test session, whose home is a fixture.
+    Fl::add_timeout(2.0, [](void *) {
+        if (std::getenv("FLO_TEST_RUN") || !omarchy_icons::available())
+            return;
+        if (omarchy_icons::sync(xdg::config_home(), xdg::data_home()))
+            spawn_detached({"omarchy-theme-set-icons"});
+    }, nullptr);
 
     // Single instance and "Show in folder" from other apps.
     DBusHandlers h;

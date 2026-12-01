@@ -29,6 +29,16 @@ option(FLO_BUILD_TESTS "Build the core tests" ON)
 # ---------------------------------------------------------------------------
 # flo-core: the non-UI core (no FLTK, no toolkit). See docs/CORE.md.
 # ---------------------------------------------------------------------------
+# Flo's icon and its templates for Omarchy's icon sets, compiled in
+# (core/omarchy_icons.h).
+foreach(f packaging/flo.svg packaging/omarchy-icons/papercraft/flo.svg.tpl packaging/omarchy-icons/arcade/flo.svg.tpl)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${f})
+endforeach()
+file(READ packaging/flo.svg FLO_ICON_SVG)
+file(READ packaging/omarchy-icons/papercraft/flo.svg.tpl FLO_TPL_PAPERCRAFT)
+file(READ packaging/omarchy-icons/arcade/flo.svg.tpl FLO_TPL_ARCADE)
+configure_file(src/core/omarchy_icons_data.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/omarchy_icons_data.cpp @ONLY)
+
 add_library(flo-core STATIC
   src/core/clipboard.cpp
   src/core/default_apps.cpp
@@ -45,6 +55,8 @@ add_library(flo-core STATIC
   src/core/mounter.cpp
   src/core/name_filter.cpp
   src/core/natural_sort.cpp
+  src/core/omarchy_icons.cpp
+  ${CMAKE_CURRENT_BINARY_DIR}/omarchy_icons_data.cpp
   src/core/path_completion.cpp
   src/core/network.cpp
   src/core/places.cpp
