@@ -59,7 +59,10 @@ next and what is left out of this phase.
   selection tools, F2 rename, F7 new folder, Ctrl+N new file, drag and
   drop (files dragged out reach other apps as `text/uri-list`), the SFTP password prompt, file operations with progress, conflict
   prompts and undo, and F1 for every shortcut. The live Omarchy theme and
-  font apply throughout; the icons are Folio's line icons.
+  font apply throughout; the icons are Folio's line icons. Flo's own app
+  icon follows the theme too: it ships templates for Omarchy's Papercraft
+  and Arcade icon sets and writes them to `~/.config/omarchy/icons` at
+  start (a template without its `flo-icon` line is yours and stays).
 - **Narrow windows**: the header's buttons fold by priority into one
   button that drops the rest down as a column (hover, click or Preferences
   → View → Change view), the path chips always show the current folder,
@@ -112,8 +115,9 @@ shortcuts and the preview; the narrow header at 420, 800 and 1900 px
 (`narrow/`), the Connect dialog, Default applications with "Use Flo for
 everything" (`preferences-defaults.png`), a filter with no matches and the
 same glob searched in the subfolders (`filter-no-matches.png`,
-`search-glob.png`), the file chooser (`picker-open.png`, `picker-save.png`)
-and Folio's icons before and after (`folio-icons/`).
+`search-glob.png`), the file chooser (`picker-open.png`, `picker-save.png`),
+Folio's icons before and after (`folio-icons/`), and Flo's app icon in six
+Omarchy themes, Papercraft and Arcade (`omarchy-icons.png`).
 
 ## Memory
 
