@@ -2,7 +2,43 @@
 
 **F**ile manager, **L**ight, l**O**w memory.
 
-Flo is the C++ successor of **Files**
+Flo is just a file manager made to my taste. It is an experiment in
+**ultra-low resource use**, nothing more: how small and quiet a full,
+everyday file manager can be. It is also where I try out my toolkit for
+Omarchy apps,
+[lib-fltk-omarchy](https://github.com/avillagran/lib-fltk-omarchy).
+It isn't a product and doesn't try to replace anything; I use it daily,
+and it is here in case it's useful to someone.
+
+![A 25 second tour of Flo: groups, grid with thumbnails, list, columns, the Space map and the commands palette](docs/screenshots/flo-tour.gif)
+
+A 35 second video with live memory figures:
+[docs/video/flo.mp4](docs/video/flo.mp4).
+
+| | |
+|---|---|
+| ![Grid with thumbnails](docs/screenshots/grid.png) | ![Space map](docs/screenshots/space.png) |
+| ![Dual pane](docs/screenshots/dual.png) | ![Commands palette](docs/screenshots/commands.png) |
+| ![Preferences](docs/screenshots/preferences.png) | ![The app icon in six Omarchy themes](docs/screenshots/omarchy-icons.png) |
+
+### What "low" means here
+
+Measured 2026-12-02 (fbe1472, release build, FLTK linked statically), PSS
+from `/proc/PID/smaps_rollup`:
+
+| Where | PSS |
+|---|---|
+| Private Xvfb, 1× screen, X11: open | ~17 MiB |
+| Same, grid of 50 photo thumbnails | ~18–25 MiB |
+| Omarchy on Wayland, 2× HiDPI screen (aarch64, 16 KiB pages): open, or in a folder of 462 pictures | ~46–47 MiB |
+| CPU while idle | ~0.1 % (0.04 s in 30 s) |
+| Binary (stripped, x86_64) | 7 MB |
+
+At 2× scale, most of the Wayland figure is the window itself: each
+1100×760 window buffer is about 13 MiB at that scale, and the 16 KiB pages
+of that machine round everything up. More detail in [Memory](#memory).
+
+Flo started as the C++ successor of **Files**
 ([avillagran/files-rust](https://github.com/avillagran/files-rust)), the
 Rust file manager for Omarchy, and keeps Files' identity: its window
 (header with path chips and compact view buttons, tab strip, 52 px rail,
@@ -151,6 +187,12 @@ Reported separately (child processes, gone when idle):
 | `flo preview` showing a 1600x1200 photo (exits when closed) | 23.7 MiB | 40.5 MiB |
 
 For reference: a bare FLTK window is about 9 MiB.
+
+The tour and the video come from `tools/demo-video.sh COLORS_TOML`: the same
+private Xvfb session, recorded with ffmpeg while it samples Flo's PSS every
+200 ms into `mem.tsv`. On a real Omarchy desktop at 2× scale (Wayland,
+aarch64 with 16 KiB pages) Flo measures about 46 MiB PSS, of which about
+24 MiB is anonymous memory, mostly the window buffers at that scale.
 
 ## Binaries
 
