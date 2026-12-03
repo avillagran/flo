@@ -10,10 +10,13 @@ Omarchy apps,
 It isn't a product and doesn't try to replace anything; I use it daily,
 and it is here in case it's useful to someone.
 
-![A 25 second tour of Flo: groups, grid with thumbnails, list, columns, the Space map and the commands palette](docs/screenshots/flo-tour.gif)
+![A 30 second tour of Flo in a folder of Torres del Paine photos: groups, grid with thumbnails, list, columns, the Space map going into a folder and back, and the commands palette](docs/screenshots/flo-tour.gif)
 
-A 35 second video with live memory figures:
-[docs/video/flo.mp4](docs/video/flo.mp4).
+[![A 25 second video of Flo with live memory figures](docs/video/flo-poster.jpg)](docs/video/flo.mp4)
+
+The sample photos are of Torres del Paine, Chile, from Wikimedia Commons
+(CC0, CC BY and CC BY-SA); authors and licenses in
+[docs/video/CREDITS.md](docs/video/CREDITS.md).
 
 | | |
 |---|---|

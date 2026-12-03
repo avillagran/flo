@@ -5,12 +5,28 @@
 # began, Flo's PSS and the PSS of Flo plus its helpers, in KiB). Nothing is
 # deleted; every run stays in build/manual-runs.
 #
-#   tools/demo-video.sh COLORS_TOML
+#   tools/demo-video.sh COLORS_TOML [PHOTOS_DIR]
+#
+# PHOTOS_DIR, when given, is copied into the private home's Pictures and
+# becomes the first bookmark (the tour opens it from the rail). The video
+# in docs/video used the Torres del Paine photos listed in
+# docs/video/CREDITS.md (Wikimedia Commons, CC0 / CC BY / CC BY-SA).
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd -P)
 X="python3 $here/tools/xdrive.py"
 d=74
-r=$(FLO_SESSION_THEME=$1 FLO_SESSION_SCREEN=1280x800x24 sh "$here/tools/gui-session.sh" start $d 2>/dev/null | tail -1)
+setup=
+if [ -n "${2:-}" ]; then
+  setup=$(mktemp "$here/build/demo-setup-XXXXXX.sh")
+  cat > "$setup" <<SETUP
+#!/bin/sh
+cp -r "$(cd "$2" && pwd -P)" "\$1/home/Pictures/"
+dir="\$1/home/Pictures/$(basename "$2")"
+printf 'file://%s %s\\n' "\$(printf '%s' "\$dir" | sed 's/ /%20/g')" "$(basename "$2")" > "\$1/home/.config/gtk-3.0/bookmarks"
+SETUP
+  chmod 0700 "$setup"
+fi
+r=$(FLO_SESSION_SETUP=$setup FLO_SESSION_THEME=$1 FLO_SESSION_SCREEN=1280x800x24 sh "$here/tools/gui-session.sh" start $d 2>/dev/null | tail -1)
 export DISPLAY=":$d"
 sleep 3
 pid=$(pgrep -n -f "^$here/build/flo $r/home")
@@ -32,14 +48,14 @@ t0=$(date +%s.%N)
 sampler=$!
 
 $X move 700 500 sleep 1.5
-$X move 26 300 sleep 1.4 click 60 480 sleep 0.4 move 700 500 sleep 2.2
-$X key ctrl+5 sleep 3.2
-$X key ctrl+2 sleep 1.8
-$X key ctrl+3 sleep 1.8
-$X key ctrl+4 sleep 3.0
-$X key ctrl+1 sleep 1.0 type "0049" sleep 1.8 key Escape sleep 0.8
-$X key ctrl+shift+p sleep 1.6 key Escape sleep 0.6
-$X key ctrl+5 sleep 2.5
+$X move 26 300 sleep 1.4 click 60 480 sleep 0.4 move 700 500 sleep 2.5
+$X key ctrl+5 sleep 5.0 key Right sleep 0.4 key Right sleep 0.4 key Down sleep 1.2
+$X key ctrl+2 sleep 2.2
+$X key ctrl+3 sleep 1.0 key Down sleep 0.5 key Down sleep 1.2
+$X key ctrl+4 sleep 3.5 move 545 380 sleep 0.6 click 545 380 click 545 380 sleep 3.0 move 100 160 sleep 0.5 click 100 160 sleep 2.5
+$X key ctrl+1 sleep 2.2
+$X key ctrl+shift+p sleep 1.8 key Escape sleep 0.6
+$X key ctrl+5 sleep 3.0
 
 kill -INT "$rec"; wait "$rec" || true
 kill "$sampler" 2>/dev/null || true
