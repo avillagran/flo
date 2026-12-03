@@ -113,7 +113,7 @@ public:
     void copy_path();
     void rename();
     void duplicate();
-    void new_folder();
+    void new_folder(const std::string &into = {});
     void delete_selected();
     void confirm_delete(const std::vector<std::string> &paths);
     void empty_trash();
@@ -139,7 +139,7 @@ public:
     void toggle_mark();      // Ctrl+Insert (Nautilus: Ctrl+Space): marks without moving
     void select_filtered();  // Ctrl+Shift+A: mark the matches, show everything
     // Ctrl+N: an empty file (never overwriting).
-    void new_file();
+    void new_file(const std::string &into = {});
     // F5 / F6: copy or move what is selected to `folder` (asked when empty;
     // the other pane's folder in the dual view).
     void transfer(bool move, const std::string &folder = {});

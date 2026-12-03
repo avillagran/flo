@@ -1166,10 +1166,32 @@ void Pane::duplicate() {
         ops_->duplicate(paths);
 }
 
-void Pane::new_folder() {
-    if (in_trash() || in_recents())
+void Pane::new_folder(const std::string &into) {
+    const std::string target = into.empty() ? folder_ : into;
+    if (target.empty() || is_virtual_folder(target) || in_trash_folder(target))
         return;
-    ops_->new_folder(folder_);
+    const std::string base = fo::tr("New folder");
+    std::string initial = base;
+    for (int n = 2; n < 1000 && exists_nofollow(path_join(target, initial)); ++n)
+        initial = base + " " + std::to_string(n);
+    auto *d = fo::Dialog::prompt(win_, fo::tr("Create folder"), "", initial, fo::tr("Create"),
+                                 [this, target](bool ok, const std::string &name) {
+                                     if (!ok)
+                                         return;
+                                     ops_->new_folder(target, name);
+                                 },
+                                 0, -1);
+    d->on_validate([d, target](const std::string &s) {
+        if (!valid_file_name(s)) {
+            d->set_error(fo::tr("A name can't be empty, contain / or be . or .."));
+            return false;
+        }
+        if (exists_nofollow(path_join(target, s))) {
+            d->set_error(fo::tr("That name is taken"));
+            return false;
+        }
+        return true;
+    });
 }
 
 void Pane::delete_selected() {
@@ -1745,9 +1767,9 @@ std::vector<fo::MenuItem> Pane::menu_for(int index, FolderModel *where, const st
         fo::Toast::show(win_, fo::tr("Copied the path"), 2);
     }).with_icon("link"));
     if (!item && change)
-        m.push_back(MenuItem(fo::tr("Create folder"), "F7", [this, folder] { ops_->new_folder(folder); }).with_icon("folder-plus"));
+        m.push_back(MenuItem(fo::tr("Create folder"), "F7", [this, folder] { new_folder(folder); }).with_icon("folder-plus"));
     if (!item && change)
-        m.push_back(MenuItem(fo::tr("Create file"), "Ctrl+N", [this] { new_file(); }).with_icon("file"));
+        m.push_back(MenuItem(fo::tr("Create file"), "Ctrl+N", [this, folder] { new_file(folder); }).with_icon("file"));
     m.push_back(MenuItem::separator());
     if (item && change) {
         m.push_back(MenuItem(fo::tr("Compress"), "", [this, paths] { ops_->compress(paths); }).with_icon("compress"));
@@ -2390,24 +2412,27 @@ void Pane::toggle_mark() {
     v->select(c, !v->selected(c));
 }
 
-void Pane::new_file() {
-    if (in_trash() || in_recents())
+void Pane::new_file(const std::string &into) {
+    const std::string target = into.empty() ? folder_ : into;
+    if (target.empty() || is_virtual_folder(target) || in_trash_folder(target))
         return;
-    auto *d = fo::Dialog::prompt(win_, fo::tr("Create file"), "", fo::tr("New file.txt"), fo::tr("Create"),
-                                 [this](bool ok, const std::string &name) {
+    const std::string initial = fo::tr("New file.txt");
+    size_t ext = extension_start(initial, false);
+    auto *d = fo::Dialog::prompt(win_, fo::tr("Create file"), "", initial, fo::tr("Create"),
+                                 [this, target](bool ok, const std::string &name) {
                                      if (!ok)
                                          return;
                                      // Files: the worker creates it exclusively and
                                      // records it, so Ctrl+Z sends it to the trash.
-                                     ops_->new_file(folder_, name);
+                                     ops_->new_file(target, name);
                                  },
-                                 0, 8);
-    d->on_validate([d, this](const std::string &s) {
+                                 0, ext == std::string::npos ? -1 : int(ext));
+    d->on_validate([d, target](const std::string &s) {
         if (!valid_file_name(s)) {
             d->set_error(fo::tr("A name can't be empty, contain / or be . or .."));
             return false;
         }
-        if (exists_nofollow(path_join(folder_, s))) {
+        if (exists_nofollow(path_join(target, s))) {
             d->set_error(fo::tr("That name is taken"));
             return false;
         }
