@@ -109,9 +109,20 @@ void PickerBar::resize(int X, int Y, int W, int H) {
 
 void PickerBar::draw() {
     const fo::Theme &t = fo::theme();
-    fo::paint::fill(x(), y(), w(), h(), t.background());
-    fo::paint::fill(x(), y(), w(), 1, t.card());
-    draw_children();
+    if (damage() & ~FL_DAMAGE_CHILD) {
+        fo::paint::fill(x(), y(), w(), h(), t.background());
+        fo::paint::fill(x(), y(), w(), 1, t.card());
+        draw_children();
+        return;
+    }
+    for (int i = 0; i < children(); ++i) {
+        Fl_Widget *c = child(i);
+        if (!c->visible() || !c->damage())
+            continue;
+        if (c->box() == FL_NO_BOX && (c->damage() & ~FL_DAMAGE_CHILD))
+            fo::paint::fill(c->x(), c->y(), c->w(), c->h(), t.background());
+        update_child(*c);
+    }
 }
 
 void PickerBar::set_name(const std::string &n) {
