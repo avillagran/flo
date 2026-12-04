@@ -199,31 +199,17 @@ aarch64 with 16 KiB pages) Flo measures about 46 MiB PSS, of which about
 
 ## Binaries
 
-Each release on GitHub carries `flo-VERSION-linux-x86_64.tar.gz` and
-`flo-VERSION-linux-aarch64.tar.gz`, built and tested by GitHub Actions from
-the tagged commit (`.github/workflows/release.yml`) on Ubuntu 24.04, so they
-run on it and newer distributions such as Arch.
-
-Download, verify and install the latest release into `~/.local`:
+Install the latest release (`x86_64` or `aarch64`, built and attested by
+GitHub Actions on Ubuntu 24.04 for it and newer distributions such as
+Arch):
 
 ```sh
-tag=$(curl -fsSL https://api.github.com/repos/avillagran/flo/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p') &&
-name="flo-${tag#v}-linux-$(uname -m)" &&
-base="https://github.com/avillagran/flo/releases/download/$tag" &&
-curl -fsSLO "$base/$name.tar.gz" &&
-curl -fsSLO "$base/$name.tar.gz.sha256" &&
-sha256sum -c "$name.tar.gz.sha256" &&
-tar -xzf "$name.tar.gz" &&
-mkdir -p ~/.local && cp -r --remove-destination "$name/bin" "$name/share" ~/.local/ &&
-rm -rf "$name" "$name.tar.gz" "$name.tar.gz.sha256"
+curl -fsSL https://raw.githubusercontent.com/avillagran/flo/main/install.sh | sh
 ```
 
-Each archive also carries a build provenance attestation; to check it
-before extracting (requires `gh`):
-
-```sh
-gh attestation verify "$name.tar.gz" --repo avillagran/flo
-```
+The script picks your architecture, verifies the `.sha256` checksum (and
+GitHub build provenance when `gh` is logged in) and installs into
+`~/.local` (override with `FLO_PREFIX`, or pass a tag like `v0.0.2`).
 
 Runtime libraries: GLib, cairo, pango, fontconfig, libdecor, Wayland,
 libxkbcommon, X11 (Xft, Xinerama, Xcursor, Xfixes, Xrender), libpng and
