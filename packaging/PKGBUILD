@@ -3,7 +3,7 @@
 #   P=$PWD/../build/makepkg; mkdir -p $P
 #   BUILDDIR=$P/build PKGDEST=$P/pkg SRCDEST=$P/src makepkg
 pkgname=flo
-pkgver=0.0.1
+pkgver=0.0.2
 pkgrel=1
 pkgdesc="Files for Omarchy, rebuilt in C++: a lightweight, low-memory file manager"
 arch=('x86_64' 'aarch64')
