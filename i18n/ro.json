@@ -23,27 +23,107 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 va fi șters definitiv. Această acțiune nu poate fi anulată.",
  "%1 · unavailable": "%1 · indisponibil",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: tastează >command sau :place și apasă Enter pentru a deschide catalogul filtrat; apoi alege o acțiune sau o destinație.",
- "%n commands": {"one": "%n comandă", "few": "%n comenzi", "other": "%n de comenzi"},
- "%n entries": {"one": "%n intrare", "few": "%n intrări", "other": "%n de intrări"},
- "%n favorites": {"one": "%n favorit", "few": "%n favorite", "other": "%n de favorite"},
- "%n files": {"one": "%n fișier", "few": "%n fișiere", "other": "%n de fișiere"},
- "%n folders": {"one": "%n dosar", "few": "%n dosare", "other": "%n de dosare"},
- "%n items": {"one": "%n element", "few": "%n elemente", "other": "%n de elemente"},
- "%n items removed from Recents": {"one": "%n element eliminat din Recente", "few": "%n elemente eliminate din Recente", "other": "%n de elemente eliminate din Recente"},
- "%n items removed from starred": {"one": "Steaua a fost eliminată de la %n element", "few": "Steaua a fost eliminată de la %n elemente", "other": "Steaua a fost eliminată de la %n de elemente"},
- "%n items starred": {"one": "%n element marcat cu stea", "few": "%n elemente marcate cu stea", "other": "%n de elemente marcate cu stea"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n element va fi șters definitiv. Această acțiune nu poate fi anulată.", "few": "%n elemente vor fi șterse definitiv. Această acțiune nu poate fi anulată.", "other": "%n de elemente vor fi șterse definitiv. Această acțiune nu poate fi anulată."},
- "%n loaded": {"one": "încărcat: %n", "few": "încărcate: %n", "other": "încărcate: %n"},
- "%n marked": {"one": "%n marcat", "few": "%n marcate", "other": "%n marcate"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n dintre aceste nume există deja. Salvarea îl înlocuiește.", "few": "%n dintre aceste nume există deja. Salvarea le înlocuiește.", "other": "%n dintre aceste nume există deja. Salvarea le înlocuiește."},
- "%n pending": {"one": "%n în așteptare", "few": "%n în așteptare", "other": "%n în așteptare"},
- "%n pending operations cleared": {"one": "%n operație în așteptare golită", "few": "%n operații în așteptare golite", "other": "%n de operații în așteptare golite"},
- "%n queued": {"one": "%n în coadă", "few": "%n în coadă", "other": "%n în coadă"},
- "%n servers found on this network": {"one": "%n server găsit în această rețea", "few": "%n servere găsite în această rețea", "other": "%n de servere găsite în această rețea"},
- "%n thumbnails": {"one": "%n miniatură", "few": "%n miniaturi", "other": "%n de miniaturi"},
- "%n visible": {"one": "vizibil: %n", "few": "vizibile: %n", "other": "vizibile: %n"},
+ "%n commands": {
+  "one": "%n comandă",
+  "few": "%n comenzi",
+  "other": "%n de comenzi"
+ },
+ "%n entries": {
+  "one": "%n intrare",
+  "few": "%n intrări",
+  "other": "%n de intrări"
+ },
+ "%n favorites": {
+  "one": "%n favorit",
+  "few": "%n favorite",
+  "other": "%n de favorite"
+ },
+ "%n files": {
+  "one": "%n fișier",
+  "few": "%n fișiere",
+  "other": "%n de fișiere"
+ },
+ "%n folders": {
+  "one": "%n dosar",
+  "few": "%n dosare",
+  "other": "%n de dosare"
+ },
+ "%n items": {
+  "one": "%n element",
+  "few": "%n elemente",
+  "other": "%n de elemente"
+ },
+ "%n items removed from Recents": {
+  "one": "%n element eliminat din Recente",
+  "few": "%n elemente eliminate din Recente",
+  "other": "%n de elemente eliminate din Recente"
+ },
+ "%n items removed from starred": {
+  "one": "Steaua a fost eliminată de la %n element",
+  "few": "Steaua a fost eliminată de la %n elemente",
+  "other": "Steaua a fost eliminată de la %n de elemente"
+ },
+ "%n items starred": {
+  "one": "%n element marcat cu stea",
+  "few": "%n elemente marcate cu stea",
+  "other": "%n de elemente marcate cu stea"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n element va fi șters definitiv. Această acțiune nu poate fi anulată.",
+  "few": "%n elemente vor fi șterse definitiv. Această acțiune nu poate fi anulată.",
+  "other": "%n de elemente vor fi șterse definitiv. Această acțiune nu poate fi anulată."
+ },
+ "%n loaded": {
+  "one": "încărcat: %n",
+  "few": "încărcate: %n",
+  "other": "încărcate: %n"
+ },
+ "%n marked": {
+  "one": "%n marcat",
+  "few": "%n marcate",
+  "other": "%n marcate"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n dintre aceste nume există deja. Salvarea îl înlocuiește.",
+  "few": "%n dintre aceste nume există deja. Salvarea le înlocuiește.",
+  "other": "%n dintre aceste nume există deja. Salvarea le înlocuiește."
+ },
+ "%n pending": {
+  "one": "%n în așteptare",
+  "few": "%n în așteptare",
+  "other": "%n în așteptare"
+ },
+ "%n pending operations cleared": {
+  "one": "%n operație în așteptare golită",
+  "few": "%n operații în așteptare golite",
+  "other": "%n de operații în așteptare golite"
+ },
+ "%n queued": {
+  "one": "%n în coadă",
+  "few": "%n în coadă",
+  "other": "%n în coadă"
+ },
+ "%n servers found on this network": {
+  "one": "%n server găsit în această rețea",
+  "few": "%n servere găsite în această rețea",
+  "other": "%n de servere găsite în această rețea"
+ },
+ "%n thumbnails": {
+  "one": "%n miniatură",
+  "few": "%n miniaturi",
+  "other": "%n de miniaturi"
+ },
+ "%n visible": {
+  "one": "vizibil: %n",
+  "few": "vizibile: %n",
+  "other": "vizibile: %n"
+ },
  "(no application)": "(nicio aplicație)",
- ", %n links (not followed)": {"one": ", %n legătură (neurmată)", "few": ", %n legături (neurmate)", "other": ", %n de legături (neurmate)"},
+ ", %n links (not followed)": {
+  "one": ", %n legătură (neurmată)",
+  "few": ", %n legături (neurmate)",
+  "other": ", %n de legături (neurmate)"
+ },
  ": %1 without read permission": ": fără permisiune de citire: %1",
  "A label holds 1 to 96 bytes.": "O etichetă are între 1 și 96 de octeți.",
  "A name can't be empty, contain / or be . or ..": "Un nume nu poate fi gol, nu poate conține / și nu poate fi . sau ..",
@@ -115,8 +195,16 @@
  "Connect…": "Conectează…",
  "Contents: %1": "Conținut: %1",
  "Context menu": "Meniu contextual",
- "Copied %n items": {"one": "%n element copiat", "few": "%n elemente copiate", "other": "%n de elemente copiate"},
- "Copied %n paths": {"one": "%n cale copiată", "few": "%n căi copiate", "other": "%n de căi copiate"},
+ "Copied %n items": {
+  "one": "%n element copiat",
+  "few": "%n elemente copiate",
+  "other": "%n de elemente copiate"
+ },
+ "Copied %n paths": {
+  "one": "%n cale copiată",
+  "few": "%n căi copiate",
+  "other": "%n de căi copiate"
+ },
  "Copied the path": "Calea a fost copiată",
  "Copy": "Copiază",
  "Copy %1 to:": "Copiază %1 în:",
@@ -142,7 +230,11 @@
  "Current": "Curent",
  "Current path unavailable": "Calea curentă este indisponibilă",
  "Cut": "Taie",
- "Cut %n items": {"one": "%n element tăiat", "few": "%n elemente tăiate", "other": "%n de elemente tăiate"},
+ "Cut %n items": {
+  "one": "%n element tăiat",
+  "few": "%n elemente tăiate",
+  "other": "%n de elemente tăiate"
+ },
  "Cyan": "Cyan",
  "Data": "Date",
  "Database": "Bază de date",
@@ -314,6 +406,7 @@
  "No servers found on this network; type an address below": "Nu s-au găsit servere în această rețea; scrie o adresă mai jos",
  "No starred items · Ctrl+E stars the focused item in any folder": "Niciun element cu stea · Ctrl+E adaugă stea elementului focalizat în orice dosar",
  "No terminal was found.": "Nu s-a găsit niciun terminal.",
+ "No trash is available on this drive.": "Nu există un coș de gunoi disponibil pe această unitate.",
  "No valid properties; you can reload.": "Nicio proprietate validă; poți reîncărca.",
  "Not a valid portal backend.": "Nu este un backend de portal valid.",
  "Not a valid type or application.": "Tip sau aplicație nevalidă.",
@@ -408,7 +501,11 @@
  "Requested path: %1": "Cale solicitată: %1",
  "Reset Grid zoom": "Resetează zoomul Grilei",
  "Restore": "Restaurează",
- "Restore %n Items": {"one": "Restaurează %n element", "few": "Restaurează %n elemente", "other": "Restaurează %n de elemente"},
+ "Restore %n Items": {
+  "one": "Restaurează %n element",
+  "few": "Restaurează %n elemente",
+  "other": "Restaurează %n de elemente"
+ },
  "Restore it first to open it": "Restaurează-l mai întâi pentru a-l deschide",
  "Restore the previous file chooser": "Restaurează selectorul de fișiere anterior",
  "Restore the previous file chooser (%1)": "Restaurează selectorul de fișiere anterior (%1)",
@@ -442,9 +539,17 @@
  "Select an item": "Selectează un element",
  "Select at least one item": "Selectează cel puțin un element",
  "Selection": "Selecție",
- "Selection of %n objects: %1": {"one": "Selecție de %n obiect: %1", "few": "Selecție de %n obiecte: %1", "other": "Selecție de %n de obiecte: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Selecție de %n obiect: %1",
+  "few": "Selecție de %n obiecte: %1",
+  "other": "Selecție de %n de obiecte: %1"
+ },
  "Selection tools": "Instrumente de selecție",
- "Send %n items to Trash": {"one": "Mută %n element în coșul de gunoi", "few": "Mută %n elemente în coșul de gunoi", "other": "Mută %n de elemente în coșul de gunoi"},
+ "Send %n items to Trash": {
+  "one": "Mută %n element în coșul de gunoi",
+  "few": "Mută %n elemente în coșul de gunoi",
+  "other": "Mută %n de elemente în coșul de gunoi"
+ },
  "Send the selection to the trash": "Mută selecția în coșul de gunoi",
  "Send to Trash": "Mută în coșul de gunoi",
  "Sending to %1…": "Se trimite la %1…",

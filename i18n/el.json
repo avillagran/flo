@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "Το %1 θα διαγραφεί οριστικά. Αυτή η ενέργεια δεν μπορεί να αναιρεθεί.",
  "%1 · unavailable": "%1 · μη διαθέσιμο",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: πληκτρολογήστε >command ή :place και πατήστε Enter για να ανοίξει ο φιλτραρισμένος κατάλογος· έπειτα επιλέξτε ενέργεια ή προορισμό.",
- "%n commands": {"one": "%n εντολή", "other": "%n εντολές"},
- "%n entries": {"one": "%n καταχώριση", "other": "%n καταχωρίσεις"},
- "%n favorites": {"one": "%n αγαπημένο", "other": "%n αγαπημένα"},
- "%n files": {"one": "%n αρχείο", "other": "%n αρχεία"},
- "%n folders": {"one": "%n φάκελος", "other": "%n φάκελοι"},
- "%n items": {"one": "%n στοιχείο", "other": "%n στοιχεία"},
- "%n items removed from Recents": {"one": "%n στοιχείο αφαιρέθηκε από τα Πρόσφατα", "other": "%n στοιχεία αφαιρέθηκαν από τα Πρόσφατα"},
- "%n items removed from starred": {"one": "Αφαιρέθηκε το αστέρι από %n στοιχείο", "other": "Αφαιρέθηκε το αστέρι από %n στοιχεία"},
- "%n items starred": {"one": "Προστέθηκε αστέρι σε %n στοιχείο", "other": "Προστέθηκε αστέρι σε %n στοιχεία"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "Το %n στοιχείο θα διαγραφεί οριστικά. Αυτή η ενέργεια δεν μπορεί να αναιρεθεί.", "other": "Τα %n στοιχεία θα διαγραφούν οριστικά. Αυτή η ενέργεια δεν μπορεί να αναιρεθεί."},
- "%n loaded": {"one": "%n φορτωμένο", "other": "%n φορτωμένα"},
- "%n marked": {"one": "%n σημειωμένο", "other": "%n σημειωμένα"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n από αυτά τα ονόματα υπάρχει ήδη. Η αποθήκευση το αντικαθιστά.", "other": "%n από αυτά τα ονόματα υπάρχουν ήδη. Η αποθήκευση τα αντικαθιστά."},
- "%n pending": {"one": "%n σε αναμονή", "other": "%n σε αναμονή"},
- "%n pending operations cleared": {"one": "Εκκαθαρίστηκε %n εργασία σε αναμονή", "other": "Εκκαθαρίστηκαν %n εργασίες σε αναμονή"},
- "%n queued": {"one": "%n στην ουρά", "other": "%n στην ουρά"},
- "%n servers found on this network": {"one": "Βρέθηκε %n διακομιστής σε αυτό το δίκτυο", "other": "Βρέθηκαν %n διακομιστές σε αυτό το δίκτυο"},
- "%n thumbnails": {"one": "%n μικρογραφία", "other": "%n μικρογραφίες"},
- "%n visible": {"one": "%n ορατό", "other": "%n ορατά"},
+ "%n commands": {
+  "one": "%n εντολή",
+  "other": "%n εντολές"
+ },
+ "%n entries": {
+  "one": "%n καταχώριση",
+  "other": "%n καταχωρίσεις"
+ },
+ "%n favorites": {
+  "one": "%n αγαπημένο",
+  "other": "%n αγαπημένα"
+ },
+ "%n files": {
+  "one": "%n αρχείο",
+  "other": "%n αρχεία"
+ },
+ "%n folders": {
+  "one": "%n φάκελος",
+  "other": "%n φάκελοι"
+ },
+ "%n items": {
+  "one": "%n στοιχείο",
+  "other": "%n στοιχεία"
+ },
+ "%n items removed from Recents": {
+  "one": "%n στοιχείο αφαιρέθηκε από τα Πρόσφατα",
+  "other": "%n στοιχεία αφαιρέθηκαν από τα Πρόσφατα"
+ },
+ "%n items removed from starred": {
+  "one": "Αφαιρέθηκε το αστέρι από %n στοιχείο",
+  "other": "Αφαιρέθηκε το αστέρι από %n στοιχεία"
+ },
+ "%n items starred": {
+  "one": "Προστέθηκε αστέρι σε %n στοιχείο",
+  "other": "Προστέθηκε αστέρι σε %n στοιχεία"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "Το %n στοιχείο θα διαγραφεί οριστικά. Αυτή η ενέργεια δεν μπορεί να αναιρεθεί.",
+  "other": "Τα %n στοιχεία θα διαγραφούν οριστικά. Αυτή η ενέργεια δεν μπορεί να αναιρεθεί."
+ },
+ "%n loaded": {
+  "one": "%n φορτωμένο",
+  "other": "%n φορτωμένα"
+ },
+ "%n marked": {
+  "one": "%n σημειωμένο",
+  "other": "%n σημειωμένα"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n από αυτά τα ονόματα υπάρχει ήδη. Η αποθήκευση το αντικαθιστά.",
+  "other": "%n από αυτά τα ονόματα υπάρχουν ήδη. Η αποθήκευση τα αντικαθιστά."
+ },
+ "%n pending": {
+  "one": "%n σε αναμονή",
+  "other": "%n σε αναμονή"
+ },
+ "%n pending operations cleared": {
+  "one": "Εκκαθαρίστηκε %n εργασία σε αναμονή",
+  "other": "Εκκαθαρίστηκαν %n εργασίες σε αναμονή"
+ },
+ "%n queued": {
+  "one": "%n στην ουρά",
+  "other": "%n στην ουρά"
+ },
+ "%n servers found on this network": {
+  "one": "Βρέθηκε %n διακομιστής σε αυτό το δίκτυο",
+  "other": "Βρέθηκαν %n διακομιστές σε αυτό το δίκτυο"
+ },
+ "%n thumbnails": {
+  "one": "%n μικρογραφία",
+  "other": "%n μικρογραφίες"
+ },
+ "%n visible": {
+  "one": "%n ορατό",
+  "other": "%n ορατά"
+ },
  "(no application)": "(καμία εφαρμογή)",
- ", %n links (not followed)": {"one": ", %n σύνδεσμος (χωρίς ακολούθηση)", "other": ", %n σύνδεσμοι (χωρίς ακολούθηση)"},
+ ", %n links (not followed)": {
+  "one": ", %n σύνδεσμος (χωρίς ακολούθηση)",
+  "other": ", %n σύνδεσμοι (χωρίς ακολούθηση)"
+ },
  ": %1 without read permission": ": %1 χωρίς δικαίωμα ανάγνωσης",
  "A label holds 1 to 96 bytes.": "Μια ετικέτα έχει από 1 έως 96 bytes.",
  "A name can't be empty, contain / or be . or ..": "Το όνομα δεν μπορεί να είναι κενό, να περιέχει / ή να είναι . ή ..",
@@ -115,8 +175,14 @@
  "Connect…": "Σύνδεση…",
  "Contents: %1": "Περιεχόμενα: %1",
  "Context menu": "Μενού περιβάλλοντος",
- "Copied %n items": {"one": "Αντιγράφηκε %n στοιχείο", "other": "Αντιγράφηκαν %n στοιχεία"},
- "Copied %n paths": {"one": "Αντιγράφηκε %n διαδρομή", "other": "Αντιγράφηκαν %n διαδρομές"},
+ "Copied %n items": {
+  "one": "Αντιγράφηκε %n στοιχείο",
+  "other": "Αντιγράφηκαν %n στοιχεία"
+ },
+ "Copied %n paths": {
+  "one": "Αντιγράφηκε %n διαδρομή",
+  "other": "Αντιγράφηκαν %n διαδρομές"
+ },
  "Copied the path": "Η διαδρομή αντιγράφηκε",
  "Copy": "Αντιγραφή",
  "Copy %1 to:": "Αντιγραφή %1 σε:",
@@ -142,7 +208,10 @@
  "Current": "Τρέχον",
  "Current path unavailable": "Η τρέχουσα διαδρομή δεν είναι διαθέσιμη",
  "Cut": "Αποκοπή",
- "Cut %n items": {"one": "Αποκόπηκε %n στοιχείο", "other": "Αποκόπηκαν %n στοιχεία"},
+ "Cut %n items": {
+  "one": "Αποκόπηκε %n στοιχείο",
+  "other": "Αποκόπηκαν %n στοιχεία"
+ },
  "Cyan": "Κυανό",
  "Data": "Δεδομένα",
  "Database": "Βάση δεδομένων",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "Δεν βρέθηκαν διακομιστές σε αυτό το δίκτυο· πληκτρολογήστε μια διεύθυνση παρακάτω",
  "No starred items · Ctrl+E stars the focused item in any folder": "Κανένα στοιχείο με αστέρι · το Ctrl+E προσθέτει αστέρι στο εστιασμένο στοιχείο σε οποιονδήποτε φάκελο",
  "No terminal was found.": "Δεν βρέθηκε τερματικό.",
+ "No trash is available on this drive.": "Δεν υπάρχει διαθέσιμος κάδος απορριμμάτων σε αυτήν τη μονάδα.",
  "No valid properties; you can reload.": "Δεν υπάρχουν έγκυρες ιδιότητες· μπορείτε να επαναφορτώσετε.",
  "Not a valid portal backend.": "Δεν είναι έγκυρο σύστημα υποστήριξης πύλης.",
  "Not a valid type or application.": "Μη έγκυρος τύπος ή εφαρμογή.",
@@ -408,7 +478,10 @@
  "Requested path: %1": "Ζητούμενη διαδρομή: %1",
  "Reset Grid zoom": "Επαναφορά ζουμ Πλέγματος",
  "Restore": "Επαναφορά",
- "Restore %n Items": {"one": "Επαναφορά %n στοιχείου", "other": "Επαναφορά %n στοιχείων"},
+ "Restore %n Items": {
+  "one": "Επαναφορά %n στοιχείου",
+  "other": "Επαναφορά %n στοιχείων"
+ },
  "Restore it first to open it": "Επαναφέρετέ το πρώτα για να το ανοίξετε",
  "Restore the previous file chooser": "Επαναφορά του προηγούμενου επιλογέα αρχείων",
  "Restore the previous file chooser (%1)": "Επαναφορά του προηγούμενου επιλογέα αρχείων (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "Επιλέξτε ένα στοιχείο",
  "Select at least one item": "Επιλέξτε τουλάχιστον ένα στοιχείο",
  "Selection": "Επιλογή",
- "Selection of %n objects: %1": {"one": "Επιλογή %n αντικειμένου: %1", "other": "Επιλογή %n αντικειμένων: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Επιλογή %n αντικειμένου: %1",
+  "other": "Επιλογή %n αντικειμένων: %1"
+ },
  "Selection tools": "Εργαλεία επιλογής",
- "Send %n items to Trash": {"one": "Μετακίνηση %n στοιχείου στον κάδο", "other": "Μετακίνηση %n στοιχείων στον κάδο"},
+ "Send %n items to Trash": {
+  "one": "Μετακίνηση %n στοιχείου στον κάδο",
+  "other": "Μετακίνηση %n στοιχείων στον κάδο"
+ },
  "Send the selection to the trash": "Μετακίνηση της επιλογής στον κάδο",
  "Send to Trash": "Μετακίνηση στον κάδο",
  "Sending to %1…": "Αποστολή στο %1…",

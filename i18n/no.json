@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 slettes permanent. Dette kan ikke angres.",
  "%1 · unavailable": "%1 · ikke tilgjengelig",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: skriv >command eller :place og trykk Enter for å åpne den filtrerte katalogen; velg deretter en handling eller et mål.",
- "%n commands": {"one": "%n kommando", "other": "%n kommandoer"},
- "%n entries": {"one": "%n oppføring", "other": "%n oppføringer"},
- "%n favorites": {"one": "%n favoritt", "other": "%n favoritter"},
- "%n files": {"one": "%n fil", "other": "%n filer"},
- "%n folders": {"one": "%n mappe", "other": "%n mapper"},
- "%n items": {"one": "%n element", "other": "%n elementer"},
- "%n items removed from Recents": {"one": "%n element fjernet fra Nylige", "other": "%n elementer fjernet fra Nylige"},
- "%n items removed from starred": {"one": "%n element fjernet fra stjernemerkede", "other": "%n elementer fjernet fra stjernemerkede"},
- "%n items starred": {"one": "%n element stjernemerket", "other": "%n elementer stjernemerket"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n element slettes permanent. Dette kan ikke angres.", "other": "%n elementer slettes permanent. Dette kan ikke angres."},
- "%n loaded": {"one": "%n lastet inn", "other": "%n lastet inn"},
- "%n marked": {"one": "%n markert", "other": "%n markert"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n av disse navnene finnes allerede. Lagring erstatter det.", "other": "%n av disse navnene finnes allerede. Lagring erstatter dem."},
- "%n pending": {"one": "%n venter", "other": "%n venter"},
- "%n pending operations cleared": {"one": "%n ventende operasjon tømt", "other": "%n ventende operasjoner tømt"},
- "%n queued": {"one": "%n i kø", "other": "%n i kø"},
- "%n servers found on this network": {"one": "%n server funnet på dette nettverket", "other": "%n servere funnet på dette nettverket"},
- "%n thumbnails": {"one": "%n miniatyrbilde", "other": "%n miniatyrbilder"},
- "%n visible": {"one": "%n synlig", "other": "%n synlige"},
+ "%n commands": {
+  "one": "%n kommando",
+  "other": "%n kommandoer"
+ },
+ "%n entries": {
+  "one": "%n oppføring",
+  "other": "%n oppføringer"
+ },
+ "%n favorites": {
+  "one": "%n favoritt",
+  "other": "%n favoritter"
+ },
+ "%n files": {
+  "one": "%n fil",
+  "other": "%n filer"
+ },
+ "%n folders": {
+  "one": "%n mappe",
+  "other": "%n mapper"
+ },
+ "%n items": {
+  "one": "%n element",
+  "other": "%n elementer"
+ },
+ "%n items removed from Recents": {
+  "one": "%n element fjernet fra Nylige",
+  "other": "%n elementer fjernet fra Nylige"
+ },
+ "%n items removed from starred": {
+  "one": "%n element fjernet fra stjernemerkede",
+  "other": "%n elementer fjernet fra stjernemerkede"
+ },
+ "%n items starred": {
+  "one": "%n element stjernemerket",
+  "other": "%n elementer stjernemerket"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n element slettes permanent. Dette kan ikke angres.",
+  "other": "%n elementer slettes permanent. Dette kan ikke angres."
+ },
+ "%n loaded": {
+  "one": "%n lastet inn",
+  "other": "%n lastet inn"
+ },
+ "%n marked": {
+  "one": "%n markert",
+  "other": "%n markert"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n av disse navnene finnes allerede. Lagring erstatter det.",
+  "other": "%n av disse navnene finnes allerede. Lagring erstatter dem."
+ },
+ "%n pending": {
+  "one": "%n venter",
+  "other": "%n venter"
+ },
+ "%n pending operations cleared": {
+  "one": "%n ventende operasjon tømt",
+  "other": "%n ventende operasjoner tømt"
+ },
+ "%n queued": {
+  "one": "%n i kø",
+  "other": "%n i kø"
+ },
+ "%n servers found on this network": {
+  "one": "%n server funnet på dette nettverket",
+  "other": "%n servere funnet på dette nettverket"
+ },
+ "%n thumbnails": {
+  "one": "%n miniatyrbilde",
+  "other": "%n miniatyrbilder"
+ },
+ "%n visible": {
+  "one": "%n synlig",
+  "other": "%n synlige"
+ },
  "(no application)": "(intet program)",
- ", %n links (not followed)": {"one": ", %n lenke (ikke fulgt)", "other": ", %n lenker (ikke fulgt)"},
+ ", %n links (not followed)": {
+  "one": ", %n lenke (ikke fulgt)",
+  "other": ", %n lenker (ikke fulgt)"
+ },
  ": %1 without read permission": ": %1 uten lesetillatelse",
  "A label holds 1 to 96 bytes.": "En etikett rommer 1 til 96 byte.",
  "A name can't be empty, contain / or be . or ..": "Et navn kan ikke være tomt, inneholde / eller være . eller ..",
@@ -115,8 +175,14 @@
  "Connect…": "Koble til…",
  "Contents: %1": "Innhold: %1",
  "Context menu": "Hurtigmeny",
- "Copied %n items": {"one": "%n element kopiert", "other": "%n elementer kopiert"},
- "Copied %n paths": {"one": "%n sti kopiert", "other": "%n stier kopiert"},
+ "Copied %n items": {
+  "one": "%n element kopiert",
+  "other": "%n elementer kopiert"
+ },
+ "Copied %n paths": {
+  "one": "%n sti kopiert",
+  "other": "%n stier kopiert"
+ },
  "Copied the path": "Stien er kopiert",
  "Copy": "Kopier",
  "Copy %1 to:": "Kopier %1 til:",
@@ -142,7 +208,10 @@
  "Current": "Gjeldende",
  "Current path unavailable": "Gjeldende sti ikke tilgjengelig",
  "Cut": "Klipp ut",
- "Cut %n items": {"one": "%n element klippet ut", "other": "%n elementer klippet ut"},
+ "Cut %n items": {
+  "one": "%n element klippet ut",
+  "other": "%n elementer klippet ut"
+ },
  "Cyan": "Cyan",
  "Data": "Data",
  "Database": "Database",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "Fant ingen servere på dette nettverket; skriv en adresse nedenfor",
  "No starred items · Ctrl+E stars the focused item in any folder": "Ingen stjernemerkede elementer · Ctrl+E stjernemerker det fokuserte elementet i hvilken som helst mappe",
  "No terminal was found.": "Fant ingen terminal.",
+ "No trash is available on this drive.": "Ingen papirkurv er tilgjengelig på denne stasjonen.",
  "No valid properties; you can reload.": "Ingen gyldige egenskaper; du kan laste inn på nytt.",
  "Not a valid portal backend.": "Ikke en gyldig portal-backend.",
  "Not a valid type or application.": "Ugyldig type eller program.",
@@ -408,7 +478,10 @@
  "Requested path: %1": "Forespurt sti: %1",
  "Reset Grid zoom": "Tilbakestill zoom i Rutenett",
  "Restore": "Gjenopprett",
- "Restore %n Items": {"one": "Gjenopprett %n element", "other": "Gjenopprett %n elementer"},
+ "Restore %n Items": {
+  "one": "Gjenopprett %n element",
+  "other": "Gjenopprett %n elementer"
+ },
  "Restore it first to open it": "Gjenopprett det først for å åpne det",
  "Restore the previous file chooser": "Gjenopprett forrige filvelger",
  "Restore the previous file chooser (%1)": "Gjenopprett forrige filvelger (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "Velg et element",
  "Select at least one item": "Velg minst ett element",
  "Selection": "Utvalg",
- "Selection of %n objects: %1": {"one": "Utvalg på %n objekt: %1", "other": "Utvalg på %n objekter: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Utvalg på %n objekt: %1",
+  "other": "Utvalg på %n objekter: %1"
+ },
  "Selection tools": "Utvalgsverktøy",
- "Send %n items to Trash": {"one": "Flytt %n element til papirkurven", "other": "Flytt %n elementer til papirkurven"},
+ "Send %n items to Trash": {
+  "one": "Flytt %n element til papirkurven",
+  "other": "Flytt %n elementer til papirkurven"
+ },
  "Send the selection to the trash": "Flytt utvalget til papirkurven",
  "Send to Trash": "Flytt til papirkurven",
  "Sending to %1…": "Sender til %1…",

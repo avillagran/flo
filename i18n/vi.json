@@ -23,27 +23,67 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 sẽ bị xóa vĩnh viễn. Không thể hoàn tác thao tác này.",
  "%1 · unavailable": "%1 · không khả dụng",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: gõ >command hoặc :place rồi nhấn Enter để mở danh mục đã lọc; sau đó chọn một thao tác hoặc đích đến.",
- "%n commands": {"other": "%n lệnh"},
- "%n entries": {"other": "%n mục"},
- "%n favorites": {"other": "%n mục yêu thích"},
- "%n files": {"other": "%n tệp"},
- "%n folders": {"other": "%n thư mục"},
- "%n items": {"other": "%n mục"},
- "%n items removed from Recents": {"other": "Đã gỡ %n mục khỏi Gần đây"},
- "%n items removed from starred": {"other": "Đã bỏ gắn sao %n mục"},
- "%n items starred": {"other": "Đã gắn sao %n mục"},
- "%n items will be deleted permanently. This can't be undone.": {"other": "%n mục sẽ bị xóa vĩnh viễn. Không thể hoàn tác thao tác này."},
- "%n loaded": {"other": "%n đã tải"},
- "%n marked": {"other": "Đã đánh dấu %n"},
- "%n of these names already exist. Saving replaces them.": {"other": "%n trong số các tên này đã tồn tại. Lưu sẽ thay thế chúng."},
- "%n pending": {"other": "%n đang chờ"},
- "%n pending operations cleared": {"other": "Đã xóa %n thao tác đang chờ"},
- "%n queued": {"other": "%n trong hàng đợi"},
- "%n servers found on this network": {"other": "Tìm thấy %n máy chủ trong mạng này"},
- "%n thumbnails": {"other": "%n ảnh thu nhỏ"},
- "%n visible": {"other": "%n hiển thị"},
+ "%n commands": {
+  "other": "%n lệnh"
+ },
+ "%n entries": {
+  "other": "%n mục"
+ },
+ "%n favorites": {
+  "other": "%n mục yêu thích"
+ },
+ "%n files": {
+  "other": "%n tệp"
+ },
+ "%n folders": {
+  "other": "%n thư mục"
+ },
+ "%n items": {
+  "other": "%n mục"
+ },
+ "%n items removed from Recents": {
+  "other": "Đã gỡ %n mục khỏi Gần đây"
+ },
+ "%n items removed from starred": {
+  "other": "Đã bỏ gắn sao %n mục"
+ },
+ "%n items starred": {
+  "other": "Đã gắn sao %n mục"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "other": "%n mục sẽ bị xóa vĩnh viễn. Không thể hoàn tác thao tác này."
+ },
+ "%n loaded": {
+  "other": "%n đã tải"
+ },
+ "%n marked": {
+  "other": "Đã đánh dấu %n"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "other": "%n trong số các tên này đã tồn tại. Lưu sẽ thay thế chúng."
+ },
+ "%n pending": {
+  "other": "%n đang chờ"
+ },
+ "%n pending operations cleared": {
+  "other": "Đã xóa %n thao tác đang chờ"
+ },
+ "%n queued": {
+  "other": "%n trong hàng đợi"
+ },
+ "%n servers found on this network": {
+  "other": "Tìm thấy %n máy chủ trong mạng này"
+ },
+ "%n thumbnails": {
+  "other": "%n ảnh thu nhỏ"
+ },
+ "%n visible": {
+  "other": "%n hiển thị"
+ },
  "(no application)": "(không có ứng dụng)",
- ", %n links (not followed)": {"other": ", %n liên kết (không theo)"},
+ ", %n links (not followed)": {
+  "other": ", %n liên kết (không theo)"
+ },
  ": %1 without read permission": ": %1 không có quyền đọc",
  "A label holds 1 to 96 bytes.": "Nhãn dài từ 1 đến 96 byte.",
  "A name can't be empty, contain / or be . or ..": "Tên không được để trống, chứa / hoặc là . hay ..",
@@ -115,8 +155,12 @@
  "Connect…": "Kết nối…",
  "Contents: %1": "Nội dung: %1",
  "Context menu": "Menu ngữ cảnh",
- "Copied %n items": {"other": "Đã sao chép %n mục"},
- "Copied %n paths": {"other": "Đã sao chép %n đường dẫn"},
+ "Copied %n items": {
+  "other": "Đã sao chép %n mục"
+ },
+ "Copied %n paths": {
+  "other": "Đã sao chép %n đường dẫn"
+ },
  "Copied the path": "Đã sao chép đường dẫn",
  "Copy": "Sao chép",
  "Copy %1 to:": "Sao chép %1 tới:",
@@ -142,7 +186,9 @@
  "Current": "Hiện tại",
  "Current path unavailable": "Đường dẫn hiện tại không khả dụng",
  "Cut": "Cắt",
- "Cut %n items": {"other": "Đã cắt %n mục"},
+ "Cut %n items": {
+  "other": "Đã cắt %n mục"
+ },
  "Cyan": "Lục lam",
  "Data": "Dữ liệu",
  "Database": "Cơ sở dữ liệu",
@@ -314,6 +360,7 @@
  "No servers found on this network; type an address below": "Không tìm thấy máy chủ trong mạng này; nhập địa chỉ bên dưới",
  "No starred items · Ctrl+E stars the focused item in any folder": "Không có mục gắn sao · Ctrl+E gắn sao mục đang chọn ở bất kỳ thư mục nào",
  "No terminal was found.": "Không tìm thấy terminal.",
+ "No trash is available on this drive.": "Không có thùng rác trên ổ đĩa này.",
  "No valid properties; you can reload.": "Không có thuộc tính hợp lệ; bạn có thể tải lại.",
  "Not a valid portal backend.": "Không phải phần phụ trợ cổng hợp lệ.",
  "Not a valid type or application.": "Loại hoặc ứng dụng không hợp lệ.",
@@ -408,7 +455,9 @@
  "Requested path: %1": "Đường dẫn yêu cầu: %1",
  "Reset Grid zoom": "Đặt lại thu phóng Lưới",
  "Restore": "Khôi phục",
- "Restore %n Items": {"other": "Khôi phục %n mục"},
+ "Restore %n Items": {
+  "other": "Khôi phục %n mục"
+ },
  "Restore it first to open it": "Hãy khôi phục trước khi mở",
  "Restore the previous file chooser": "Khôi phục trình chọn tệp trước",
  "Restore the previous file chooser (%1)": "Khôi phục trình chọn tệp trước (%1)",
@@ -442,9 +491,13 @@
  "Select an item": "Hãy chọn một mục",
  "Select at least one item": "Hãy chọn ít nhất một mục",
  "Selection": "Vùng chọn",
- "Selection of %n objects: %1": {"other": "Đã chọn %n đối tượng: %1"},
+ "Selection of %n objects: %1": {
+  "other": "Đã chọn %n đối tượng: %1"
+ },
  "Selection tools": "Công cụ chọn",
- "Send %n items to Trash": {"other": "Chuyển %n mục vào thùng rác"},
+ "Send %n items to Trash": {
+  "other": "Chuyển %n mục vào thùng rác"
+ },
  "Send the selection to the trash": "Chuyển vùng chọn vào thùng rác",
  "Send to Trash": "Chuyển vào thùng rác",
  "Sending to %1…": "Đang gửi tới %1…",

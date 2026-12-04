@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 kustutatakse jäädavalt. Seda ei saa tagasi võtta.",
  "%1 · unavailable": "%1 · pole saadaval",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: sisesta >command või :place ja vajuta Enter, et avada filtreeritud kataloog; seejärel vali toiming või sihtkoht.",
- "%n commands": {"one": "%n käsk", "other": "%n käsku"},
- "%n entries": {"one": "%n kirje", "other": "%n kirjet"},
- "%n favorites": {"one": "%n lemmik", "other": "%n lemmikut"},
- "%n files": {"one": "%n fail", "other": "%n faili"},
- "%n folders": {"one": "%n kaust", "other": "%n kausta"},
- "%n items": {"one": "%n üksus", "other": "%n üksust"},
- "%n items removed from Recents": {"one": "%n üksus eemaldati hiljutistest", "other": "%n üksust eemaldati hiljutistest"},
- "%n items removed from starred": {"one": "%n üksus eemaldati tärnitutest", "other": "%n üksust eemaldati tärnitutest"},
- "%n items starred": {"one": "%n üksus märgiti tärniga", "other": "%n üksust märgiti tärniga"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n üksus kustutatakse jäädavalt. Seda ei saa tagasi võtta.", "other": "%n üksust kustutatakse jäädavalt. Seda ei saa tagasi võtta."},
- "%n loaded": {"one": "%n laaditud", "other": "%n laaditud"},
- "%n marked": {"one": "%n märgitud", "other": "%n märgitud"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n neist nimedest on juba olemas. Salvestamine asendab selle.", "other": "%n neist nimedest on juba olemas. Salvestamine asendab need."},
- "%n pending": {"one": "%n ootel", "other": "%n ootel"},
- "%n pending operations cleared": {"one": "%n ootel toiming tühjendati", "other": "%n ootel toimingut tühjendati"},
- "%n queued": {"one": "%n järjekorras", "other": "%n järjekorras"},
- "%n servers found on this network": {"one": "Selles võrgus leiti %n server", "other": "Selles võrgus leiti %n serverit"},
- "%n thumbnails": {"one": "%n pisipilt", "other": "%n pisipilti"},
- "%n visible": {"one": "%n nähtaval", "other": "%n nähtaval"},
+ "%n commands": {
+  "one": "%n käsk",
+  "other": "%n käsku"
+ },
+ "%n entries": {
+  "one": "%n kirje",
+  "other": "%n kirjet"
+ },
+ "%n favorites": {
+  "one": "%n lemmik",
+  "other": "%n lemmikut"
+ },
+ "%n files": {
+  "one": "%n fail",
+  "other": "%n faili"
+ },
+ "%n folders": {
+  "one": "%n kaust",
+  "other": "%n kausta"
+ },
+ "%n items": {
+  "one": "%n üksus",
+  "other": "%n üksust"
+ },
+ "%n items removed from Recents": {
+  "one": "%n üksus eemaldati hiljutistest",
+  "other": "%n üksust eemaldati hiljutistest"
+ },
+ "%n items removed from starred": {
+  "one": "%n üksus eemaldati tärnitutest",
+  "other": "%n üksust eemaldati tärnitutest"
+ },
+ "%n items starred": {
+  "one": "%n üksus märgiti tärniga",
+  "other": "%n üksust märgiti tärniga"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n üksus kustutatakse jäädavalt. Seda ei saa tagasi võtta.",
+  "other": "%n üksust kustutatakse jäädavalt. Seda ei saa tagasi võtta."
+ },
+ "%n loaded": {
+  "one": "%n laaditud",
+  "other": "%n laaditud"
+ },
+ "%n marked": {
+  "one": "%n märgitud",
+  "other": "%n märgitud"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n neist nimedest on juba olemas. Salvestamine asendab selle.",
+  "other": "%n neist nimedest on juba olemas. Salvestamine asendab need."
+ },
+ "%n pending": {
+  "one": "%n ootel",
+  "other": "%n ootel"
+ },
+ "%n pending operations cleared": {
+  "one": "%n ootel toiming tühjendati",
+  "other": "%n ootel toimingut tühjendati"
+ },
+ "%n queued": {
+  "one": "%n järjekorras",
+  "other": "%n järjekorras"
+ },
+ "%n servers found on this network": {
+  "one": "Selles võrgus leiti %n server",
+  "other": "Selles võrgus leiti %n serverit"
+ },
+ "%n thumbnails": {
+  "one": "%n pisipilt",
+  "other": "%n pisipilti"
+ },
+ "%n visible": {
+  "one": "%n nähtaval",
+  "other": "%n nähtaval"
+ },
  "(no application)": "(rakendus puudub)",
- ", %n links (not followed)": {"one": ", %n link (ei järgita)", "other": ", %n linki (ei järgita)"},
+ ", %n links (not followed)": {
+  "one": ", %n link (ei järgita)",
+  "other": ", %n linki (ei järgita)"
+ },
  ": %1 without read permission": ": %1 ilma lugemisõiguseta",
  "A label holds 1 to 96 bytes.": "Silt mahutab 1 kuni 96 baiti.",
  "A name can't be empty, contain / or be . or ..": "Nimi ei tohi olla tühi, sisaldada märki / ega olla . või ..",
@@ -115,8 +175,14 @@
  "Connect…": "Ühenda…",
  "Contents: %1": "Sisu: %1",
  "Context menu": "Kontekstimenüü",
- "Copied %n items": {"one": "Kopeeriti %n üksus", "other": "Kopeeriti %n üksust"},
- "Copied %n paths": {"one": "Kopeeriti %n tee", "other": "Kopeeriti %n teed"},
+ "Copied %n items": {
+  "one": "Kopeeriti %n üksus",
+  "other": "Kopeeriti %n üksust"
+ },
+ "Copied %n paths": {
+  "one": "Kopeeriti %n tee",
+  "other": "Kopeeriti %n teed"
+ },
  "Copied the path": "Tee kopeeriti",
  "Copy": "Kopeeri",
  "Copy %1 to:": "Kopeeri %1 asukohta:",
@@ -142,7 +208,10 @@
  "Current": "Praegune",
  "Current path unavailable": "Praegune tee pole saadaval",
  "Cut": "Lõika",
- "Cut %n items": {"one": "Lõigati %n üksus", "other": "Lõigati %n üksust"},
+ "Cut %n items": {
+  "one": "Lõigati %n üksus",
+  "other": "Lõigati %n üksust"
+ },
  "Cyan": "Tsüaan",
  "Data": "Andmed",
  "Database": "Andmebaas",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "Selles võrgus servereid ei leitud; sisesta allpool aadress",
  "No starred items · Ctrl+E stars the focused item in any folder": "Tärnituid üksusi pole · Ctrl+E märgib fookuses üksuse tärniga igas kaustas",
  "No terminal was found.": "Terminali ei leitud.",
+ "No trash is available on this drive.": "Sellel kettal pole prügikasti saadaval.",
  "No valid properties; you can reload.": "Kehtivaid atribuute pole; võid uuesti laadida.",
  "Not a valid portal backend.": "Pole sobiv portaali taustaprogramm.",
  "Not a valid type or application.": "Vigane tüüp või rakendus.",
@@ -408,7 +478,10 @@
  "Requested path: %1": "Soovitud tee: %1",
  "Reset Grid zoom": "Lähtesta ruudustiku suum",
  "Restore": "Taasta",
- "Restore %n Items": {"one": "Taasta %n üksus", "other": "Taasta %n üksust"},
+ "Restore %n Items": {
+  "one": "Taasta %n üksus",
+  "other": "Taasta %n üksust"
+ },
  "Restore it first to open it": "Taasta see enne avamist",
  "Restore the previous file chooser": "Taasta eelmine failivalija",
  "Restore the previous file chooser (%1)": "Taasta eelmine failivalija (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "Vali üksus",
  "Select at least one item": "Vali vähemalt üks üksus",
  "Selection": "Valik",
- "Selection of %n objects: %1": {"one": "%n objekti valik: %1", "other": "%n objekti valik: %1"},
+ "Selection of %n objects: %1": {
+  "one": "%n objekti valik: %1",
+  "other": "%n objekti valik: %1"
+ },
  "Selection tools": "Valikutööriistad",
- "Send %n items to Trash": {"one": "Saada %n üksus prügikasti", "other": "Saada %n üksust prügikasti"},
+ "Send %n items to Trash": {
+  "one": "Saada %n üksus prügikasti",
+  "other": "Saada %n üksust prügikasti"
+ },
  "Send the selection to the trash": "Saada valik prügikasti",
  "Send to Trash": "Saada prügikasti",
  "Sending to %1…": "Saatmine: %1…",

@@ -23,27 +23,67 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 将被永久删除。此操作无法撤销。",
  "%1 · unavailable": "%1 · 不可用",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1：输入 >command 或 :place 并按 Enter，打开筛选后的目录；然后选择一个操作或目的地。",
- "%n commands": {"other": "%n 条命令"},
- "%n entries": {"other": "%n 个条目"},
- "%n favorites": {"other": "%n 个收藏"},
- "%n files": {"other": "%n 个文件"},
- "%n folders": {"other": "%n 个文件夹"},
- "%n items": {"other": "%n 项"},
- "%n items removed from Recents": {"other": "已从最近中移除 %n 项"},
- "%n items removed from starred": {"other": "已从星标中移除 %n 项"},
- "%n items starred": {"other": "已为 %n 项加星标"},
- "%n items will be deleted permanently. This can't be undone.": {"other": "%n 项将被永久删除。此操作无法撤销。"},
- "%n loaded": {"other": "已加载 %n"},
- "%n marked": {"other": "已标记 %n 项"},
- "%n of these names already exist. Saving replaces them.": {"other": "这些名称中有 %n 个已存在。保存会替换它们。"},
- "%n pending": {"other": "%n 项待处理"},
- "%n pending operations cleared": {"other": "已清除 %n 个待处理操作"},
- "%n queued": {"other": "%n 项排队中"},
- "%n servers found on this network": {"other": "在此网络上找到 %n 台服务器"},
- "%n thumbnails": {"other": "%n 个缩略图"},
- "%n visible": {"other": "可见 %n"},
+ "%n commands": {
+  "other": "%n 条命令"
+ },
+ "%n entries": {
+  "other": "%n 个条目"
+ },
+ "%n favorites": {
+  "other": "%n 个收藏"
+ },
+ "%n files": {
+  "other": "%n 个文件"
+ },
+ "%n folders": {
+  "other": "%n 个文件夹"
+ },
+ "%n items": {
+  "other": "%n 项"
+ },
+ "%n items removed from Recents": {
+  "other": "已从最近中移除 %n 项"
+ },
+ "%n items removed from starred": {
+  "other": "已从星标中移除 %n 项"
+ },
+ "%n items starred": {
+  "other": "已为 %n 项加星标"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "other": "%n 项将被永久删除。此操作无法撤销。"
+ },
+ "%n loaded": {
+  "other": "已加载 %n"
+ },
+ "%n marked": {
+  "other": "已标记 %n 项"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "other": "这些名称中有 %n 个已存在。保存会替换它们。"
+ },
+ "%n pending": {
+  "other": "%n 项待处理"
+ },
+ "%n pending operations cleared": {
+  "other": "已清除 %n 个待处理操作"
+ },
+ "%n queued": {
+  "other": "%n 项排队中"
+ },
+ "%n servers found on this network": {
+  "other": "在此网络上找到 %n 台服务器"
+ },
+ "%n thumbnails": {
+  "other": "%n 个缩略图"
+ },
+ "%n visible": {
+  "other": "可见 %n"
+ },
  "(no application)": "（无应用程序）",
- ", %n links (not followed)": {"other": "，%n 个链接（未跟随）"},
+ ", %n links (not followed)": {
+  "other": "，%n 个链接（未跟随）"
+ },
  ": %1 without read permission": "：%1 项无读取权限",
  "A label holds 1 to 96 bytes.": "标签长度为 1 到 96 字节。",
  "A name can't be empty, contain / or be . or ..": "名称不能为空，不能包含 /，也不能是 . 或 ..",
@@ -115,8 +155,12 @@
  "Connect…": "连接…",
  "Contents: %1": "内容：%1",
  "Context menu": "上下文菜单",
- "Copied %n items": {"other": "已复制 %n 项"},
- "Copied %n paths": {"other": "已复制 %n 个路径"},
+ "Copied %n items": {
+  "other": "已复制 %n 项"
+ },
+ "Copied %n paths": {
+  "other": "已复制 %n 个路径"
+ },
  "Copied the path": "已复制路径",
  "Copy": "复制",
  "Copy %1 to:": "将 %1 复制到：",
@@ -142,7 +186,9 @@
  "Current": "当前",
  "Current path unavailable": "当前路径不可用",
  "Cut": "剪切",
- "Cut %n items": {"other": "已剪切 %n 项"},
+ "Cut %n items": {
+  "other": "已剪切 %n 项"
+ },
  "Cyan": "青色",
  "Data": "数据",
  "Database": "数据库",
@@ -314,6 +360,7 @@
  "No servers found on this network; type an address below": "此网络上未找到服务器;请在下方输入地址",
  "No starred items · Ctrl+E stars the focused item in any folder": "没有星标项目 · Ctrl+E 可在任意文件夹中为聚焦的项目加星标",
  "No terminal was found.": "未找到终端。",
+ "No trash is available on this drive.": "此驱动器上没有可用的回收站。",
  "No valid properties; you can reload.": "没有有效的属性；可以重新加载。",
  "Not a valid portal backend.": "不是有效的门户后端。",
  "Not a valid type or application.": "类型或应用程序无效。",
@@ -408,7 +455,9 @@
  "Requested path: %1": "请求的路径：%1",
  "Reset Grid zoom": "重置网格缩放",
  "Restore": "还原",
- "Restore %n Items": {"other": "还原 %n 项"},
+ "Restore %n Items": {
+  "other": "还原 %n 项"
+ },
  "Restore it first to open it": "请先还原再打开",
  "Restore the previous file chooser": "恢复之前的文件选择器",
  "Restore the previous file chooser (%1)": "恢复之前的文件选择器(%1)",
@@ -442,9 +491,13 @@
  "Select an item": "请选择一个项目",
  "Select at least one item": "请至少选择一个项目",
  "Selection": "选择",
- "Selection of %n objects: %1": {"other": "已选择 %n 个对象：%1"},
+ "Selection of %n objects: %1": {
+  "other": "已选择 %n 个对象：%1"
+ },
  "Selection tools": "选择工具",
- "Send %n items to Trash": {"other": "将 %n 项移到回收站"},
+ "Send %n items to Trash": {
+  "other": "将 %n 项移到回收站"
+ },
  "Send the selection to the trash": "将所选项移到回收站",
  "Send to Trash": "移到回收站",
  "Sending to %1…": "正在发送到 %1…",

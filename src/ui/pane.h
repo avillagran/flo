@@ -115,7 +115,7 @@ public:
     void duplicate();
     void new_folder(const std::string &into = {});
     void delete_selected();
-    void confirm_delete(const std::vector<std::string> &paths);
+    void confirm_delete(const std::vector<std::string> &paths, bool direct = false);
     void empty_trash();
     void restore(const std::vector<std::string> &paths);
     void undo();

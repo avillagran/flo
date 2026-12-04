@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 kalıcı olarak silinecek. Bu işlem geri alınamaz.",
  "%1 · unavailable": "%1 · kullanılamıyor",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: >command veya :place yazıp Enter'a basın, filtrelenmiş katalog açılır; ardından bir eylem veya hedef seçin.",
- "%n commands": {"one": "%n komut", "other": "%n komut"},
- "%n entries": {"one": "%n girdi", "other": "%n girdi"},
- "%n favorites": {"one": "%n sık kullanılan", "other": "%n sık kullanılan"},
- "%n files": {"one": "%n dosya", "other": "%n dosya"},
- "%n folders": {"one": "%n klasör", "other": "%n klasör"},
- "%n items": {"one": "%n öğe", "other": "%n öğe"},
- "%n items removed from Recents": {"one": "%n öğe son kullanılanlardan kaldırıldı", "other": "%n öğe son kullanılanlardan kaldırıldı"},
- "%n items removed from starred": {"one": "%n öğe yıldızlılardan kaldırıldı", "other": "%n öğe yıldızlılardan kaldırıldı"},
- "%n items starred": {"one": "%n öğe yıldızlandı", "other": "%n öğe yıldızlandı"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n öğe kalıcı olarak silinecek. Bu işlem geri alınamaz.", "other": "%n öğe kalıcı olarak silinecek. Bu işlem geri alınamaz."},
- "%n loaded": {"one": "%n yüklendi", "other": "%n yüklendi"},
- "%n marked": {"one": "%n işaretli", "other": "%n işaretli"},
- "%n of these names already exist. Saving replaces them.": {"one": "Bu adlardan %n tanesi zaten var. Kaydetmek onu değiştirir.", "other": "Bu adlardan %n tanesi zaten var. Kaydetmek onları değiştirir."},
- "%n pending": {"one": "%n bekleyen", "other": "%n bekleyen"},
- "%n pending operations cleared": {"one": "%n bekleyen işlem temizlendi", "other": "%n bekleyen işlem temizlendi"},
- "%n queued": {"one": "%n sırada", "other": "%n sırada"},
- "%n servers found on this network": {"one": "Bu ağda %n sunucu bulundu", "other": "Bu ağda %n sunucu bulundu"},
- "%n thumbnails": {"one": "%n küçük resim", "other": "%n küçük resim"},
- "%n visible": {"one": "%n görünür", "other": "%n görünür"},
+ "%n commands": {
+  "one": "%n komut",
+  "other": "%n komut"
+ },
+ "%n entries": {
+  "one": "%n girdi",
+  "other": "%n girdi"
+ },
+ "%n favorites": {
+  "one": "%n sık kullanılan",
+  "other": "%n sık kullanılan"
+ },
+ "%n files": {
+  "one": "%n dosya",
+  "other": "%n dosya"
+ },
+ "%n folders": {
+  "one": "%n klasör",
+  "other": "%n klasör"
+ },
+ "%n items": {
+  "one": "%n öğe",
+  "other": "%n öğe"
+ },
+ "%n items removed from Recents": {
+  "one": "%n öğe son kullanılanlardan kaldırıldı",
+  "other": "%n öğe son kullanılanlardan kaldırıldı"
+ },
+ "%n items removed from starred": {
+  "one": "%n öğe yıldızlılardan kaldırıldı",
+  "other": "%n öğe yıldızlılardan kaldırıldı"
+ },
+ "%n items starred": {
+  "one": "%n öğe yıldızlandı",
+  "other": "%n öğe yıldızlandı"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n öğe kalıcı olarak silinecek. Bu işlem geri alınamaz.",
+  "other": "%n öğe kalıcı olarak silinecek. Bu işlem geri alınamaz."
+ },
+ "%n loaded": {
+  "one": "%n yüklendi",
+  "other": "%n yüklendi"
+ },
+ "%n marked": {
+  "one": "%n işaretli",
+  "other": "%n işaretli"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "Bu adlardan %n tanesi zaten var. Kaydetmek onu değiştirir.",
+  "other": "Bu adlardan %n tanesi zaten var. Kaydetmek onları değiştirir."
+ },
+ "%n pending": {
+  "one": "%n bekleyen",
+  "other": "%n bekleyen"
+ },
+ "%n pending operations cleared": {
+  "one": "%n bekleyen işlem temizlendi",
+  "other": "%n bekleyen işlem temizlendi"
+ },
+ "%n queued": {
+  "one": "%n sırada",
+  "other": "%n sırada"
+ },
+ "%n servers found on this network": {
+  "one": "Bu ağda %n sunucu bulundu",
+  "other": "Bu ağda %n sunucu bulundu"
+ },
+ "%n thumbnails": {
+  "one": "%n küçük resim",
+  "other": "%n küçük resim"
+ },
+ "%n visible": {
+  "one": "%n görünür",
+  "other": "%n görünür"
+ },
  "(no application)": "(uygulama yok)",
- ", %n links (not followed)": {"one": ", %n bağlantı (izlenmedi)", "other": ", %n bağlantı (izlenmedi)"},
+ ", %n links (not followed)": {
+  "one": ", %n bağlantı (izlenmedi)",
+  "other": ", %n bağlantı (izlenmedi)"
+ },
  ": %1 without read permission": ": okuma izni olmayan %1",
  "A label holds 1 to 96 bytes.": "Etiket 1 ile 96 bayt arasındadır.",
  "A name can't be empty, contain / or be . or ..": "Ad boş olamaz, / içeremez, . veya .. olamaz",
@@ -115,8 +175,14 @@
  "Connect…": "Bağlan…",
  "Contents: %1": "İçerik: %1",
  "Context menu": "Bağlam menüsü",
- "Copied %n items": {"one": "%n öğe kopyalandı", "other": "%n öğe kopyalandı"},
- "Copied %n paths": {"one": "%n yol kopyalandı", "other": "%n yol kopyalandı"},
+ "Copied %n items": {
+  "one": "%n öğe kopyalandı",
+  "other": "%n öğe kopyalandı"
+ },
+ "Copied %n paths": {
+  "one": "%n yol kopyalandı",
+  "other": "%n yol kopyalandı"
+ },
  "Copied the path": "Yol kopyalandı",
  "Copy": "Kopyala",
  "Copy %1 to:": "Şuraya kopyala (%1):",
@@ -142,7 +208,10 @@
  "Current": "Geçerli",
  "Current path unavailable": "Geçerli yol kullanılamıyor",
  "Cut": "Kes",
- "Cut %n items": {"one": "%n öğe kesildi", "other": "%n öğe kesildi"},
+ "Cut %n items": {
+  "one": "%n öğe kesildi",
+  "other": "%n öğe kesildi"
+ },
  "Cyan": "Camgöbeği",
  "Data": "Veri",
  "Database": "Veritabanı",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "Bu ağda sunucu bulunamadı; aşağıya bir adres yazın",
  "No starred items · Ctrl+E stars the focused item in any folder": "Yıldızlı öğe yok · Ctrl+E herhangi bir klasörde odaktaki öğeyi yıldızlar",
  "No terminal was found.": "Terminal bulunamadı.",
+ "No trash is available on this drive.": "Bu sürücüde kullanılabilir çöp kutusu yok.",
  "No valid properties; you can reload.": "Geçerli özellik yok; yeniden yükleyebilirsiniz.",
  "Not a valid portal backend.": "Geçerli bir portal arka ucu değil.",
  "Not a valid type or application.": "Geçersiz tür veya uygulama.",
@@ -408,7 +478,10 @@
  "Requested path: %1": "İstenen yol: %1",
  "Reset Grid zoom": "Izgara yakınlaştırmasını sıfırla",
  "Restore": "Geri Yükle",
- "Restore %n Items": {"one": "%n Öğeyi Geri Yükle", "other": "%n Öğeyi Geri Yükle"},
+ "Restore %n Items": {
+  "one": "%n Öğeyi Geri Yükle",
+  "other": "%n Öğeyi Geri Yükle"
+ },
  "Restore it first to open it": "Açmak için önce geri yükleyin",
  "Restore the previous file chooser": "Önceki dosya seçiciyi geri yükle",
  "Restore the previous file chooser (%1)": "Önceki dosya seçiciyi geri yükle (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "Bir öğe seçin",
  "Select at least one item": "En az bir öğe seçin",
  "Selection": "Seçim",
- "Selection of %n objects: %1": {"one": "%n nesnelik seçim: %1", "other": "%n nesnelik seçim: %1"},
+ "Selection of %n objects: %1": {
+  "one": "%n nesnelik seçim: %1",
+  "other": "%n nesnelik seçim: %1"
+ },
  "Selection tools": "Seçim araçları",
- "Send %n items to Trash": {"one": "%n öğeyi Çöp Kutusuna gönder", "other": "%n öğeyi Çöp Kutusuna gönder"},
+ "Send %n items to Trash": {
+  "one": "%n öğeyi Çöp Kutusuna gönder",
+  "other": "%n öğeyi Çöp Kutusuna gönder"
+ },
  "Send the selection to the trash": "Seçimi çöp kutusuna gönder",
  "Send to Trash": "Çöp Kutusuna gönder",
  "Sending to %1…": "%1 hedefine gönderiliyor…",

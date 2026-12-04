@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 wordt definitief verwijderd. Dit kan niet ongedaan worden gemaakt.",
  "%1 · unavailable": "%1 · niet beschikbaar",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: typ >command of :place en druk op Enter om de gefilterde catalogus te openen; kies daarna een actie of een bestemming.",
- "%n commands": {"one": "%n opdracht", "other": "%n opdrachten"},
- "%n entries": {"one": "%n item", "other": "%n items"},
- "%n favorites": {"one": "%n favoriet", "other": "%n favorieten"},
- "%n files": {"one": "%n bestand", "other": "%n bestanden"},
- "%n folders": {"one": "%n map", "other": "%n mappen"},
- "%n items": {"one": "%n item", "other": "%n items"},
- "%n items removed from Recents": {"one": "%n item verwijderd uit Recent", "other": "%n items verwijderd uit Recent"},
- "%n items removed from starred": {"one": "%n item verwijderd uit Met ster", "other": "%n items verwijderd uit Met ster"},
- "%n items starred": {"one": "%n item met ster gemarkeerd", "other": "%n items met ster gemarkeerd"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n item wordt definitief verwijderd. Dit kan niet ongedaan worden gemaakt.", "other": "%n items worden definitief verwijderd. Dit kan niet ongedaan worden gemaakt."},
- "%n loaded": {"one": "%n geladen", "other": "%n geladen"},
- "%n marked": {"one": "%n gemarkeerd", "other": "%n gemarkeerd"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n van deze namen bestaat al. Opslaan vervangt het.", "other": "%n van deze namen bestaan al. Opslaan vervangt ze."},
- "%n pending": {"one": "%n wachtend", "other": "%n wachtend"},
- "%n pending operations cleared": {"one": "%n wachtende bewerking gewist", "other": "%n wachtende bewerkingen gewist"},
- "%n queued": {"one": "%n in wachtrij", "other": "%n in wachtrij"},
- "%n servers found on this network": {"one": "%n server gevonden op dit netwerk", "other": "%n servers gevonden op dit netwerk"},
- "%n thumbnails": {"one": "%n miniatuur", "other": "%n miniaturen"},
- "%n visible": {"one": "%n zichtbaar", "other": "%n zichtbaar"},
+ "%n commands": {
+  "one": "%n opdracht",
+  "other": "%n opdrachten"
+ },
+ "%n entries": {
+  "one": "%n item",
+  "other": "%n items"
+ },
+ "%n favorites": {
+  "one": "%n favoriet",
+  "other": "%n favorieten"
+ },
+ "%n files": {
+  "one": "%n bestand",
+  "other": "%n bestanden"
+ },
+ "%n folders": {
+  "one": "%n map",
+  "other": "%n mappen"
+ },
+ "%n items": {
+  "one": "%n item",
+  "other": "%n items"
+ },
+ "%n items removed from Recents": {
+  "one": "%n item verwijderd uit Recent",
+  "other": "%n items verwijderd uit Recent"
+ },
+ "%n items removed from starred": {
+  "one": "%n item verwijderd uit Met ster",
+  "other": "%n items verwijderd uit Met ster"
+ },
+ "%n items starred": {
+  "one": "%n item met ster gemarkeerd",
+  "other": "%n items met ster gemarkeerd"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n item wordt definitief verwijderd. Dit kan niet ongedaan worden gemaakt.",
+  "other": "%n items worden definitief verwijderd. Dit kan niet ongedaan worden gemaakt."
+ },
+ "%n loaded": {
+  "one": "%n geladen",
+  "other": "%n geladen"
+ },
+ "%n marked": {
+  "one": "%n gemarkeerd",
+  "other": "%n gemarkeerd"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n van deze namen bestaat al. Opslaan vervangt het.",
+  "other": "%n van deze namen bestaan al. Opslaan vervangt ze."
+ },
+ "%n pending": {
+  "one": "%n wachtend",
+  "other": "%n wachtend"
+ },
+ "%n pending operations cleared": {
+  "one": "%n wachtende bewerking gewist",
+  "other": "%n wachtende bewerkingen gewist"
+ },
+ "%n queued": {
+  "one": "%n in wachtrij",
+  "other": "%n in wachtrij"
+ },
+ "%n servers found on this network": {
+  "one": "%n server gevonden op dit netwerk",
+  "other": "%n servers gevonden op dit netwerk"
+ },
+ "%n thumbnails": {
+  "one": "%n miniatuur",
+  "other": "%n miniaturen"
+ },
+ "%n visible": {
+  "one": "%n zichtbaar",
+  "other": "%n zichtbaar"
+ },
  "(no application)": "(geen app)",
- ", %n links (not followed)": {"one": ", %n link (niet gevolgd)", "other": ", %n links (niet gevolgd)"},
+ ", %n links (not followed)": {
+  "one": ", %n link (niet gevolgd)",
+  "other": ", %n links (niet gevolgd)"
+ },
  ": %1 without read permission": ": %1 zonder leesrechten",
  "A label holds 1 to 96 bytes.": "Een label bevat 1 tot 96 bytes.",
  "A name can't be empty, contain / or be . or ..": "Een naam mag niet leeg zijn, geen / bevatten en niet . of .. zijn",
@@ -115,8 +175,14 @@
  "Connect…": "Verbinden…",
  "Contents: %1": "Inhoud: %1",
  "Context menu": "Contextmenu",
- "Copied %n items": {"one": "%n item gekopieerd", "other": "%n items gekopieerd"},
- "Copied %n paths": {"one": "%n pad gekopieerd", "other": "%n paden gekopieerd"},
+ "Copied %n items": {
+  "one": "%n item gekopieerd",
+  "other": "%n items gekopieerd"
+ },
+ "Copied %n paths": {
+  "one": "%n pad gekopieerd",
+  "other": "%n paden gekopieerd"
+ },
  "Copied the path": "Pad gekopieerd",
  "Copy": "Kopiëren",
  "Copy %1 to:": "%1 kopiëren naar:",
@@ -142,7 +208,10 @@
  "Current": "Huidig",
  "Current path unavailable": "Huidig pad niet beschikbaar",
  "Cut": "Knippen",
- "Cut %n items": {"one": "%n item geknipt", "other": "%n items geknipt"},
+ "Cut %n items": {
+  "one": "%n item geknipt",
+  "other": "%n items geknipt"
+ },
  "Cyan": "Cyaan",
  "Data": "Gegevens",
  "Database": "Database",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "Geen servers gevonden op dit netwerk; typ hieronder een adres",
  "No starred items · Ctrl+E stars the focused item in any folder": "Geen items met ster · Ctrl+E geeft het gefocuste item in elke map een ster",
  "No terminal was found.": "Er is geen terminal gevonden.",
+ "No trash is available on this drive.": "Er is geen prullenbak beschikbaar op deze schijf.",
  "No valid properties; you can reload.": "Geen geldige eigenschappen; u kunt opnieuw laden.",
  "Not a valid portal backend.": "Geen geldige portaalbackend.",
  "Not a valid type or application.": "Ongeldig type of ongeldige toepassing.",
@@ -408,7 +478,10 @@
  "Requested path: %1": "Gevraagd pad: %1",
  "Reset Grid zoom": "Rasterzoom herstellen",
  "Restore": "Herstellen",
- "Restore %n Items": {"one": "%n item herstellen", "other": "%n items herstellen"},
+ "Restore %n Items": {
+  "one": "%n item herstellen",
+  "other": "%n items herstellen"
+ },
  "Restore it first to open it": "Herstel het eerst om het te openen",
  "Restore the previous file chooser": "Vorige bestandskiezer terugzetten",
  "Restore the previous file chooser (%1)": "Vorige bestandskiezer terugzetten (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "Selecteer een item",
  "Select at least one item": "Selecteer minstens één item",
  "Selection": "Selectie",
- "Selection of %n objects: %1": {"one": "Selectie van %n object: %1", "other": "Selectie van %n objecten: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Selectie van %n object: %1",
+  "other": "Selectie van %n objecten: %1"
+ },
  "Selection tools": "Selectiehulpmiddelen",
- "Send %n items to Trash": {"one": "%n item naar de prullenbak verplaatsen", "other": "%n items naar de prullenbak verplaatsen"},
+ "Send %n items to Trash": {
+  "one": "%n item naar de prullenbak verplaatsen",
+  "other": "%n items naar de prullenbak verplaatsen"
+ },
  "Send the selection to the trash": "De selectie naar de prullenbak verplaatsen",
  "Send to Trash": "Naar de prullenbak verplaatsen",
  "Sending to %1…": "Verzenden naar %1…",

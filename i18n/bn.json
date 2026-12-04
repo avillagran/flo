@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 স্থায়ীভাবে মুছে ফেলা হবে। এটি আর ফেরানো যাবে না।",
  "%1 · unavailable": "%1 · অনুপলব্ধ",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: >command বা :place লিখে Enter চাপুন, ফিল্টার করা ক্যাটালগ খুলবে; তারপর একটি কাজ বা গন্তব্য বেছে নিন।",
- "%n commands": {"one": "%n টি কমান্ড", "other": "%n টি কমান্ড"},
- "%n entries": {"one": "%n টি এন্ট্রি", "other": "%n টি এন্ট্রি"},
- "%n favorites": {"one": "%n টি প্রিয়", "other": "%n টি প্রিয়"},
- "%n files": {"one": "%nটি ফাইল", "other": "%nটি ফাইল"},
- "%n folders": {"one": "%nটি ফোল্ডার", "other": "%nটি ফোল্ডার"},
- "%n items": {"one": "%n টি আইটেম", "other": "%n টি আইটেম"},
- "%n items removed from Recents": {"one": "%n টি আইটেম সাম্প্রতিক থেকে সরানো হয়েছে", "other": "%n টি আইটেম সাম্প্রতিক থেকে সরানো হয়েছে"},
- "%n items removed from starred": {"one": "%n টি আইটেম তারকাচিহ্নিত থেকে সরানো হয়েছে", "other": "%n টি আইটেম তারকাচিহ্নিত থেকে সরানো হয়েছে"},
- "%n items starred": {"one": "%n টি আইটেম তারকাচিহ্নিত হয়েছে", "other": "%n টি আইটেম তারকাচিহ্নিত হয়েছে"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n টি আইটেম স্থায়ীভাবে মুছে ফেলা হবে। এটি আর ফেরানো যাবে না।", "other": "%n টি আইটেম স্থায়ীভাবে মুছে ফেলা হবে। এটি আর ফেরানো যাবে না।"},
- "%n loaded": {"one": "%nটি লোড হয়েছে", "other": "%nটি লোড হয়েছে"},
- "%n marked": {"one": "%n টি চিহ্নিত", "other": "%n টি চিহ্নিত"},
- "%n of these names already exist. Saving replaces them.": {"one": "এই নামগুলোর %nটি আগে থেকেই আছে। সংরক্ষণ করলে এটি বদলে যাবে।", "other": "এই নামগুলোর %nটি আগে থেকেই আছে। সংরক্ষণ করলে এগুলো বদলে যাবে।"},
- "%n pending": {"one": "%n টি অপেক্ষমাণ", "other": "%n টি অপেক্ষমাণ"},
- "%n pending operations cleared": {"one": "%n টি অপেক্ষমাণ কাজ মুছে ফেলা হয়েছে", "other": "%n টি অপেক্ষমাণ কাজ মুছে ফেলা হয়েছে"},
- "%n queued": {"one": "%n টি সারিতে", "other": "%n টি সারিতে"},
- "%n servers found on this network": {"one": "এই নেটওয়ার্কে %nটি সার্ভার পাওয়া গেছে", "other": "এই নেটওয়ার্কে %nটি সার্ভার পাওয়া গেছে"},
- "%n thumbnails": {"one": "%n টি থাম্বনেইল", "other": "%n টি থাম্বনেইল"},
- "%n visible": {"one": "%nটি দৃশ্যমান", "other": "%nটি দৃশ্যমান"},
+ "%n commands": {
+  "one": "%n টি কমান্ড",
+  "other": "%n টি কমান্ড"
+ },
+ "%n entries": {
+  "one": "%n টি এন্ট্রি",
+  "other": "%n টি এন্ট্রি"
+ },
+ "%n favorites": {
+  "one": "%n টি প্রিয়",
+  "other": "%n টি প্রিয়"
+ },
+ "%n files": {
+  "one": "%nটি ফাইল",
+  "other": "%nটি ফাইল"
+ },
+ "%n folders": {
+  "one": "%nটি ফোল্ডার",
+  "other": "%nটি ফোল্ডার"
+ },
+ "%n items": {
+  "one": "%n টি আইটেম",
+  "other": "%n টি আইটেম"
+ },
+ "%n items removed from Recents": {
+  "one": "%n টি আইটেম সাম্প্রতিক থেকে সরানো হয়েছে",
+  "other": "%n টি আইটেম সাম্প্রতিক থেকে সরানো হয়েছে"
+ },
+ "%n items removed from starred": {
+  "one": "%n টি আইটেম তারকাচিহ্নিত থেকে সরানো হয়েছে",
+  "other": "%n টি আইটেম তারকাচিহ্নিত থেকে সরানো হয়েছে"
+ },
+ "%n items starred": {
+  "one": "%n টি আইটেম তারকাচিহ্নিত হয়েছে",
+  "other": "%n টি আইটেম তারকাচিহ্নিত হয়েছে"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n টি আইটেম স্থায়ীভাবে মুছে ফেলা হবে। এটি আর ফেরানো যাবে না।",
+  "other": "%n টি আইটেম স্থায়ীভাবে মুছে ফেলা হবে। এটি আর ফেরানো যাবে না।"
+ },
+ "%n loaded": {
+  "one": "%nটি লোড হয়েছে",
+  "other": "%nটি লোড হয়েছে"
+ },
+ "%n marked": {
+  "one": "%n টি চিহ্নিত",
+  "other": "%n টি চিহ্নিত"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "এই নামগুলোর %nটি আগে থেকেই আছে। সংরক্ষণ করলে এটি বদলে যাবে।",
+  "other": "এই নামগুলোর %nটি আগে থেকেই আছে। সংরক্ষণ করলে এগুলো বদলে যাবে।"
+ },
+ "%n pending": {
+  "one": "%n টি অপেক্ষমাণ",
+  "other": "%n টি অপেক্ষমাণ"
+ },
+ "%n pending operations cleared": {
+  "one": "%n টি অপেক্ষমাণ কাজ মুছে ফেলা হয়েছে",
+  "other": "%n টি অপেক্ষমাণ কাজ মুছে ফেলা হয়েছে"
+ },
+ "%n queued": {
+  "one": "%n টি সারিতে",
+  "other": "%n টি সারিতে"
+ },
+ "%n servers found on this network": {
+  "one": "এই নেটওয়ার্কে %nটি সার্ভার পাওয়া গেছে",
+  "other": "এই নেটওয়ার্কে %nটি সার্ভার পাওয়া গেছে"
+ },
+ "%n thumbnails": {
+  "one": "%n টি থাম্বনেইল",
+  "other": "%n টি থাম্বনেইল"
+ },
+ "%n visible": {
+  "one": "%nটি দৃশ্যমান",
+  "other": "%nটি দৃশ্যমান"
+ },
  "(no application)": "(কোনো অ্যাপ্লিকেশন নেই)",
- ", %n links (not followed)": {"one": ", %nটি লিংক (অনুসরণ করা হয়নি)", "other": ", %nটি লিংক (অনুসরণ করা হয়নি)"},
+ ", %n links (not followed)": {
+  "one": ", %nটি লিংক (অনুসরণ করা হয়নি)",
+  "other": ", %nটি লিংক (অনুসরণ করা হয়নি)"
+ },
  ": %1 without read permission": ": %1 টি পড়ার অনুমতি ছাড়া",
  "A label holds 1 to 96 bytes.": "লেবেলে 1 থেকে 96 বাইট থাকে।",
  "A name can't be empty, contain / or be . or ..": "নাম খালি হতে পারে না, / থাকতে পারে না এবং . বা .. হতে পারে না",
@@ -115,8 +175,14 @@
  "Connect…": "সংযোগ করুন…",
  "Contents: %1": "বিষয়বস্তু: %1",
  "Context menu": "প্রসঙ্গ মেনু",
- "Copied %n items": {"one": "%n টি আইটেম অনুলিপি করা হয়েছে", "other": "%n টি আইটেম অনুলিপি করা হয়েছে"},
- "Copied %n paths": {"one": "%n টি পাথ অনুলিপি করা হয়েছে", "other": "%n টি পাথ অনুলিপি করা হয়েছে"},
+ "Copied %n items": {
+  "one": "%n টি আইটেম অনুলিপি করা হয়েছে",
+  "other": "%n টি আইটেম অনুলিপি করা হয়েছে"
+ },
+ "Copied %n paths": {
+  "one": "%n টি পাথ অনুলিপি করা হয়েছে",
+  "other": "%n টি পাথ অনুলিপি করা হয়েছে"
+ },
  "Copied the path": "পাথ অনুলিপি করা হয়েছে",
  "Copy": "অনুলিপি",
  "Copy %1 to:": "%1 অনুলিপি করুন যেখানে:",
@@ -142,7 +208,10 @@
  "Current": "বর্তমান",
  "Current path unavailable": "বর্তমান পাথ অনুপলব্ধ",
  "Cut": "কাট",
- "Cut %n items": {"one": "%n টি আইটেম কাট করা হয়েছে", "other": "%n টি আইটেম কাট করা হয়েছে"},
+ "Cut %n items": {
+  "one": "%n টি আইটেম কাট করা হয়েছে",
+  "other": "%n টি আইটেম কাট করা হয়েছে"
+ },
  "Cyan": "সায়ান",
  "Data": "ডেটা",
  "Database": "ডেটাবেস",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "এই নেটওয়ার্কে কোনো সার্ভার পাওয়া যায়নি; নিচে একটি ঠিকানা লিখুন",
  "No starred items · Ctrl+E stars the focused item in any folder": "কোনো তারকাচিহ্নিত আইটেম নেই · Ctrl+E যেকোনো ফোল্ডারে ফোকাস করা আইটেমকে তারকাচিহ্নিত করে",
  "No terminal was found.": "কোনো টার্মিনাল পাওয়া যায়নি।",
+ "No trash is available on this drive.": "এই ড্রাইভে কোনো ট্র্যাশ উপলব্ধ নেই।",
  "No valid properties; you can reload.": "কোনো বৈধ বৈশিষ্ট্য নেই; আপনি রিলোড করতে পারেন।",
  "Not a valid portal backend.": "বৈধ পোর্টাল ব্যাকএন্ড নয়।",
  "Not a valid type or application.": "অবৈধ ধরন বা অ্যাপ্লিকেশন।",
@@ -408,7 +478,10 @@
  "Requested path: %1": "অনুরোধ করা পাথ: %1",
  "Reset Grid zoom": "গ্রিড জুম রিসেট করুন",
  "Restore": "পুনরুদ্ধার করুন",
- "Restore %n Items": {"one": "%n টি আইটেম পুনরুদ্ধার করুন", "other": "%n টি আইটেম পুনরুদ্ধার করুন"},
+ "Restore %n Items": {
+  "one": "%n টি আইটেম পুনরুদ্ধার করুন",
+  "other": "%n টি আইটেম পুনরুদ্ধার করুন"
+ },
  "Restore it first to open it": "খুলতে হলে আগে এটি পুনরুদ্ধার করুন",
  "Restore the previous file chooser": "আগের ফাইল বাছাইকারী ফিরিয়ে আনুন",
  "Restore the previous file chooser (%1)": "আগের ফাইল বাছাইকারী ফিরিয়ে আনুন (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "একটি আইটেম নির্বাচন করুন",
  "Select at least one item": "অন্তত একটি আইটেম নির্বাচন করুন",
  "Selection": "নির্বাচন",
- "Selection of %n objects: %1": {"one": "%nটি অবজেক্টের নির্বাচন: %1", "other": "%nটি অবজেক্টের নির্বাচন: %1"},
+ "Selection of %n objects: %1": {
+  "one": "%nটি অবজেক্টের নির্বাচন: %1",
+  "other": "%nটি অবজেক্টের নির্বাচন: %1"
+ },
  "Selection tools": "নির্বাচনের টুল",
- "Send %n items to Trash": {"one": "%n টি আইটেম ট্র্যাশে পাঠান", "other": "%n টি আইটেম ট্র্যাশে পাঠান"},
+ "Send %n items to Trash": {
+  "one": "%n টি আইটেম ট্র্যাশে পাঠান",
+  "other": "%n টি আইটেম ট্র্যাশে পাঠান"
+ },
  "Send the selection to the trash": "নির্বাচন ট্র্যাশে পাঠান",
  "Send to Trash": "ট্র্যাশে পাঠান",
  "Sending to %1…": "%1-এ পাঠানো হচ্ছে…",

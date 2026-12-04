@@ -23,27 +23,107 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 bude trvale smazáno. Tuto akci nelze vrátit zpět.",
  "%1 · unavailable": "%1 · nedostupné",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: napište >command nebo :place a stiskněte Enter pro otevření filtrovaného katalogu; pak vyberte akci nebo cíl.",
- "%n commands": {"one": "%n příkaz", "few": "%n příkazy", "other": "%n příkazů"},
- "%n entries": {"one": "%n záznam", "few": "%n záznamy", "other": "%n záznamů"},
- "%n favorites": {"one": "%n oblíbená položka", "few": "%n oblíbené položky", "other": "%n oblíbených položek"},
- "%n files": {"one": "%n soubor", "few": "%n soubory", "other": "%n souborů"},
- "%n folders": {"one": "%n složka", "few": "%n složky", "other": "%n složek"},
- "%n items": {"one": "%n položka", "few": "%n položky", "other": "%n položek"},
- "%n items removed from Recents": {"one": "%n položka odebrána z nedávných", "few": "%n položky odebrány z nedávných", "other": "%n položek odebráno z nedávných"},
- "%n items removed from starred": {"one": "Hvězdička odebrána z %n položky", "few": "Hvězdička odebrána z %n položek", "other": "Hvězdička odebrána z %n položek"},
- "%n items starred": {"one": "Hvězdička přidána %n položce", "few": "Hvězdička přidána %n položkám", "other": "Hvězdička přidána %n položkám"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n položka bude trvale smazána. Tuto akci nelze vrátit zpět.", "few": "%n položky budou trvale smazány. Tuto akci nelze vrátit zpět.", "other": "%n položek bude trvale smazáno. Tuto akci nelze vrátit zpět."},
- "%n loaded": {"one": "Načteno: %n", "few": "Načteno: %n", "other": "Načteno: %n"},
- "%n marked": {"one": "%n označená", "few": "%n označené", "other": "%n označených"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n z těchto názvů už existuje. Uložení ho nahradí.", "few": "%n z těchto názvů už existují. Uložení je nahradí.", "other": "%n z těchto názvů už existuje. Uložení je nahradí."},
- "%n pending": {"one": "%n čekající", "few": "%n čekající", "other": "%n čekajících"},
- "%n pending operations cleared": {"one": "Vymazána %n čekající operace", "few": "Vymazány %n čekající operace", "other": "Vymazáno %n čekajících operací"},
- "%n queued": {"one": "%n ve frontě", "few": "%n ve frontě", "other": "%n ve frontě"},
- "%n servers found on this network": {"one": "V této síti nalezen %n server", "few": "V této síti nalezeny %n servery", "other": "V této síti nalezeno %n serverů"},
- "%n thumbnails": {"one": "%n náhled", "few": "%n náhledy", "other": "%n náhledů"},
- "%n visible": {"one": "Viditelné: %n", "few": "Viditelné: %n", "other": "Viditelné: %n"},
+ "%n commands": {
+  "one": "%n příkaz",
+  "few": "%n příkazy",
+  "other": "%n příkazů"
+ },
+ "%n entries": {
+  "one": "%n záznam",
+  "few": "%n záznamy",
+  "other": "%n záznamů"
+ },
+ "%n favorites": {
+  "one": "%n oblíbená položka",
+  "few": "%n oblíbené položky",
+  "other": "%n oblíbených položek"
+ },
+ "%n files": {
+  "one": "%n soubor",
+  "few": "%n soubory",
+  "other": "%n souborů"
+ },
+ "%n folders": {
+  "one": "%n složka",
+  "few": "%n složky",
+  "other": "%n složek"
+ },
+ "%n items": {
+  "one": "%n položka",
+  "few": "%n položky",
+  "other": "%n položek"
+ },
+ "%n items removed from Recents": {
+  "one": "%n položka odebrána z nedávných",
+  "few": "%n položky odebrány z nedávných",
+  "other": "%n položek odebráno z nedávných"
+ },
+ "%n items removed from starred": {
+  "one": "Hvězdička odebrána z %n položky",
+  "few": "Hvězdička odebrána z %n položek",
+  "other": "Hvězdička odebrána z %n položek"
+ },
+ "%n items starred": {
+  "one": "Hvězdička přidána %n položce",
+  "few": "Hvězdička přidána %n položkám",
+  "other": "Hvězdička přidána %n položkám"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n položka bude trvale smazána. Tuto akci nelze vrátit zpět.",
+  "few": "%n položky budou trvale smazány. Tuto akci nelze vrátit zpět.",
+  "other": "%n položek bude trvale smazáno. Tuto akci nelze vrátit zpět."
+ },
+ "%n loaded": {
+  "one": "Načteno: %n",
+  "few": "Načteno: %n",
+  "other": "Načteno: %n"
+ },
+ "%n marked": {
+  "one": "%n označená",
+  "few": "%n označené",
+  "other": "%n označených"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n z těchto názvů už existuje. Uložení ho nahradí.",
+  "few": "%n z těchto názvů už existují. Uložení je nahradí.",
+  "other": "%n z těchto názvů už existuje. Uložení je nahradí."
+ },
+ "%n pending": {
+  "one": "%n čekající",
+  "few": "%n čekající",
+  "other": "%n čekajících"
+ },
+ "%n pending operations cleared": {
+  "one": "Vymazána %n čekající operace",
+  "few": "Vymazány %n čekající operace",
+  "other": "Vymazáno %n čekajících operací"
+ },
+ "%n queued": {
+  "one": "%n ve frontě",
+  "few": "%n ve frontě",
+  "other": "%n ve frontě"
+ },
+ "%n servers found on this network": {
+  "one": "V této síti nalezen %n server",
+  "few": "V této síti nalezeny %n servery",
+  "other": "V této síti nalezeno %n serverů"
+ },
+ "%n thumbnails": {
+  "one": "%n náhled",
+  "few": "%n náhledy",
+  "other": "%n náhledů"
+ },
+ "%n visible": {
+  "one": "Viditelné: %n",
+  "few": "Viditelné: %n",
+  "other": "Viditelné: %n"
+ },
  "(no application)": "(žádná aplikace)",
- ", %n links (not followed)": {"one": ", %n odkaz (nesledovaný)", "few": ", %n odkazy (nesledované)", "other": ", %n odkazů (nesledovaných)"},
+ ", %n links (not followed)": {
+  "one": ", %n odkaz (nesledovaný)",
+  "few": ", %n odkazy (nesledované)",
+  "other": ", %n odkazů (nesledovaných)"
+ },
  ": %1 without read permission": ": %1 bez oprávnění ke čtení",
  "A label holds 1 to 96 bytes.": "Štítek musí mít 1 až 96 bajtů.",
  "A name can't be empty, contain / or be . or ..": "Název nesmí být prázdný, obsahovat / ani být . nebo ..",
@@ -115,8 +195,16 @@
  "Connect…": "Připojit…",
  "Contents: %1": "Obsah: %1",
  "Context menu": "Kontextová nabídka",
- "Copied %n items": {"one": "Zkopírována %n položka", "few": "Zkopírovány %n položky", "other": "Zkopírováno %n položek"},
- "Copied %n paths": {"one": "Zkopírována %n cesta", "few": "Zkopírovány %n cesty", "other": "Zkopírováno %n cest"},
+ "Copied %n items": {
+  "one": "Zkopírována %n položka",
+  "few": "Zkopírovány %n položky",
+  "other": "Zkopírováno %n položek"
+ },
+ "Copied %n paths": {
+  "one": "Zkopírována %n cesta",
+  "few": "Zkopírovány %n cesty",
+  "other": "Zkopírováno %n cest"
+ },
  "Copied the path": "Cesta zkopírována",
  "Copy": "Kopírovat",
  "Copy %1 to:": "Kopírovat %1 do:",
@@ -142,7 +230,11 @@
  "Current": "Aktuální",
  "Current path unavailable": "Aktuální cesta je nedostupná",
  "Cut": "Vyjmout",
- "Cut %n items": {"one": "Vyjmuta %n položka", "few": "Vyjmuty %n položky", "other": "Vyjmuto %n položek"},
+ "Cut %n items": {
+  "one": "Vyjmuta %n položka",
+  "few": "Vyjmuty %n položky",
+  "other": "Vyjmuto %n položek"
+ },
  "Cyan": "Azurová",
  "Data": "Data",
  "Database": "Databáze",
@@ -314,6 +406,7 @@
  "No servers found on this network; type an address below": "V této síti nebyly nalezeny žádné servery; zadejte adresu níže",
  "No starred items · Ctrl+E stars the focused item in any folder": "Žádné položky s hvězdičkou · Ctrl+E přidá hvězdičku zaměřené položce v libovolné složce",
  "No terminal was found.": "Nebyl nalezen žádný terminál.",
+ "No trash is available on this drive.": "Na této jednotce není dostupný žádný koš.",
  "No valid properties; you can reload.": "Žádné platné vlastnosti; můžete načíst znovu.",
  "Not a valid portal backend.": "Není to platný backend portálu.",
  "Not a valid type or application.": "Neplatný typ nebo aplikace.",
@@ -408,7 +501,11 @@
  "Requested path: %1": "Požadovaná cesta: %1",
  "Reset Grid zoom": "Obnovit přiblížení Mřížky",
  "Restore": "Obnovit",
- "Restore %n Items": {"one": "Obnovit %n položku", "few": "Obnovit %n položky", "other": "Obnovit %n položek"},
+ "Restore %n Items": {
+  "one": "Obnovit %n položku",
+  "few": "Obnovit %n položky",
+  "other": "Obnovit %n položek"
+ },
  "Restore it first to open it": "Nejdřív jej obnovte, abyste jej mohli otevřít",
  "Restore the previous file chooser": "Obnovit předchozí výběr souborů",
  "Restore the previous file chooser (%1)": "Obnovit předchozí výběr souborů (%1)",
@@ -442,9 +539,17 @@
  "Select an item": "Vyberte položku",
  "Select at least one item": "Vyberte alespoň jednu položku",
  "Selection": "Výběr",
- "Selection of %n objects: %1": {"one": "Výběr %n objektu: %1", "few": "Výběr %n objektů: %1", "other": "Výběr %n objektů: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Výběr %n objektu: %1",
+  "few": "Výběr %n objektů: %1",
+  "other": "Výběr %n objektů: %1"
+ },
  "Selection tools": "Nástroje výběru",
- "Send %n items to Trash": {"one": "Přesunout %n položku do koše", "few": "Přesunout %n položky do koše", "other": "Přesunout %n položek do koše"},
+ "Send %n items to Trash": {
+  "one": "Přesunout %n položku do koše",
+  "few": "Přesunout %n položky do koše",
+  "other": "Přesunout %n položek do koše"
+ },
  "Send the selection to the trash": "Přesunout výběr do koše",
  "Send to Trash": "Přesunout do koše",
  "Sending to %1…": "Odesílání do %1…",

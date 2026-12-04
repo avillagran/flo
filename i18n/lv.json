@@ -23,27 +23,107 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 tiks neatgriezeniski izdzēsts. Šo darbību nevar atsaukt.",
  "%1 · unavailable": "%1 · nav pieejams",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: ierakstiet >command vai :place un nospiediet Enter, lai atvērtu filtrēto katalogu; pēc tam izvēlieties darbību vai galamērķi.",
- "%n commands": {"zero": "%n komandu", "one": "%n komanda", "other": "%n komandas"},
- "%n entries": {"zero": "%n ierakstu", "one": "%n ieraksts", "other": "%n ieraksti"},
- "%n favorites": {"zero": "%n izlases vienumu", "one": "%n izlases vienums", "other": "%n izlases vienumi"},
- "%n files": {"zero": "%n failu", "one": "%n fails", "other": "%n faili"},
- "%n folders": {"zero": "%n mapju", "one": "%n mape", "other": "%n mapes"},
- "%n items": {"zero": "%n elementu", "one": "%n elements", "other": "%n elementi"},
- "%n items removed from Recents": {"zero": "%n elementu noņemti no nesenajiem", "one": "%n elements noņemts no nesenajiem", "other": "%n elementi noņemti no nesenajiem"},
- "%n items removed from starred": {"zero": "%n elementu noņemti no atzīmētajiem", "one": "%n elements noņemts no atzīmētajiem", "other": "%n elementi noņemti no atzīmētajiem"},
- "%n items starred": {"zero": "%n elementu atzīmēti ar zvaigzni", "one": "%n elements atzīmēts ar zvaigzni", "other": "%n elementi atzīmēti ar zvaigzni"},
- "%n items will be deleted permanently. This can't be undone.": {"zero": "%n elementu tiks neatgriezeniski izdzēsti. Šo darbību nevar atsaukt.", "one": "%n elements tiks neatgriezeniski izdzēsts. Šo darbību nevar atsaukt.", "other": "%n elementi tiks neatgriezeniski izdzēsti. Šo darbību nevar atsaukt."},
- "%n loaded": {"zero": "%n ielādētu", "one": "%n ielādēts", "other": "%n ielādēti"},
- "%n marked": {"zero": "%n iezīmētu", "one": "%n iezīmēts", "other": "%n iezīmēti"},
- "%n of these names already exist. Saving replaces them.": {"zero": "%n no šiem nosaukumiem jau pastāv. Saglabāšana tos aizstās.", "one": "%n no šiem nosaukumiem jau pastāv. Saglabāšana to aizstās.", "other": "%n no šiem nosaukumiem jau pastāv. Saglabāšana tos aizstās."},
- "%n pending": {"zero": "%n gaidošu", "one": "%n gaida", "other": "%n gaida"},
- "%n pending operations cleared": {"zero": "Notīrītas %n gaidošas darbības", "one": "Notīrīta %n gaidoša darbība", "other": "Notīrītas %n gaidošas darbības"},
- "%n queued": {"zero": "%n rindā", "one": "%n rindā", "other": "%n rindā"},
- "%n servers found on this network": {"zero": "Šajā tīklā atrasti %n serveri", "one": "Šajā tīklā atrasts %n serveris", "other": "Šajā tīklā atrasti %n serveri"},
- "%n thumbnails": {"zero": "%n sīktēlu", "one": "%n sīktēls", "other": "%n sīktēli"},
- "%n visible": {"zero": "%n redzamu", "one": "%n redzams", "other": "%n redzami"},
+ "%n commands": {
+  "zero": "%n komandu",
+  "one": "%n komanda",
+  "other": "%n komandas"
+ },
+ "%n entries": {
+  "zero": "%n ierakstu",
+  "one": "%n ieraksts",
+  "other": "%n ieraksti"
+ },
+ "%n favorites": {
+  "zero": "%n izlases vienumu",
+  "one": "%n izlases vienums",
+  "other": "%n izlases vienumi"
+ },
+ "%n files": {
+  "zero": "%n failu",
+  "one": "%n fails",
+  "other": "%n faili"
+ },
+ "%n folders": {
+  "zero": "%n mapju",
+  "one": "%n mape",
+  "other": "%n mapes"
+ },
+ "%n items": {
+  "zero": "%n elementu",
+  "one": "%n elements",
+  "other": "%n elementi"
+ },
+ "%n items removed from Recents": {
+  "zero": "%n elementu noņemti no nesenajiem",
+  "one": "%n elements noņemts no nesenajiem",
+  "other": "%n elementi noņemti no nesenajiem"
+ },
+ "%n items removed from starred": {
+  "zero": "%n elementu noņemti no atzīmētajiem",
+  "one": "%n elements noņemts no atzīmētajiem",
+  "other": "%n elementi noņemti no atzīmētajiem"
+ },
+ "%n items starred": {
+  "zero": "%n elementu atzīmēti ar zvaigzni",
+  "one": "%n elements atzīmēts ar zvaigzni",
+  "other": "%n elementi atzīmēti ar zvaigzni"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "zero": "%n elementu tiks neatgriezeniski izdzēsti. Šo darbību nevar atsaukt.",
+  "one": "%n elements tiks neatgriezeniski izdzēsts. Šo darbību nevar atsaukt.",
+  "other": "%n elementi tiks neatgriezeniski izdzēsti. Šo darbību nevar atsaukt."
+ },
+ "%n loaded": {
+  "zero": "%n ielādētu",
+  "one": "%n ielādēts",
+  "other": "%n ielādēti"
+ },
+ "%n marked": {
+  "zero": "%n iezīmētu",
+  "one": "%n iezīmēts",
+  "other": "%n iezīmēti"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "zero": "%n no šiem nosaukumiem jau pastāv. Saglabāšana tos aizstās.",
+  "one": "%n no šiem nosaukumiem jau pastāv. Saglabāšana to aizstās.",
+  "other": "%n no šiem nosaukumiem jau pastāv. Saglabāšana tos aizstās."
+ },
+ "%n pending": {
+  "zero": "%n gaidošu",
+  "one": "%n gaida",
+  "other": "%n gaida"
+ },
+ "%n pending operations cleared": {
+  "zero": "Notīrītas %n gaidošas darbības",
+  "one": "Notīrīta %n gaidoša darbība",
+  "other": "Notīrītas %n gaidošas darbības"
+ },
+ "%n queued": {
+  "zero": "%n rindā",
+  "one": "%n rindā",
+  "other": "%n rindā"
+ },
+ "%n servers found on this network": {
+  "zero": "Šajā tīklā atrasti %n serveri",
+  "one": "Šajā tīklā atrasts %n serveris",
+  "other": "Šajā tīklā atrasti %n serveri"
+ },
+ "%n thumbnails": {
+  "zero": "%n sīktēlu",
+  "one": "%n sīktēls",
+  "other": "%n sīktēli"
+ },
+ "%n visible": {
+  "zero": "%n redzamu",
+  "one": "%n redzams",
+  "other": "%n redzami"
+ },
  "(no application)": "(nav lietotnes)",
- ", %n links (not followed)": {"zero": ", %n saišu (netiek sekots)", "one": ", %n saite (netiek sekots)", "other": ", %n saites (netiek sekots)"},
+ ", %n links (not followed)": {
+  "zero": ", %n saišu (netiek sekots)",
+  "one": ", %n saite (netiek sekots)",
+  "other": ", %n saites (netiek sekots)"
+ },
  ": %1 without read permission": ": %1 bez lasīšanas atļaujas",
  "A label holds 1 to 96 bytes.": "Etiķetē var būt no 1 līdz 96 baitiem.",
  "A name can't be empty, contain / or be . or ..": "Nosaukums nedrīkst būt tukšs, saturēt / vai būt . vai ..",
@@ -115,8 +195,16 @@
  "Connect…": "Savienoties…",
  "Contents: %1": "Saturs: %1",
  "Context menu": "Konteksta izvēlne",
- "Copied %n items": {"zero": "Nokopēti %n elementu", "one": "Nokopēts %n elements", "other": "Nokopēti %n elementi"},
- "Copied %n paths": {"zero": "Nokopēti %n ceļu", "one": "Nokopēts %n ceļš", "other": "Nokopēti %n ceļi"},
+ "Copied %n items": {
+  "zero": "Nokopēti %n elementu",
+  "one": "Nokopēts %n elements",
+  "other": "Nokopēti %n elementi"
+ },
+ "Copied %n paths": {
+  "zero": "Nokopēti %n ceļu",
+  "one": "Nokopēts %n ceļš",
+  "other": "Nokopēti %n ceļi"
+ },
  "Copied the path": "Ceļš nokopēts",
  "Copy": "Kopēt",
  "Copy %1 to:": "Kopēt %1 uz:",
@@ -142,7 +230,11 @@
  "Current": "Pašreizējais",
  "Current path unavailable": "Pašreizējais ceļš nav pieejams",
  "Cut": "Izgriezt",
- "Cut %n items": {"zero": "Izgriezti %n elementu", "one": "Izgriezts %n elements", "other": "Izgriezti %n elementi"},
+ "Cut %n items": {
+  "zero": "Izgriezti %n elementu",
+  "one": "Izgriezts %n elements",
+  "other": "Izgriezti %n elementi"
+ },
  "Cyan": "Ciānkrāsa",
  "Data": "Dati",
  "Database": "Datubāze",
@@ -314,6 +406,7 @@
  "No servers found on this network; type an address below": "Šajā tīklā serveri netika atrasti; ievadiet adresi zemāk",
  "No starred items · Ctrl+E stars the focused item in any folder": "Nav atzīmētu elementu · Ctrl+E atzīmē fokusēto elementu jebkurā mapē",
  "No terminal was found.": "Terminālis nav atrasts.",
+ "No trash is available on this drive.": "Šajā diskā nav pieejama atkritne.",
  "No valid properties; you can reload.": "Nav derīgu rekvizītu; varat pārlādēt.",
  "Not a valid portal backend.": "Nav derīga portāla aizmugursistēma.",
  "Not a valid type or application.": "Nederīgs tips vai lietotne.",
@@ -408,7 +501,11 @@
  "Requested path: %1": "Pieprasītais ceļš: %1",
  "Reset Grid zoom": "Atiestatīt Režģa tālummaiņu",
  "Restore": "Atjaunot",
- "Restore %n Items": {"zero": "Atjaunot %n elementu", "one": "Atjaunot %n elementu", "other": "Atjaunot %n elementus"},
+ "Restore %n Items": {
+  "zero": "Atjaunot %n elementu",
+  "one": "Atjaunot %n elementu",
+  "other": "Atjaunot %n elementus"
+ },
  "Restore it first to open it": "Vispirms atjaunojiet, lai atvērtu",
  "Restore the previous file chooser": "Atjaunot iepriekšējo failu atlasītāju",
  "Restore the previous file chooser (%1)": "Atjaunot iepriekšējo failu atlasītāju (%1)",
@@ -442,9 +539,17 @@
  "Select an item": "Atlasiet elementu",
  "Select at least one item": "Atlasiet vismaz vienu elementu",
  "Selection": "Atlase",
- "Selection of %n objects: %1": {"zero": "Atlasīti %n objektu: %1", "one": "Atlasīts %n objekts: %1", "other": "Atlasīti %n objekti: %1"},
+ "Selection of %n objects: %1": {
+  "zero": "Atlasīti %n objektu: %1",
+  "one": "Atlasīts %n objekts: %1",
+  "other": "Atlasīti %n objekti: %1"
+ },
  "Selection tools": "Atlases rīki",
- "Send %n items to Trash": {"zero": "Sūtīt %n elementu uz miskasti", "one": "Sūtīt %n elementu uz miskasti", "other": "Sūtīt %n elementus uz miskasti"},
+ "Send %n items to Trash": {
+  "zero": "Sūtīt %n elementu uz miskasti",
+  "one": "Sūtīt %n elementu uz miskasti",
+  "other": "Sūtīt %n elementus uz miskasti"
+ },
  "Send the selection to the trash": "Sūtīt atlasi uz miskasti",
  "Send to Trash": "Sūtīt uz miskasti",
  "Sending to %1…": "Sūta uz %1…",

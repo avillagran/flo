@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 itafutwa kabisa. Hili haliwezi kutenduliwa.",
  "%1 · unavailable": "%1 · haipatikani",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: andika >command au :place na ubonyeze Enter ili kufungua orodha iliyochujwa; kisha chagua kitendo au mahali pa kwenda.",
- "%n commands": {"one": "amri %n", "other": "amri %n"},
- "%n entries": {"one": "ingizo %n", "other": "maingizo %n"},
- "%n favorites": {"one": "kipendwa %n", "other": "vipendwa %n"},
- "%n files": {"one": "faili %n", "other": "faili %n"},
- "%n folders": {"one": "folda %n", "other": "folda %n"},
- "%n items": {"one": "kipengee %n", "other": "vipengee %n"},
- "%n items removed from Recents": {"one": "Kipengee %n kimeondolewa kwenye Za hivi karibuni", "other": "Vipengee %n vimeondolewa kwenye Za hivi karibuni"},
- "%n items removed from starred": {"one": "Kipengee %n kimeondolewa kwenye zenye nyota", "other": "Vipengee %n vimeondolewa kwenye zenye nyota"},
- "%n items starred": {"one": "Kipengee %n kimewekewa nyota", "other": "Vipengee %n vimewekewa nyota"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "kipengee %n kitafutwa kabisa. Hili haliwezi kutenduliwa.", "other": "vipengee %n vitafutwa kabisa. Hili haliwezi kutenduliwa."},
- "%n loaded": {"one": "%n imepakiwa", "other": "%n zimepakiwa"},
- "%n marked": {"one": "%n imewekewa alama", "other": "%n zimewekewa alama"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n kati ya majina haya tayari lipo. Kuhifadhi kutalibadilisha.", "other": "%n kati ya majina haya tayari yapo. Kuhifadhi kutayabadilisha."},
- "%n pending": {"one": "%n inasubiri", "other": "%n zinasubiri"},
- "%n pending operations cleared": {"one": "Kazi %n iliyokuwa ikisubiri imeondolewa", "other": "Kazi %n zilizokuwa zikisubiri zimeondolewa"},
- "%n queued": {"one": "%n kwenye foleni", "other": "%n kwenye foleni"},
- "%n servers found on this network": {"one": "Seva %n imepatikana kwenye mtandao huu", "other": "Seva %n zimepatikana kwenye mtandao huu"},
- "%n thumbnails": {"one": "kijipicha %n", "other": "vijipicha %n"},
- "%n visible": {"one": "%n inaonekana", "other": "%n zinaonekana"},
+ "%n commands": {
+  "one": "amri %n",
+  "other": "amri %n"
+ },
+ "%n entries": {
+  "one": "ingizo %n",
+  "other": "maingizo %n"
+ },
+ "%n favorites": {
+  "one": "kipendwa %n",
+  "other": "vipendwa %n"
+ },
+ "%n files": {
+  "one": "faili %n",
+  "other": "faili %n"
+ },
+ "%n folders": {
+  "one": "folda %n",
+  "other": "folda %n"
+ },
+ "%n items": {
+  "one": "kipengee %n",
+  "other": "vipengee %n"
+ },
+ "%n items removed from Recents": {
+  "one": "Kipengee %n kimeondolewa kwenye Za hivi karibuni",
+  "other": "Vipengee %n vimeondolewa kwenye Za hivi karibuni"
+ },
+ "%n items removed from starred": {
+  "one": "Kipengee %n kimeondolewa kwenye zenye nyota",
+  "other": "Vipengee %n vimeondolewa kwenye zenye nyota"
+ },
+ "%n items starred": {
+  "one": "Kipengee %n kimewekewa nyota",
+  "other": "Vipengee %n vimewekewa nyota"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "kipengee %n kitafutwa kabisa. Hili haliwezi kutenduliwa.",
+  "other": "vipengee %n vitafutwa kabisa. Hili haliwezi kutenduliwa."
+ },
+ "%n loaded": {
+  "one": "%n imepakiwa",
+  "other": "%n zimepakiwa"
+ },
+ "%n marked": {
+  "one": "%n imewekewa alama",
+  "other": "%n zimewekewa alama"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n kati ya majina haya tayari lipo. Kuhifadhi kutalibadilisha.",
+  "other": "%n kati ya majina haya tayari yapo. Kuhifadhi kutayabadilisha."
+ },
+ "%n pending": {
+  "one": "%n inasubiri",
+  "other": "%n zinasubiri"
+ },
+ "%n pending operations cleared": {
+  "one": "Kazi %n iliyokuwa ikisubiri imeondolewa",
+  "other": "Kazi %n zilizokuwa zikisubiri zimeondolewa"
+ },
+ "%n queued": {
+  "one": "%n kwenye foleni",
+  "other": "%n kwenye foleni"
+ },
+ "%n servers found on this network": {
+  "one": "Seva %n imepatikana kwenye mtandao huu",
+  "other": "Seva %n zimepatikana kwenye mtandao huu"
+ },
+ "%n thumbnails": {
+  "one": "kijipicha %n",
+  "other": "vijipicha %n"
+ },
+ "%n visible": {
+  "one": "%n inaonekana",
+  "other": "%n zinaonekana"
+ },
  "(no application)": "(hakuna programu)",
- ", %n links (not followed)": {"one": ", kiungo %n (hakijafuatwa)", "other": ", viungo %n (havijafuatwa)"},
+ ", %n links (not followed)": {
+  "one": ", kiungo %n (hakijafuatwa)",
+  "other": ", viungo %n (havijafuatwa)"
+ },
  ": %1 without read permission": ": %1 bila ruhusa ya kusoma",
  "A label holds 1 to 96 bytes.": "Lebo inabeba baiti 1 hadi 96.",
  "A name can't be empty, contain / or be . or ..": "Jina haliwezi kuwa tupu, kuwa na / au kuwa . au ..",
@@ -115,8 +175,14 @@
  "Connect…": "Unganisha…",
  "Contents: %1": "Yaliyomo: %1",
  "Context menu": "Menyu ya muktadha",
- "Copied %n items": {"one": "Kipengee %n kimenakiliwa", "other": "Vipengee %n vimenakiliwa"},
- "Copied %n paths": {"one": "Njia %n imenakiliwa", "other": "Njia %n zimenakiliwa"},
+ "Copied %n items": {
+  "one": "Kipengee %n kimenakiliwa",
+  "other": "Vipengee %n vimenakiliwa"
+ },
+ "Copied %n paths": {
+  "one": "Njia %n imenakiliwa",
+  "other": "Njia %n zimenakiliwa"
+ },
  "Copied the path": "Njia imenakiliwa",
  "Copy": "Nakili",
  "Copy %1 to:": "Nakili %1 kwenda:",
@@ -142,7 +208,10 @@
  "Current": "Ya sasa",
  "Current path unavailable": "Njia ya sasa haipatikani",
  "Cut": "Kata",
- "Cut %n items": {"one": "Kipengee %n kimekatwa", "other": "Vipengee %n vimekatwa"},
+ "Cut %n items": {
+  "one": "Kipengee %n kimekatwa",
+  "other": "Vipengee %n vimekatwa"
+ },
  "Cyan": "Samawati",
  "Data": "Data",
  "Database": "Hifadhidata",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "Hakuna seva iliyopatikana kwenye mtandao huu; andika anwani hapa chini",
  "No starred items · Ctrl+E stars the focused item in any folder": "Hakuna vipengee vyenye nyota · Ctrl+E huwekea nyota kipengee kilicholengwa katika folda yoyote",
  "No terminal was found.": "Hakuna terminal iliyopatikana.",
+ "No trash is available on this drive.": "Hakuna pipa la taka linalopatikana kwenye kiendeshi hiki.",
  "No valid properties; you can reload.": "Hakuna sifa halali; unaweza kupakia upya.",
  "Not a valid portal backend.": "Si sehemu ya nyuma ya lango halali.",
  "Not a valid type or application.": "Aina au programu batili.",
@@ -408,7 +478,10 @@
  "Requested path: %1": "Njia iliyoombwa: %1",
  "Reset Grid zoom": "Weka upya ukuzaji wa Gridi",
  "Restore": "Rejesha",
- "Restore %n Items": {"one": "Rejesha kipengee %n", "other": "Rejesha vipengee %n"},
+ "Restore %n Items": {
+  "one": "Rejesha kipengee %n",
+  "other": "Rejesha vipengee %n"
+ },
  "Restore it first to open it": "Irejeshe kwanza ili kuifungua",
  "Restore the previous file chooser": "Rejesha kichagua faili cha awali",
  "Restore the previous file chooser (%1)": "Rejesha kichagua faili cha awali (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "Chagua kipengee",
  "Select at least one item": "Chagua angalau kipengee kimoja",
  "Selection": "Uteuzi",
- "Selection of %n objects: %1": {"one": "Uteuzi wa kitu %n: %1", "other": "Uteuzi wa vitu %n: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Uteuzi wa kitu %n: %1",
+  "other": "Uteuzi wa vitu %n: %1"
+ },
  "Selection tools": "Zana za uteuzi",
- "Send %n items to Trash": {"one": "Tuma kipengee %n kwenye Tupio", "other": "Tuma vipengee %n kwenye Tupio"},
+ "Send %n items to Trash": {
+  "one": "Tuma kipengee %n kwenye Tupio",
+  "other": "Tuma vipengee %n kwenye Tupio"
+ },
  "Send the selection to the trash": "Tuma uteuzi kwenye tupio",
  "Send to Trash": "Tuma kwenye Tupio",
  "Sending to %1…": "Inatuma kwa %1…",

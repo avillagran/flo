@@ -23,27 +23,67 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.",
  "%1 · unavailable": "%1 · tidak tersedia",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: ketik >command atau :place lalu tekan Enter untuk membuka katalog yang tersaring; kemudian pilih tindakan atau tujuan.",
- "%n commands": {"other": "%n perintah"},
- "%n entries": {"other": "%n entri"},
- "%n favorites": {"other": "%n favorit"},
- "%n files": {"other": "%n berkas"},
- "%n folders": {"other": "%n folder"},
- "%n items": {"other": "%n item"},
- "%n items removed from Recents": {"other": "%n item dihapus dari Terbaru"},
- "%n items removed from starred": {"other": "%n item dihapus dari berbintang"},
- "%n items starred": {"other": "%n item diberi bintang"},
- "%n items will be deleted permanently. This can't be undone.": {"other": "%n item akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan."},
- "%n loaded": {"other": "%n dimuat"},
- "%n marked": {"other": "%n ditandai"},
- "%n of these names already exist. Saving replaces them.": {"other": "%n dari nama ini sudah ada. Menyimpan akan menggantinya."},
- "%n pending": {"other": "%n tertunda"},
- "%n pending operations cleared": {"other": "%n operasi tertunda dibersihkan"},
- "%n queued": {"other": "%n dalam antrean"},
- "%n servers found on this network": {"other": "%n server ditemukan di jaringan ini"},
- "%n thumbnails": {"other": "%n gambar mini"},
- "%n visible": {"other": "%n terlihat"},
+ "%n commands": {
+  "other": "%n perintah"
+ },
+ "%n entries": {
+  "other": "%n entri"
+ },
+ "%n favorites": {
+  "other": "%n favorit"
+ },
+ "%n files": {
+  "other": "%n berkas"
+ },
+ "%n folders": {
+  "other": "%n folder"
+ },
+ "%n items": {
+  "other": "%n item"
+ },
+ "%n items removed from Recents": {
+  "other": "%n item dihapus dari Terbaru"
+ },
+ "%n items removed from starred": {
+  "other": "%n item dihapus dari berbintang"
+ },
+ "%n items starred": {
+  "other": "%n item diberi bintang"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "other": "%n item akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan."
+ },
+ "%n loaded": {
+  "other": "%n dimuat"
+ },
+ "%n marked": {
+  "other": "%n ditandai"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "other": "%n dari nama ini sudah ada. Menyimpan akan menggantinya."
+ },
+ "%n pending": {
+  "other": "%n tertunda"
+ },
+ "%n pending operations cleared": {
+  "other": "%n operasi tertunda dibersihkan"
+ },
+ "%n queued": {
+  "other": "%n dalam antrean"
+ },
+ "%n servers found on this network": {
+  "other": "%n server ditemukan di jaringan ini"
+ },
+ "%n thumbnails": {
+  "other": "%n gambar mini"
+ },
+ "%n visible": {
+  "other": "%n terlihat"
+ },
  "(no application)": "(tanpa aplikasi)",
- ", %n links (not followed)": {"other": ", %n tautan (tidak diikuti)"},
+ ", %n links (not followed)": {
+  "other": ", %n tautan (tidak diikuti)"
+ },
  ": %1 without read permission": ": %1 tanpa izin baca",
  "A label holds 1 to 96 bytes.": "Label berisi 1 hingga 96 byte.",
  "A name can't be empty, contain / or be . or ..": "Nama tidak boleh kosong, mengandung /, atau berupa . atau ..",
@@ -115,8 +155,12 @@
  "Connect…": "Hubungkan…",
  "Contents: %1": "Isi: %1",
  "Context menu": "Menu konteks",
- "Copied %n items": {"other": "%n item disalin"},
- "Copied %n paths": {"other": "%n jalur disalin"},
+ "Copied %n items": {
+  "other": "%n item disalin"
+ },
+ "Copied %n paths": {
+  "other": "%n jalur disalin"
+ },
  "Copied the path": "Jalur disalin",
  "Copy": "Salin",
  "Copy %1 to:": "Salin %1 ke:",
@@ -142,7 +186,9 @@
  "Current": "Saat ini",
  "Current path unavailable": "Jalur saat ini tidak tersedia",
  "Cut": "Potong",
- "Cut %n items": {"other": "%n item dipotong"},
+ "Cut %n items": {
+  "other": "%n item dipotong"
+ },
  "Cyan": "Sian",
  "Data": "Data",
  "Database": "Basis data",
@@ -314,6 +360,7 @@
  "No servers found on this network; type an address below": "Tidak ada server di jaringan ini; ketik alamat di bawah",
  "No starred items · Ctrl+E stars the focused item in any folder": "Tidak ada item berbintang · Ctrl+E memberi bintang pada item yang difokuskan di folder mana pun",
  "No terminal was found.": "Terminal tidak ditemukan.",
+ "No trash is available on this drive.": "Tidak ada tempat sampah di drive ini.",
  "No valid properties; you can reload.": "Tidak ada properti yang valid; Anda dapat memuat ulang.",
  "Not a valid portal backend.": "Bukan backend portal yang valid.",
  "Not a valid type or application.": "Jenis atau aplikasi tidak valid.",
@@ -408,7 +455,9 @@
  "Requested path: %1": "Jalur yang diminta: %1",
  "Reset Grid zoom": "Atur ulang zoom Kisi",
  "Restore": "Pulihkan",
- "Restore %n Items": {"other": "Pulihkan %n Item"},
+ "Restore %n Items": {
+  "other": "Pulihkan %n Item"
+ },
  "Restore it first to open it": "Pulihkan dulu untuk membukanya",
  "Restore the previous file chooser": "Pulihkan pemilih berkas sebelumnya",
  "Restore the previous file chooser (%1)": "Pulihkan pemilih berkas sebelumnya (%1)",
@@ -442,9 +491,13 @@
  "Select an item": "Pilih sebuah item",
  "Select at least one item": "Pilih setidaknya satu item",
  "Selection": "Pilihan",
- "Selection of %n objects: %1": {"other": "Pilihan %n objek: %1"},
+ "Selection of %n objects: %1": {
+  "other": "Pilihan %n objek: %1"
+ },
  "Selection tools": "Alat pilihan",
- "Send %n items to Trash": {"other": "Pindahkan %n item ke Tempat Sampah"},
+ "Send %n items to Trash": {
+  "other": "Pindahkan %n item ke Tempat Sampah"
+ },
  "Send the selection to the trash": "Pindahkan pilihan ke tempat sampah",
  "Send to Trash": "Pindahkan ke Tempat Sampah",
  "Sending to %1…": "Mengirim ke %1…",

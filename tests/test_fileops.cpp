@@ -460,3 +460,26 @@ TEST(file_ops_new_file_undo_and_redo) {
     r = o.wait(o.ops.undo());
     CHECK(read_file(d + "/draft.txt") == "user data");
 }
+
+TEST(delete_direct_safety_and_removal) {
+    const std::string d = private_dir("delete-direct");
+    std::string error;
+    write_file(d + "/a.txt", "hello");
+    make_dirs(d + "/sub/nested", 0755);
+    write_file(d + "/sub/nested/b.txt", "world");
+    write_file(d + "/keep.txt", "untouched");
+    CHECK_EQ(::symlink((d + "/keep.txt").c_str(), (d + "/sub/link").c_str()), 0);
+
+    // Refuses without confirmation and refuses root.
+    CHECK(!trash::delete_direct(d + "/a.txt", false, error));
+    CHECK(exists(d + "/a.txt"));
+    CHECK(!trash::delete_direct("/", true, error));
+
+    // Deletes files and nested folders without following symlinks.
+    Ops o;
+    OpResult r = o.wait(o.ops.delete_direct({d + "/a.txt", d + "/sub"}, true));
+    CHECK(r.ok);
+    CHECK(!exists(d + "/a.txt"));
+    CHECK(!exists(d + "/sub"));
+    CHECK(exists(d + "/keep.txt") && read_file(d + "/keep.txt") == "untouched");
+}

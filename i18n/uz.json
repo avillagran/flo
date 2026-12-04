@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 butunlay o‘chiriladi. Buni bekor qilib bo‘lmaydi.",
  "%1 · unavailable": "%1 · mavjud emas",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: >command yoki :place yozing va filtrlangan katalogni ochish uchun Enter bosing; so‘ng amal yoki manzilni tanlang.",
- "%n commands": {"one": "%n ta buyruq", "other": "%n ta buyruq"},
- "%n entries": {"one": "%n ta yozuv", "other": "%n ta yozuv"},
- "%n favorites": {"one": "%n ta sevimli", "other": "%n ta sevimli"},
- "%n files": {"one": "%n ta fayl", "other": "%n ta fayl"},
- "%n folders": {"one": "%n ta jild", "other": "%n ta jild"},
- "%n items": {"one": "%n ta element", "other": "%n ta element"},
- "%n items removed from Recents": {"one": "%n ta element so‘nggilardan olib tashlandi", "other": "%n ta element so‘nggilardan olib tashlandi"},
- "%n items removed from starred": {"one": "%n ta element yulduzchalilardan olib tashlandi", "other": "%n ta element yulduzchalilardan olib tashlandi"},
- "%n items starred": {"one": "%n ta elementga yulduzcha qo‘yildi", "other": "%n ta elementga yulduzcha qo‘yildi"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n ta element butunlay o‘chiriladi. Buni bekor qilib bo‘lmaydi.", "other": "%n ta element butunlay o‘chiriladi. Buni bekor qilib bo‘lmaydi."},
- "%n loaded": {"one": "%n ta yuklandi", "other": "%n ta yuklandi"},
- "%n marked": {"one": "%n ta belgilangan", "other": "%n ta belgilangan"},
- "%n of these names already exist. Saving replaces them.": {"one": "Bu nomlardan %n tasi allaqachon mavjud. Saqlash uni almashtiradi.", "other": "Bu nomlardan %n tasi allaqachon mavjud. Saqlash ularni almashtiradi."},
- "%n pending": {"one": "%n ta kutilmoqda", "other": "%n ta kutilmoqda"},
- "%n pending operations cleared": {"one": "%n ta kutilayotgan amal tozalandi", "other": "%n ta kutilayotgan amal tozalandi"},
- "%n queued": {"one": "%n ta navbatda", "other": "%n ta navbatda"},
- "%n servers found on this network": {"one": "Bu tarmoqda %n ta server topildi", "other": "Bu tarmoqda %n ta server topildi"},
- "%n thumbnails": {"one": "%n ta eskiz", "other": "%n ta eskiz"},
- "%n visible": {"one": "%n ta ko‘rinadi", "other": "%n ta ko‘rinadi"},
+ "%n commands": {
+  "one": "%n ta buyruq",
+  "other": "%n ta buyruq"
+ },
+ "%n entries": {
+  "one": "%n ta yozuv",
+  "other": "%n ta yozuv"
+ },
+ "%n favorites": {
+  "one": "%n ta sevimli",
+  "other": "%n ta sevimli"
+ },
+ "%n files": {
+  "one": "%n ta fayl",
+  "other": "%n ta fayl"
+ },
+ "%n folders": {
+  "one": "%n ta jild",
+  "other": "%n ta jild"
+ },
+ "%n items": {
+  "one": "%n ta element",
+  "other": "%n ta element"
+ },
+ "%n items removed from Recents": {
+  "one": "%n ta element so‘nggilardan olib tashlandi",
+  "other": "%n ta element so‘nggilardan olib tashlandi"
+ },
+ "%n items removed from starred": {
+  "one": "%n ta element yulduzchalilardan olib tashlandi",
+  "other": "%n ta element yulduzchalilardan olib tashlandi"
+ },
+ "%n items starred": {
+  "one": "%n ta elementga yulduzcha qo‘yildi",
+  "other": "%n ta elementga yulduzcha qo‘yildi"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n ta element butunlay o‘chiriladi. Buni bekor qilib bo‘lmaydi.",
+  "other": "%n ta element butunlay o‘chiriladi. Buni bekor qilib bo‘lmaydi."
+ },
+ "%n loaded": {
+  "one": "%n ta yuklandi",
+  "other": "%n ta yuklandi"
+ },
+ "%n marked": {
+  "one": "%n ta belgilangan",
+  "other": "%n ta belgilangan"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "Bu nomlardan %n tasi allaqachon mavjud. Saqlash uni almashtiradi.",
+  "other": "Bu nomlardan %n tasi allaqachon mavjud. Saqlash ularni almashtiradi."
+ },
+ "%n pending": {
+  "one": "%n ta kutilmoqda",
+  "other": "%n ta kutilmoqda"
+ },
+ "%n pending operations cleared": {
+  "one": "%n ta kutilayotgan amal tozalandi",
+  "other": "%n ta kutilayotgan amal tozalandi"
+ },
+ "%n queued": {
+  "one": "%n ta navbatda",
+  "other": "%n ta navbatda"
+ },
+ "%n servers found on this network": {
+  "one": "Bu tarmoqda %n ta server topildi",
+  "other": "Bu tarmoqda %n ta server topildi"
+ },
+ "%n thumbnails": {
+  "one": "%n ta eskiz",
+  "other": "%n ta eskiz"
+ },
+ "%n visible": {
+  "one": "%n ta ko‘rinadi",
+  "other": "%n ta ko‘rinadi"
+ },
  "(no application)": "(ilova yo‘q)",
- ", %n links (not followed)": {"one": ", %n ta havola (kuzatilmagan)", "other": ", %n ta havola (kuzatilmagan)"},
+ ", %n links (not followed)": {
+  "one": ", %n ta havola (kuzatilmagan)",
+  "other": ", %n ta havola (kuzatilmagan)"
+ },
  ": %1 without read permission": ": o‘qish ruxsati yo‘q %1",
  "A label holds 1 to 96 bytes.": "Yorliq 1 dan 96 baytgacha bo‘ladi.",
  "A name can't be empty, contain / or be . or ..": "Nom bo‘sh bo‘lishi, / belgisini o‘z ichiga olishi yoki . yoxud .. bo‘lishi mumkin emas",
@@ -115,8 +175,14 @@
  "Connect…": "Ulanish…",
  "Contents: %1": "Tarkibi: %1",
  "Context menu": "Kontekst menyusi",
- "Copied %n items": {"one": "%n ta element nusxalandi", "other": "%n ta element nusxalandi"},
- "Copied %n paths": {"one": "%n ta yo‘l nusxalandi", "other": "%n ta yo‘l nusxalandi"},
+ "Copied %n items": {
+  "one": "%n ta element nusxalandi",
+  "other": "%n ta element nusxalandi"
+ },
+ "Copied %n paths": {
+  "one": "%n ta yo‘l nusxalandi",
+  "other": "%n ta yo‘l nusxalandi"
+ },
  "Copied the path": "Yo‘l nusxalandi",
  "Copy": "Nusxalash",
  "Copy %1 to:": "%1 ni nusxalash joyi:",
@@ -142,7 +208,10 @@
  "Current": "Joriy",
  "Current path unavailable": "Joriy yo‘l mavjud emas",
  "Cut": "Kesib olish",
- "Cut %n items": {"one": "%n ta element kesib olindi", "other": "%n ta element kesib olindi"},
+ "Cut %n items": {
+  "one": "%n ta element kesib olindi",
+  "other": "%n ta element kesib olindi"
+ },
  "Cyan": "Moviy",
  "Data": "Ma’lumotlar",
  "Database": "Ma’lumotlar bazasi",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "Bu tarmoqda server topilmadi; quyida manzil yozing",
  "No starred items · Ctrl+E stars the focused item in any folder": "Yulduzchali elementlar yo‘q · Ctrl+E istalgan jildda fokusdagi elementga yulduzcha qo‘yadi",
  "No terminal was found.": "Terminal topilmadi.",
+ "No trash is available on this drive.": "Bu diskda chiqindi qutisi mavjud emas.",
  "No valid properties; you can reload.": "Yaroqli xususiyatlar yo‘q; qayta yuklashingiz mumkin.",
  "Not a valid portal backend.": "Yaroqli portal backendi emas.",
  "Not a valid type or application.": "Noto‘g‘ri tur yoki ilova.",
@@ -408,7 +478,10 @@
  "Requested path: %1": "So‘ralgan yo‘l: %1",
  "Reset Grid zoom": "To‘r masshtabini tiklash",
  "Restore": "Tiklash",
- "Restore %n Items": {"one": "%n ta elementni tiklash", "other": "%n ta elementni tiklash"},
+ "Restore %n Items": {
+  "one": "%n ta elementni tiklash",
+  "other": "%n ta elementni tiklash"
+ },
  "Restore it first to open it": "Ochish uchun avval uni tiklang",
  "Restore the previous file chooser": "Oldingi fayl tanlagichni tiklash",
  "Restore the previous file chooser (%1)": "Oldingi fayl tanlagichni tiklash (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "Element tanlang",
  "Select at least one item": "Kamida bitta element tanlang",
  "Selection": "Tanlov",
- "Selection of %n objects: %1": {"one": "%n ta obyekt tanlandi: %1", "other": "%n ta obyekt tanlandi: %1"},
+ "Selection of %n objects: %1": {
+  "one": "%n ta obyekt tanlandi: %1",
+  "other": "%n ta obyekt tanlandi: %1"
+ },
  "Selection tools": "Tanlov vositalari",
- "Send %n items to Trash": {"one": "%n ta elementni Chiqindi qutisiga yuborish", "other": "%n ta elementni Chiqindi qutisiga yuborish"},
+ "Send %n items to Trash": {
+  "one": "%n ta elementni Chiqindi qutisiga yuborish",
+  "other": "%n ta elementni Chiqindi qutisiga yuborish"
+ },
  "Send the selection to the trash": "Tanlovni chiqindi qutisiga yuborish",
  "Send to Trash": "Chiqindi qutisiga yuborish",
  "Sending to %1…": "%1 ga yuborilmoqda…",

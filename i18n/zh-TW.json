@@ -23,27 +23,67 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 將被永久刪除。此操作無法復原。",
  "%1 · unavailable": "%1 · 無法使用",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1：輸入 >command 或 :place 並按 Enter，開啟篩選後的目錄；接著選擇動作或目的地。",
- "%n commands": {"other": "%n 個指令"},
- "%n entries": {"other": "%n 個項目"},
- "%n favorites": {"other": "%n 個我的最愛"},
- "%n files": {"other": "%n 個檔案"},
- "%n folders": {"other": "%n 個資料夾"},
- "%n items": {"other": "%n 項"},
- "%n items removed from Recents": {"other": "已從最近移除 %n 個項目"},
- "%n items removed from starred": {"other": "已從星號標記移除 %n 個項目"},
- "%n items starred": {"other": "已為 %n 個項目加上星號"},
- "%n items will be deleted permanently. This can't be undone.": {"other": "%n 項將被永久刪除。此操作無法復原。"},
- "%n loaded": {"other": "已載入 %n"},
- "%n marked": {"other": "已標記 %n 個"},
- "%n of these names already exist. Saving replaces them.": {"other": "這些名稱中有 %n 個已存在。儲存會取代它們。"},
- "%n pending": {"other": "%n 個待處理"},
- "%n pending operations cleared": {"other": "已清除 %n 個待處理作業"},
- "%n queued": {"other": "%n 個排隊中"},
- "%n servers found on this network": {"other": "在此網路上找到 %n 台伺服器"},
- "%n thumbnails": {"other": "%n 個縮圖"},
- "%n visible": {"other": "可見 %n"},
+ "%n commands": {
+  "other": "%n 個指令"
+ },
+ "%n entries": {
+  "other": "%n 個項目"
+ },
+ "%n favorites": {
+  "other": "%n 個我的最愛"
+ },
+ "%n files": {
+  "other": "%n 個檔案"
+ },
+ "%n folders": {
+  "other": "%n 個資料夾"
+ },
+ "%n items": {
+  "other": "%n 項"
+ },
+ "%n items removed from Recents": {
+  "other": "已從最近移除 %n 個項目"
+ },
+ "%n items removed from starred": {
+  "other": "已從星號標記移除 %n 個項目"
+ },
+ "%n items starred": {
+  "other": "已為 %n 個項目加上星號"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "other": "%n 項將被永久刪除。此操作無法復原。"
+ },
+ "%n loaded": {
+  "other": "已載入 %n"
+ },
+ "%n marked": {
+  "other": "已標記 %n 個"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "other": "這些名稱中有 %n 個已存在。儲存會取代它們。"
+ },
+ "%n pending": {
+  "other": "%n 個待處理"
+ },
+ "%n pending operations cleared": {
+  "other": "已清除 %n 個待處理作業"
+ },
+ "%n queued": {
+  "other": "%n 個排隊中"
+ },
+ "%n servers found on this network": {
+  "other": "在此網路上找到 %n 台伺服器"
+ },
+ "%n thumbnails": {
+  "other": "%n 個縮圖"
+ },
+ "%n visible": {
+  "other": "可見 %n"
+ },
  "(no application)": "（無應用程式）",
- ", %n links (not followed)": {"other": "，%n 個連結（未追蹤）"},
+ ", %n links (not followed)": {
+  "other": "，%n 個連結（未追蹤）"
+ },
  ": %1 without read permission": "：%1 個項目沒有讀取權限",
  "A label holds 1 to 96 bytes.": "標籤長度須為 1 到 96 位元組。",
  "A name can't be empty, contain / or be . or ..": "名稱不能為空，不能包含 /，也不能是 . 或 ..",
@@ -115,8 +155,12 @@
  "Connect…": "連線…",
  "Contents: %1": "內容：%1",
  "Context menu": "內容選單",
- "Copied %n items": {"other": "已複製 %n 項"},
- "Copied %n paths": {"other": "已複製 %n 個路徑"},
+ "Copied %n items": {
+  "other": "已複製 %n 項"
+ },
+ "Copied %n paths": {
+  "other": "已複製 %n 個路徑"
+ },
  "Copied the path": "已複製路徑",
  "Copy": "複製",
  "Copy %1 to:": "將 %1 複製到：",
@@ -142,7 +186,9 @@
  "Current": "目前",
  "Current path unavailable": "目前路徑無法使用",
  "Cut": "剪下",
- "Cut %n items": {"other": "已剪下 %n 項"},
+ "Cut %n items": {
+  "other": "已剪下 %n 項"
+ },
  "Cyan": "青色",
  "Data": "資料",
  "Database": "資料庫",
@@ -314,6 +360,7 @@
  "No servers found on this network; type an address below": "此網路上找不到伺服器;請在下方輸入位址",
  "No starred items · Ctrl+E stars the focused item in any folder": "沒有星號標記的項目 · Ctrl+E 可在任何資料夾中為焦點項目加上星號",
  "No terminal was found.": "找不到終端機。",
+ "No trash is available on this drive.": "此磁碟機上沒有可用的回收筒。",
  "No valid properties; you can reload.": "沒有有效的屬性；可以重新載入。",
  "Not a valid portal backend.": "不是有效的入口後端。",
  "Not a valid type or application.": "類型或應用程式無效。",
@@ -408,7 +455,9 @@
  "Requested path: %1": "要求的路徑：%1",
  "Reset Grid zoom": "重設格狀縮放",
  "Restore": "還原",
- "Restore %n Items": {"other": "還原 %n 項"},
+ "Restore %n Items": {
+  "other": "還原 %n 項"
+ },
  "Restore it first to open it": "請先還原再開啟",
  "Restore the previous file chooser": "還原先前的檔案選擇器",
  "Restore the previous file chooser (%1)": "還原先前的檔案選擇器(%1)",
@@ -442,9 +491,13 @@
  "Select an item": "請選取一個項目",
  "Select at least one item": "請至少選取一個項目",
  "Selection": "選取",
- "Selection of %n objects: %1": {"other": "已選取 %n 個物件：%1"},
+ "Selection of %n objects: %1": {
+  "other": "已選取 %n 個物件：%1"
+ },
  "Selection tools": "選取工具",
- "Send %n items to Trash": {"other": "將 %n 個項目移到垃圾桶"},
+ "Send %n items to Trash": {
+  "other": "將 %n 個項目移到垃圾桶"
+ },
  "Send the selection to the trash": "將選取項目移到垃圾桶",
  "Send to Trash": "移到垃圾桶",
  "Sending to %1…": "正在傳送到 %1…",

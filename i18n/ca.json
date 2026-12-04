@@ -23,27 +23,107 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 se suprimirà permanentment. Això no es pot desfer.",
  "%1 · unavailable": "%1 · no disponible",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: escriviu >command o :place i premeu Enter per obrir el catàleg filtrat; després trieu una acció o una destinació.",
- "%n commands": {"one": "%n ordre", "many": "%n ordres", "other": "%n ordres"},
- "%n entries": {"one": "%n entrada", "many": "%n entrades", "other": "%n entrades"},
- "%n favorites": {"one": "%n preferit", "many": "%n preferits", "other": "%n preferits"},
- "%n files": {"one": "%n fitxer", "many": "%n fitxers", "other": "%n fitxers"},
- "%n folders": {"one": "%n carpeta", "many": "%n carpetes", "other": "%n carpetes"},
- "%n items": {"one": "%n element", "many": "%n elements", "other": "%n elements"},
- "%n items removed from Recents": {"one": "%n element tret de recents", "many": "%n elements trets de recents", "other": "%n elements trets de recents"},
- "%n items removed from starred": {"one": "%n element tret de destacats", "many": "%n elements trets de destacats", "other": "%n elements trets de destacats"},
- "%n items starred": {"one": "%n element destacat", "many": "%n elements destacats", "other": "%n elements destacats"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n element se suprimirà permanentment. Això no es pot desfer.", "many": "%n elements se suprimiran permanentment. Això no es pot desfer.", "other": "%n elements se suprimiran permanentment. Això no es pot desfer."},
- "%n loaded": {"one": "%n carregat", "many": "%n carregats", "other": "%n carregats"},
- "%n marked": {"one": "%n marcat", "many": "%n marcats", "other": "%n marcats"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n d’aquests noms ja existeix. Desar-lo el substitueix.", "many": "%n d’aquests noms ja existeixen. Desar-los els substitueix.", "other": "%n d’aquests noms ja existeixen. Desar-los els substitueix."},
- "%n pending": {"one": "%n pendent", "many": "%n pendents", "other": "%n pendents"},
- "%n pending operations cleared": {"one": "S'ha buidat %n operació pendent", "many": "S'han buidat %n operacions pendents", "other": "S'han buidat %n operacions pendents"},
- "%n queued": {"one": "%n a la cua", "many": "%n a la cua", "other": "%n a la cua"},
- "%n servers found on this network": {"one": "%n servidor trobat en aquesta xarxa", "many": "%n servidors trobats en aquesta xarxa", "other": "%n servidors trobats en aquesta xarxa"},
- "%n thumbnails": {"one": "%n miniatura", "many": "%n miniatures", "other": "%n miniatures"},
- "%n visible": {"one": "%n visible", "many": "%n visibles", "other": "%n visibles"},
+ "%n commands": {
+  "one": "%n ordre",
+  "many": "%n ordres",
+  "other": "%n ordres"
+ },
+ "%n entries": {
+  "one": "%n entrada",
+  "many": "%n entrades",
+  "other": "%n entrades"
+ },
+ "%n favorites": {
+  "one": "%n preferit",
+  "many": "%n preferits",
+  "other": "%n preferits"
+ },
+ "%n files": {
+  "one": "%n fitxer",
+  "many": "%n fitxers",
+  "other": "%n fitxers"
+ },
+ "%n folders": {
+  "one": "%n carpeta",
+  "many": "%n carpetes",
+  "other": "%n carpetes"
+ },
+ "%n items": {
+  "one": "%n element",
+  "many": "%n elements",
+  "other": "%n elements"
+ },
+ "%n items removed from Recents": {
+  "one": "%n element tret de recents",
+  "many": "%n elements trets de recents",
+  "other": "%n elements trets de recents"
+ },
+ "%n items removed from starred": {
+  "one": "%n element tret de destacats",
+  "many": "%n elements trets de destacats",
+  "other": "%n elements trets de destacats"
+ },
+ "%n items starred": {
+  "one": "%n element destacat",
+  "many": "%n elements destacats",
+  "other": "%n elements destacats"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n element se suprimirà permanentment. Això no es pot desfer.",
+  "many": "%n elements se suprimiran permanentment. Això no es pot desfer.",
+  "other": "%n elements se suprimiran permanentment. Això no es pot desfer."
+ },
+ "%n loaded": {
+  "one": "%n carregat",
+  "many": "%n carregats",
+  "other": "%n carregats"
+ },
+ "%n marked": {
+  "one": "%n marcat",
+  "many": "%n marcats",
+  "other": "%n marcats"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n d’aquests noms ja existeix. Desar-lo el substitueix.",
+  "many": "%n d’aquests noms ja existeixen. Desar-los els substitueix.",
+  "other": "%n d’aquests noms ja existeixen. Desar-los els substitueix."
+ },
+ "%n pending": {
+  "one": "%n pendent",
+  "many": "%n pendents",
+  "other": "%n pendents"
+ },
+ "%n pending operations cleared": {
+  "one": "S'ha buidat %n operació pendent",
+  "many": "S'han buidat %n operacions pendents",
+  "other": "S'han buidat %n operacions pendents"
+ },
+ "%n queued": {
+  "one": "%n a la cua",
+  "many": "%n a la cua",
+  "other": "%n a la cua"
+ },
+ "%n servers found on this network": {
+  "one": "%n servidor trobat en aquesta xarxa",
+  "many": "%n servidors trobats en aquesta xarxa",
+  "other": "%n servidors trobats en aquesta xarxa"
+ },
+ "%n thumbnails": {
+  "one": "%n miniatura",
+  "many": "%n miniatures",
+  "other": "%n miniatures"
+ },
+ "%n visible": {
+  "one": "%n visible",
+  "many": "%n visibles",
+  "other": "%n visibles"
+ },
  "(no application)": "(cap aplicació)",
- ", %n links (not followed)": {"one": ", %n enllaç (sense seguir)", "many": ", %n enllaços (sense seguir)", "other": ", %n enllaços (sense seguir)"},
+ ", %n links (not followed)": {
+  "one": ", %n enllaç (sense seguir)",
+  "many": ", %n enllaços (sense seguir)",
+  "other": ", %n enllaços (sense seguir)"
+ },
  ": %1 without read permission": ": %1 sense permís de lectura",
  "A label holds 1 to 96 bytes.": "Una etiqueta admet d'1 a 96 bytes.",
  "A name can't be empty, contain / or be . or ..": "El nom no pot estar buit, contenir / ni ser . o ..",
@@ -115,8 +195,16 @@
  "Connect…": "Connecta…",
  "Contents: %1": "Contingut: %1",
  "Context menu": "Menú contextual",
- "Copied %n items": {"one": "%n element copiat", "many": "%n elements copiats", "other": "%n elements copiats"},
- "Copied %n paths": {"one": "%n camí copiat", "many": "%n camins copiats", "other": "%n camins copiats"},
+ "Copied %n items": {
+  "one": "%n element copiat",
+  "many": "%n elements copiats",
+  "other": "%n elements copiats"
+ },
+ "Copied %n paths": {
+  "one": "%n camí copiat",
+  "many": "%n camins copiats",
+  "other": "%n camins copiats"
+ },
  "Copied the path": "S'ha copiat el camí",
  "Copy": "Copia",
  "Copy %1 to:": "Copia %1 a:",
@@ -142,7 +230,11 @@
  "Current": "Actual",
  "Current path unavailable": "Camí actual no disponible",
  "Cut": "Retalla",
- "Cut %n items": {"one": "%n element retallat", "many": "%n elements retallats", "other": "%n elements retallats"},
+ "Cut %n items": {
+  "one": "%n element retallat",
+  "many": "%n elements retallats",
+  "other": "%n elements retallats"
+ },
  "Cyan": "Cian",
  "Data": "Dades",
  "Database": "Base de dades",
@@ -314,6 +406,7 @@
  "No servers found on this network; type an address below": "No s’ha trobat cap servidor en aquesta xarxa; escriviu una adreça a sota",
  "No starred items · Ctrl+E stars the focused item in any folder": "No hi ha destacats · Ctrl+E destaca l'element enfocat en qualsevol carpeta",
  "No terminal was found.": "No s'ha trobat cap terminal.",
+ "No trash is available on this drive.": "No hi ha cap paperera disponible en aquesta unitat.",
  "No valid properties; you can reload.": "No hi ha propietats vàlides; podeu tornar a carregar.",
  "Not a valid portal backend.": "No és un backend de portal vàlid.",
  "Not a valid type or application.": "Tipus o aplicació no vàlids.",
@@ -408,7 +501,11 @@
  "Requested path: %1": "Camí sol·licitat: %1",
  "Reset Grid zoom": "Restableix el zoom de la Graella",
  "Restore": "Restaura",
- "Restore %n Items": {"one": "Restaura %n element", "many": "Restaura %n elements", "other": "Restaura %n elements"},
+ "Restore %n Items": {
+  "one": "Restaura %n element",
+  "many": "Restaura %n elements",
+  "other": "Restaura %n elements"
+ },
  "Restore it first to open it": "Restaura'l primer per obrir-lo",
  "Restore the previous file chooser": "Restaura el selector de fitxers anterior",
  "Restore the previous file chooser (%1)": "Restaura el selector de fitxers anterior (%1)",
@@ -442,9 +539,17 @@
  "Select an item": "Seleccioneu un element",
  "Select at least one item": "Seleccioneu almenys un element",
  "Selection": "Selecció",
- "Selection of %n objects: %1": {"one": "Selecció de %n objecte: %1", "many": "Selecció de %n objectes: %1", "other": "Selecció de %n objectes: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Selecció de %n objecte: %1",
+  "many": "Selecció de %n objectes: %1",
+  "other": "Selecció de %n objectes: %1"
+ },
  "Selection tools": "Eines de selecció",
- "Send %n items to Trash": {"one": "Envia %n element a la Paperera", "many": "Envia %n elements a la Paperera", "other": "Envia %n elements a la Paperera"},
+ "Send %n items to Trash": {
+  "one": "Envia %n element a la Paperera",
+  "many": "Envia %n elements a la Paperera",
+  "other": "Envia %n elements a la Paperera"
+ },
  "Send the selection to the trash": "Envia la selecció a la paperera",
  "Send to Trash": "Envia a la Paperera",
  "Sending to %1…": "S'està enviant a %1…",

@@ -23,27 +23,127 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 zostanie trwale usunięte. Tej operacji nie można cofnąć.",
  "%1 · unavailable": "%1 · niedostępne",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: wpisz >command lub :place i naciśnij Enter, aby otworzyć przefiltrowany katalog; następnie wybierz akcję lub miejsce docelowe.",
- "%n commands": {"one": "%n polecenie", "few": "%n polecenia", "many": "%n poleceń", "other": "%n polecenia"},
- "%n entries": {"one": "%n wpis", "few": "%n wpisy", "many": "%n wpisów", "other": "%n wpisu"},
- "%n favorites": {"one": "%n ulubiony", "few": "%n ulubione", "many": "%n ulubionych", "other": "%n ulubionego"},
- "%n files": {"one": "%n plik", "few": "%n pliki", "many": "%n plików", "other": "%n pliku"},
- "%n folders": {"one": "%n folder", "few": "%n foldery", "many": "%n folderów", "other": "%n folderu"},
- "%n items": {"one": "%n element", "few": "%n elementy", "many": "%n elementów", "other": "%n elementu"},
- "%n items removed from Recents": {"one": "Usunięto %n element z Ostatnich", "few": "Usunięto %n elementy z Ostatnich", "many": "Usunięto %n elementów z Ostatnich", "other": "Usunięto %n elementu z Ostatnich"},
- "%n items removed from starred": {"one": "Usunięto gwiazdkę z %n elementu", "few": "Usunięto gwiazdkę z %n elementów", "many": "Usunięto gwiazdkę z %n elementów", "other": "Usunięto gwiazdkę z %n elementu"},
- "%n items starred": {"one": "Oznaczono gwiazdką %n element", "few": "Oznaczono gwiazdką %n elementy", "many": "Oznaczono gwiazdką %n elementów", "other": "Oznaczono gwiazdką %n elementu"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n element zostanie trwale usunięty. Tej operacji nie można cofnąć.", "few": "%n elementy zostaną trwale usunięte. Tej operacji nie można cofnąć.", "many": "%n elementów zostanie trwale usuniętych. Tej operacji nie można cofnąć.", "other": "%n elementu zostanie trwale usuniętych. Tej operacji nie można cofnąć."},
- "%n loaded": {"one": "Wczytane: %n", "few": "Wczytane: %n", "many": "Wczytane: %n", "other": "Wczytane: %n"},
- "%n marked": {"one": "%n oznaczony", "few": "%n oznaczone", "many": "%n oznaczonych", "other": "%n oznaczonego"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n z tych nazw już istnieje. Zapisanie ją zastąpi.", "few": "%n z tych nazw już istnieją. Zapisanie je zastąpi.", "many": "%n z tych nazw już istnieje. Zapisanie je zastąpi.", "other": "%n z tych nazw już istnieje. Zapisanie je zastąpi."},
- "%n pending": {"one": "%n oczekujące", "few": "%n oczekujące", "many": "%n oczekujących", "other": "%n oczekującego"},
- "%n pending operations cleared": {"one": "Wyczyszczono %n oczekującą operację", "few": "Wyczyszczono %n oczekujące operacje", "many": "Wyczyszczono %n oczekujących operacji", "other": "Wyczyszczono %n oczekującej operacji"},
- "%n queued": {"one": "%n w kolejce", "few": "%n w kolejce", "many": "%n w kolejce", "other": "%n w kolejce"},
- "%n servers found on this network": {"one": "Znaleziono %n serwer w tej sieci", "few": "Znaleziono %n serwery w tej sieci", "many": "Znaleziono %n serwerów w tej sieci", "other": "Znaleziono %n serwera w tej sieci"},
- "%n thumbnails": {"one": "%n miniatura", "few": "%n miniatury", "many": "%n miniatur", "other": "%n miniatury"},
- "%n visible": {"one": "Widoczne: %n", "few": "Widoczne: %n", "many": "Widoczne: %n", "other": "Widoczne: %n"},
+ "%n commands": {
+  "one": "%n polecenie",
+  "few": "%n polecenia",
+  "many": "%n poleceń",
+  "other": "%n polecenia"
+ },
+ "%n entries": {
+  "one": "%n wpis",
+  "few": "%n wpisy",
+  "many": "%n wpisów",
+  "other": "%n wpisu"
+ },
+ "%n favorites": {
+  "one": "%n ulubiony",
+  "few": "%n ulubione",
+  "many": "%n ulubionych",
+  "other": "%n ulubionego"
+ },
+ "%n files": {
+  "one": "%n plik",
+  "few": "%n pliki",
+  "many": "%n plików",
+  "other": "%n pliku"
+ },
+ "%n folders": {
+  "one": "%n folder",
+  "few": "%n foldery",
+  "many": "%n folderów",
+  "other": "%n folderu"
+ },
+ "%n items": {
+  "one": "%n element",
+  "few": "%n elementy",
+  "many": "%n elementów",
+  "other": "%n elementu"
+ },
+ "%n items removed from Recents": {
+  "one": "Usunięto %n element z Ostatnich",
+  "few": "Usunięto %n elementy z Ostatnich",
+  "many": "Usunięto %n elementów z Ostatnich",
+  "other": "Usunięto %n elementu z Ostatnich"
+ },
+ "%n items removed from starred": {
+  "one": "Usunięto gwiazdkę z %n elementu",
+  "few": "Usunięto gwiazdkę z %n elementów",
+  "many": "Usunięto gwiazdkę z %n elementów",
+  "other": "Usunięto gwiazdkę z %n elementu"
+ },
+ "%n items starred": {
+  "one": "Oznaczono gwiazdką %n element",
+  "few": "Oznaczono gwiazdką %n elementy",
+  "many": "Oznaczono gwiazdką %n elementów",
+  "other": "Oznaczono gwiazdką %n elementu"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n element zostanie trwale usunięty. Tej operacji nie można cofnąć.",
+  "few": "%n elementy zostaną trwale usunięte. Tej operacji nie można cofnąć.",
+  "many": "%n elementów zostanie trwale usuniętych. Tej operacji nie można cofnąć.",
+  "other": "%n elementu zostanie trwale usuniętych. Tej operacji nie można cofnąć."
+ },
+ "%n loaded": {
+  "one": "Wczytane: %n",
+  "few": "Wczytane: %n",
+  "many": "Wczytane: %n",
+  "other": "Wczytane: %n"
+ },
+ "%n marked": {
+  "one": "%n oznaczony",
+  "few": "%n oznaczone",
+  "many": "%n oznaczonych",
+  "other": "%n oznaczonego"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n z tych nazw już istnieje. Zapisanie ją zastąpi.",
+  "few": "%n z tych nazw już istnieją. Zapisanie je zastąpi.",
+  "many": "%n z tych nazw już istnieje. Zapisanie je zastąpi.",
+  "other": "%n z tych nazw już istnieje. Zapisanie je zastąpi."
+ },
+ "%n pending": {
+  "one": "%n oczekujące",
+  "few": "%n oczekujące",
+  "many": "%n oczekujących",
+  "other": "%n oczekującego"
+ },
+ "%n pending operations cleared": {
+  "one": "Wyczyszczono %n oczekującą operację",
+  "few": "Wyczyszczono %n oczekujące operacje",
+  "many": "Wyczyszczono %n oczekujących operacji",
+  "other": "Wyczyszczono %n oczekującej operacji"
+ },
+ "%n queued": {
+  "one": "%n w kolejce",
+  "few": "%n w kolejce",
+  "many": "%n w kolejce",
+  "other": "%n w kolejce"
+ },
+ "%n servers found on this network": {
+  "one": "Znaleziono %n serwer w tej sieci",
+  "few": "Znaleziono %n serwery w tej sieci",
+  "many": "Znaleziono %n serwerów w tej sieci",
+  "other": "Znaleziono %n serwera w tej sieci"
+ },
+ "%n thumbnails": {
+  "one": "%n miniatura",
+  "few": "%n miniatury",
+  "many": "%n miniatur",
+  "other": "%n miniatury"
+ },
+ "%n visible": {
+  "one": "Widoczne: %n",
+  "few": "Widoczne: %n",
+  "many": "Widoczne: %n",
+  "other": "Widoczne: %n"
+ },
  "(no application)": "(brak aplikacji)",
- ", %n links (not followed)": {"one": ", %n dowiązanie (nie śledzono)", "few": ", %n dowiązania (nie śledzono)", "many": ", %n dowiązań (nie śledzono)", "other": ", %n dowiązania (nie śledzono)"},
+ ", %n links (not followed)": {
+  "one": ", %n dowiązanie (nie śledzono)",
+  "few": ", %n dowiązania (nie śledzono)",
+  "many": ", %n dowiązań (nie śledzono)",
+  "other": ", %n dowiązania (nie śledzono)"
+ },
  ": %1 without read permission": ": %1 bez prawa odczytu",
  "A label holds 1 to 96 bytes.": "Etykieta może mieć od 1 do 96 bajtów.",
  "A name can't be empty, contain / or be . or ..": "Nazwa nie może być pusta, zawierać znaku / ani być . lub ..",
@@ -115,8 +215,18 @@
  "Connect…": "Połącz…",
  "Contents: %1": "Zawartość: %1",
  "Context menu": "Menu kontekstowe",
- "Copied %n items": {"one": "Skopiowano %n element", "few": "Skopiowano %n elementy", "many": "Skopiowano %n elementów", "other": "Skopiowano %n elementu"},
- "Copied %n paths": {"one": "Skopiowano %n ścieżkę", "few": "Skopiowano %n ścieżki", "many": "Skopiowano %n ścieżek", "other": "Skopiowano %n ścieżki"},
+ "Copied %n items": {
+  "one": "Skopiowano %n element",
+  "few": "Skopiowano %n elementy",
+  "many": "Skopiowano %n elementów",
+  "other": "Skopiowano %n elementu"
+ },
+ "Copied %n paths": {
+  "one": "Skopiowano %n ścieżkę",
+  "few": "Skopiowano %n ścieżki",
+  "many": "Skopiowano %n ścieżek",
+  "other": "Skopiowano %n ścieżki"
+ },
  "Copied the path": "Skopiowano ścieżkę",
  "Copy": "Kopiuj",
  "Copy %1 to:": "Kopiuj %1 do:",
@@ -142,7 +252,12 @@
  "Current": "Bieżący",
  "Current path unavailable": "Bieżąca ścieżka niedostępna",
  "Cut": "Wytnij",
- "Cut %n items": {"one": "Wycięto %n element", "few": "Wycięto %n elementy", "many": "Wycięto %n elementów", "other": "Wycięto %n elementu"},
+ "Cut %n items": {
+  "one": "Wycięto %n element",
+  "few": "Wycięto %n elementy",
+  "many": "Wycięto %n elementów",
+  "other": "Wycięto %n elementu"
+ },
  "Cyan": "Cyjan",
  "Data": "Dane",
  "Database": "Baza danych",
@@ -314,6 +429,7 @@
  "No servers found on this network; type an address below": "Nie znaleziono serwerów w tej sieci; wpisz adres poniżej",
  "No starred items · Ctrl+E stars the focused item in any folder": "Brak elementów z gwiazdką · Ctrl+E oznacza gwiazdką bieżący element w dowolnym folderze",
  "No terminal was found.": "Nie znaleziono terminala.",
+ "No trash is available on this drive.": "Na tym dysku nie ma dostępnego kosza.",
  "No valid properties; you can reload.": "Brak prawidłowych właściwości; możesz odświeżyć.",
  "Not a valid portal backend.": "To nie jest prawidłowy backend portalu.",
  "Not a valid type or application.": "Nieprawidłowy typ lub aplikacja.",
@@ -408,7 +524,12 @@
  "Requested path: %1": "Żądana ścieżka: %1",
  "Reset Grid zoom": "Resetuj powiększenie Siatki",
  "Restore": "Przywróć",
- "Restore %n Items": {"one": "Przywróć %n element", "few": "Przywróć %n elementy", "many": "Przywróć %n elementów", "other": "Przywróć %n elementu"},
+ "Restore %n Items": {
+  "one": "Przywróć %n element",
+  "few": "Przywróć %n elementy",
+  "many": "Przywróć %n elementów",
+  "other": "Przywróć %n elementu"
+ },
  "Restore it first to open it": "Najpierw go przywróć, aby go otworzyć",
  "Restore the previous file chooser": "Przywróć poprzedni wybór plików",
  "Restore the previous file chooser (%1)": "Przywróć poprzedni wybór plików (%1)",
@@ -442,9 +563,19 @@
  "Select an item": "Zaznacz element",
  "Select at least one item": "Zaznacz co najmniej jeden element",
  "Selection": "Zaznaczenie",
- "Selection of %n objects: %1": {"one": "Zaznaczono %n obiekt: %1", "few": "Zaznaczono %n obiekty: %1", "many": "Zaznaczono %n obiektów: %1", "other": "Zaznaczono %n obiektu: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Zaznaczono %n obiekt: %1",
+  "few": "Zaznaczono %n obiekty: %1",
+  "many": "Zaznaczono %n obiektów: %1",
+  "other": "Zaznaczono %n obiektu: %1"
+ },
  "Selection tools": "Narzędzia zaznaczania",
- "Send %n items to Trash": {"one": "Przenieś %n element do kosza", "few": "Przenieś %n elementy do kosza", "many": "Przenieś %n elementów do kosza", "other": "Przenieś %n elementu do kosza"},
+ "Send %n items to Trash": {
+  "one": "Przenieś %n element do kosza",
+  "few": "Przenieś %n elementy do kosza",
+  "many": "Przenieś %n elementów do kosza",
+  "other": "Przenieś %n elementu do kosza"
+ },
  "Send the selection to the trash": "Przenieś zaznaczenie do kosza",
  "Send to Trash": "Przenieś do kosza",
  "Sending to %1…": "Wysyłanie do %1…",

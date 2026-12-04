@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "Permanenteng made-delete ang %1. Hindi ito maaaring i-undo.",
  "%1 · unavailable": "%1 · hindi available",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: i-type ang >command o :place at pindutin ang Enter para buksan ang na-filter na catalog; pagkatapos ay pumili ng aksyon o destinasyon.",
- "%n commands": {"one": "%n command", "other": "%n command"},
- "%n entries": {"one": "%n entry", "other": "%n entry"},
- "%n favorites": {"one": "%n paborito", "other": "%n paborito"},
- "%n files": {"one": "%n file", "other": "%n na file"},
- "%n folders": {"one": "%n folder", "other": "%n na folder"},
- "%n items": {"one": "%n item", "other": "%n item"},
- "%n items removed from Recents": {"one": "Inalis ang %n item sa Kamakailan", "other": "Inalis ang %n item sa Kamakailan"},
- "%n items removed from starred": {"one": "Inalis ang %n item sa may star", "other": "Inalis ang %n item sa may star"},
- "%n items starred": {"one": "Nilagyan ng star ang %n item", "other": "Nilagyan ng star ang %n item"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "Permanenteng made-delete ang %n item. Hindi ito maaaring i-undo.", "other": "Permanenteng made-delete ang %n item. Hindi ito maaaring i-undo."},
- "%n loaded": {"one": "%n na-load", "other": "%n na-load"},
- "%n marked": {"one": "%n may marka", "other": "%n may marka"},
- "%n of these names already exist. Saving replaces them.": {"one": "Mayroon nang %n sa mga pangalang ito. Papalitan ito ng pag-save.", "other": "Mayroon nang %n sa mga pangalang ito. Papalitan ang mga ito ng pag-save."},
- "%n pending": {"one": "%n nakabinbin", "other": "%n nakabinbin"},
- "%n pending operations cleared": {"one": "Na-clear ang %n nakabinbing operasyon", "other": "Na-clear ang %n nakabinbing operasyon"},
- "%n queued": {"one": "%n nakapila", "other": "%n nakapila"},
- "%n servers found on this network": {"one": "%n server ang nakita sa network na ito", "other": "%n server ang nakita sa network na ito"},
- "%n thumbnails": {"one": "%n thumbnail", "other": "%n thumbnail"},
- "%n visible": {"one": "%n nakikita", "other": "%n nakikita"},
+ "%n commands": {
+  "one": "%n command",
+  "other": "%n command"
+ },
+ "%n entries": {
+  "one": "%n entry",
+  "other": "%n entry"
+ },
+ "%n favorites": {
+  "one": "%n paborito",
+  "other": "%n paborito"
+ },
+ "%n files": {
+  "one": "%n file",
+  "other": "%n na file"
+ },
+ "%n folders": {
+  "one": "%n folder",
+  "other": "%n na folder"
+ },
+ "%n items": {
+  "one": "%n item",
+  "other": "%n item"
+ },
+ "%n items removed from Recents": {
+  "one": "Inalis ang %n item sa Kamakailan",
+  "other": "Inalis ang %n item sa Kamakailan"
+ },
+ "%n items removed from starred": {
+  "one": "Inalis ang %n item sa may star",
+  "other": "Inalis ang %n item sa may star"
+ },
+ "%n items starred": {
+  "one": "Nilagyan ng star ang %n item",
+  "other": "Nilagyan ng star ang %n item"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "Permanenteng made-delete ang %n item. Hindi ito maaaring i-undo.",
+  "other": "Permanenteng made-delete ang %n item. Hindi ito maaaring i-undo."
+ },
+ "%n loaded": {
+  "one": "%n na-load",
+  "other": "%n na-load"
+ },
+ "%n marked": {
+  "one": "%n may marka",
+  "other": "%n may marka"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "Mayroon nang %n sa mga pangalang ito. Papalitan ito ng pag-save.",
+  "other": "Mayroon nang %n sa mga pangalang ito. Papalitan ang mga ito ng pag-save."
+ },
+ "%n pending": {
+  "one": "%n nakabinbin",
+  "other": "%n nakabinbin"
+ },
+ "%n pending operations cleared": {
+  "one": "Na-clear ang %n nakabinbing operasyon",
+  "other": "Na-clear ang %n nakabinbing operasyon"
+ },
+ "%n queued": {
+  "one": "%n nakapila",
+  "other": "%n nakapila"
+ },
+ "%n servers found on this network": {
+  "one": "%n server ang nakita sa network na ito",
+  "other": "%n server ang nakita sa network na ito"
+ },
+ "%n thumbnails": {
+  "one": "%n thumbnail",
+  "other": "%n thumbnail"
+ },
+ "%n visible": {
+  "one": "%n nakikita",
+  "other": "%n nakikita"
+ },
  "(no application)": "(walang application)",
- ", %n links (not followed)": {"one": ", %n link (hindi sinusundan)", "other": ", %n link (hindi sinusundan)"},
+ ", %n links (not followed)": {
+  "one": ", %n link (hindi sinusundan)",
+  "other": ", %n link (hindi sinusundan)"
+ },
  ": %1 without read permission": ": %1 na walang pahintulot sa pagbasa",
  "A label holds 1 to 96 bytes.": "Ang label ay may 1 hanggang 96 byte.",
  "A name can't be empty, contain / or be . or ..": "Hindi puwedeng walang laman ang pangalan, maglaman ng /, o maging . o ..",
@@ -115,8 +175,14 @@
  "Connect…": "Kumonekta…",
  "Contents: %1": "Laman: %1",
  "Context menu": "Context menu",
- "Copied %n items": {"one": "Nakopya ang %n item", "other": "Nakopya ang %n item"},
- "Copied %n paths": {"one": "Nakopya ang %n path", "other": "Nakopya ang %n path"},
+ "Copied %n items": {
+  "one": "Nakopya ang %n item",
+  "other": "Nakopya ang %n item"
+ },
+ "Copied %n paths": {
+  "one": "Nakopya ang %n path",
+  "other": "Nakopya ang %n path"
+ },
  "Copied the path": "Nakopya ang path",
  "Copy": "Kopyahin",
  "Copy %1 to:": "Kopyahin ang %1 sa:",
@@ -142,7 +208,10 @@
  "Current": "Kasalukuyan",
  "Current path unavailable": "Hindi available ang kasalukuyang path",
  "Cut": "I-cut",
- "Cut %n items": {"one": "Na-cut ang %n item", "other": "Na-cut ang %n item"},
+ "Cut %n items": {
+  "one": "Na-cut ang %n item",
+  "other": "Na-cut ang %n item"
+ },
  "Cyan": "Cyan",
  "Data": "Data",
  "Database": "Database",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "Walang nakitang server sa network na ito; mag-type ng address sa ibaba",
  "No starred items · Ctrl+E stars the focused item in any folder": "Walang item na may star · Nilalagyan ng Ctrl+E ng star ang naka-focus na item sa anumang folder",
  "No terminal was found.": "Walang nakitang terminal.",
+ "No trash is available on this drive.": "Walang magagamit na basurahan sa drive na ito.",
  "No valid properties; you can reload.": "Walang valid na properties; maaari kang mag-reload.",
  "Not a valid portal backend.": "Hindi wastong portal backend.",
  "Not a valid type or application.": "Hindi wastong uri o application.",
@@ -408,7 +478,10 @@
  "Requested path: %1": "Hiniling na path: %1",
  "Reset Grid zoom": "I-reset ang zoom ng Grid",
  "Restore": "I-restore",
- "Restore %n Items": {"one": "I-restore ang %n Item", "other": "I-restore ang %n Item"},
+ "Restore %n Items": {
+  "one": "I-restore ang %n Item",
+  "other": "I-restore ang %n Item"
+ },
  "Restore it first to open it": "I-restore muna ito para buksan",
  "Restore the previous file chooser": "Ibalik ang dating tagapili ng file",
  "Restore the previous file chooser (%1)": "Ibalik ang dating tagapili ng file (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "Pumili ng item",
  "Select at least one item": "Pumili ng kahit isang item",
  "Selection": "Pinili",
- "Selection of %n objects: %1": {"one": "Pagpili ng %n object: %1", "other": "Pagpili ng %n object: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Pagpili ng %n object: %1",
+  "other": "Pagpili ng %n object: %1"
+ },
  "Selection tools": "Mga tool sa pagpili",
- "Send %n items to Trash": {"one": "Ipadala ang %n item sa Trash", "other": "Ipadala ang %n item sa Trash"},
+ "Send %n items to Trash": {
+  "one": "Ipadala ang %n item sa Trash",
+  "other": "Ipadala ang %n item sa Trash"
+ },
  "Send the selection to the trash": "Ipadala ang pinili sa trash",
  "Send to Trash": "Ipadala sa Trash",
  "Sending to %1…": "Ipinapadala sa %1…",

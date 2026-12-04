@@ -1240,16 +1240,22 @@ void Pane::delete_selected() {
         ops_->trash(paths);
 }
 
-void Pane::confirm_delete(const std::vector<std::string> &paths) {
+void Pane::confirm_delete(const std::vector<std::string> &paths, bool direct) {
     if (paths.empty())
         return;
     std::string msg = paths.size() == 1
                           ? fo::i18n::arg(fo::tr("%1 will be deleted permanently. This can't be undone."),
                                           quoted(path_basename(paths[0])))
                           : fo::trn("%n items will be deleted permanently. This can't be undone.", int(paths.size()));
+    if (direct)
+        msg = std::string(fo::tr("No trash is available on this drive.")) + "\n" + msg;
     fo::Dialog::confirm(win_, fo::tr("Delete for good?"), msg, fo::tr("Delete"),
-                        [this, paths](bool yes) {
-                            if (yes)
+                        [this, paths, direct](bool yes) {
+                            if (!yes)
+                                return;
+                            if (direct)
+                                ops_->delete_direct(paths, true);
+                            else
                                 ops_->delete_permanently(paths, true);
                         },
                         true);
@@ -1930,6 +1936,13 @@ void Pane::op_done(const OpResult &r) {
         progress_on_ = false;
     if (was)
         place_children();
+    if (r.kind == OpKind::Trash && !r.no_trash.empty() && !r.cancelled) {
+        if (!r.created.empty())
+            reload(true);
+        confirm_delete(r.no_trash, true);
+        redraw();
+        return;
+    }
     if (r.kind == OpKind::Undo || r.kind == OpKind::Redo) {
         if (!r.message.empty())
             fo::Toast::show(win_, r.message, 3, r.ok ? fo::Toast::Info : fo::Toast::Error);

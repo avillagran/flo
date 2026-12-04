@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.",
  "%1 · unavailable": "%1 · nicht verfügbar",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: >command oder :place eingeben und Enter drücken, um den gefilterten Katalog zu öffnen; dann eine Aktion oder ein Ziel wählen.",
- "%n commands": {"one": "%n Befehl", "other": "%n Befehle"},
- "%n entries": {"one": "%n Eintrag", "other": "%n Einträge"},
- "%n favorites": {"one": "%n Favorit", "other": "%n Favoriten"},
- "%n files": {"one": "%n Datei", "other": "%n Dateien"},
- "%n folders": {"one": "%n Ordner", "other": "%n Ordner"},
- "%n items": {"one": "%n Objekt", "other": "%n Objekte"},
- "%n items removed from Recents": {"one": "%n Objekt aus „Zuletzt verwendet“ entfernt", "other": "%n Objekte aus „Zuletzt verwendet“ entfernt"},
- "%n items removed from starred": {"one": "Stern von %n Objekt entfernt", "other": "Stern von %n Objekten entfernt"},
- "%n items starred": {"one": "%n Objekt mit Stern markiert", "other": "%n Objekte mit Stern markiert"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n Objekt wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.", "other": "%n Objekte werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden."},
- "%n loaded": {"one": "%n geladen", "other": "%n geladen"},
- "%n marked": {"one": "%n markiert", "other": "%n markiert"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n dieser Namen existiert bereits. Speichern ersetzt ihn.", "other": "%n dieser Namen existieren bereits. Speichern ersetzt sie."},
- "%n pending": {"one": "%n ausstehend", "other": "%n ausstehend"},
- "%n pending operations cleared": {"one": "%n ausstehender Vorgang verworfen", "other": "%n ausstehende Vorgänge verworfen"},
- "%n queued": {"one": "%n in Warteschlange", "other": "%n in Warteschlange"},
- "%n servers found on this network": {"one": "%n Server in diesem Netzwerk gefunden", "other": "%n Server in diesem Netzwerk gefunden"},
- "%n thumbnails": {"one": "%n Vorschaubild", "other": "%n Vorschaubilder"},
- "%n visible": {"one": "%n sichtbar", "other": "%n sichtbar"},
+ "%n commands": {
+  "one": "%n Befehl",
+  "other": "%n Befehle"
+ },
+ "%n entries": {
+  "one": "%n Eintrag",
+  "other": "%n Einträge"
+ },
+ "%n favorites": {
+  "one": "%n Favorit",
+  "other": "%n Favoriten"
+ },
+ "%n files": {
+  "one": "%n Datei",
+  "other": "%n Dateien"
+ },
+ "%n folders": {
+  "one": "%n Ordner",
+  "other": "%n Ordner"
+ },
+ "%n items": {
+  "one": "%n Objekt",
+  "other": "%n Objekte"
+ },
+ "%n items removed from Recents": {
+  "one": "%n Objekt aus „Zuletzt verwendet“ entfernt",
+  "other": "%n Objekte aus „Zuletzt verwendet“ entfernt"
+ },
+ "%n items removed from starred": {
+  "one": "Stern von %n Objekt entfernt",
+  "other": "Stern von %n Objekten entfernt"
+ },
+ "%n items starred": {
+  "one": "%n Objekt mit Stern markiert",
+  "other": "%n Objekte mit Stern markiert"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n Objekt wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.",
+  "other": "%n Objekte werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden."
+ },
+ "%n loaded": {
+  "one": "%n geladen",
+  "other": "%n geladen"
+ },
+ "%n marked": {
+  "one": "%n markiert",
+  "other": "%n markiert"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n dieser Namen existiert bereits. Speichern ersetzt ihn.",
+  "other": "%n dieser Namen existieren bereits. Speichern ersetzt sie."
+ },
+ "%n pending": {
+  "one": "%n ausstehend",
+  "other": "%n ausstehend"
+ },
+ "%n pending operations cleared": {
+  "one": "%n ausstehender Vorgang verworfen",
+  "other": "%n ausstehende Vorgänge verworfen"
+ },
+ "%n queued": {
+  "one": "%n in Warteschlange",
+  "other": "%n in Warteschlange"
+ },
+ "%n servers found on this network": {
+  "one": "%n Server in diesem Netzwerk gefunden",
+  "other": "%n Server in diesem Netzwerk gefunden"
+ },
+ "%n thumbnails": {
+  "one": "%n Vorschaubild",
+  "other": "%n Vorschaubilder"
+ },
+ "%n visible": {
+  "one": "%n sichtbar",
+  "other": "%n sichtbar"
+ },
  "(no application)": "(keine Anwendung)",
- ", %n links (not followed)": {"one": ", %n Link (nicht verfolgt)", "other": ", %n Links (nicht verfolgt)"},
+ ", %n links (not followed)": {
+  "one": ", %n Link (nicht verfolgt)",
+  "other": ", %n Links (nicht verfolgt)"
+ },
  ": %1 without read permission": ": %1 ohne Leserecht",
  "A label holds 1 to 96 bytes.": "Eine Bezeichnung umfasst 1 bis 96 Byte.",
  "A name can't be empty, contain / or be . or ..": "Ein Name darf nicht leer sein, kein / enthalten und nicht . oder .. lauten",
@@ -115,8 +175,14 @@
  "Connect…": "Verbinden…",
  "Contents: %1": "Inhalt: %1",
  "Context menu": "Kontextmenü",
- "Copied %n items": {"one": "%n Objekt kopiert", "other": "%n Objekte kopiert"},
- "Copied %n paths": {"one": "%n Pfad kopiert", "other": "%n Pfade kopiert"},
+ "Copied %n items": {
+  "one": "%n Objekt kopiert",
+  "other": "%n Objekte kopiert"
+ },
+ "Copied %n paths": {
+  "one": "%n Pfad kopiert",
+  "other": "%n Pfade kopiert"
+ },
  "Copied the path": "Pfad kopiert",
  "Copy": "Kopieren",
  "Copy %1 to:": "%1 kopieren nach:",
@@ -142,7 +208,10 @@
  "Current": "Aktuell",
  "Current path unavailable": "Aktueller Pfad nicht verfügbar",
  "Cut": "Ausschneiden",
- "Cut %n items": {"one": "%n Objekt ausgeschnitten", "other": "%n Objekte ausgeschnitten"},
+ "Cut %n items": {
+  "one": "%n Objekt ausgeschnitten",
+  "other": "%n Objekte ausgeschnitten"
+ },
  "Cyan": "Cyan",
  "Data": "Daten",
  "Database": "Datenbank",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "Keine Server in diesem Netzwerk gefunden; geben Sie unten eine Adresse ein",
  "No starred items · Ctrl+E stars the focused item in any folder": "Keine Objekte mit Stern · Ctrl+E markiert das fokussierte Objekt in jedem Ordner mit Stern",
  "No terminal was found.": "Es wurde kein Terminal gefunden.",
+ "No trash is available on this drive.": "Auf diesem Laufwerk ist kein Papierkorb verfügbar.",
  "No valid properties; you can reload.": "Keine gültigen Eigenschaften; du kannst neu laden.",
  "Not a valid portal backend.": "Kein gültiges Portal-Backend.",
  "Not a valid type or application.": "Ungültiger Typ oder ungültige Anwendung.",
@@ -408,7 +478,10 @@
  "Requested path: %1": "Angeforderter Pfad: %1",
  "Reset Grid zoom": "Raster-Zoom zurücksetzen",
  "Restore": "Wiederherstellen",
- "Restore %n Items": {"one": "%n Objekt wiederherstellen", "other": "%n Objekte wiederherstellen"},
+ "Restore %n Items": {
+  "one": "%n Objekt wiederherstellen",
+  "other": "%n Objekte wiederherstellen"
+ },
  "Restore it first to open it": "Zum Öffnen zuerst wiederherstellen",
  "Restore the previous file chooser": "Vorherige Dateiauswahl wiederherstellen",
  "Restore the previous file chooser (%1)": "Vorherige Dateiauswahl wiederherstellen (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "Wähle ein Objekt aus",
  "Select at least one item": "Wähle mindestens ein Objekt aus",
  "Selection": "Auswahl",
- "Selection of %n objects: %1": {"one": "Auswahl von %n Objekt: %1", "other": "Auswahl von %n Objekten: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Auswahl von %n Objekt: %1",
+  "other": "Auswahl von %n Objekten: %1"
+ },
  "Selection tools": "Auswahlwerkzeuge",
- "Send %n items to Trash": {"one": "%n Objekt in den Papierkorb verschieben", "other": "%n Objekte in den Papierkorb verschieben"},
+ "Send %n items to Trash": {
+  "one": "%n Objekt in den Papierkorb verschieben",
+  "other": "%n Objekte in den Papierkorb verschieben"
+ },
  "Send the selection to the trash": "Auswahl in den Papierkorb verschieben",
  "Send to Trash": "In den Papierkorb verschieben",
  "Sending to %1…": "Wird an %1 gesendet…",

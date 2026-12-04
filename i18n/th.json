@@ -23,27 +23,67 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 จะถูกลบถาวร การกระทำนี้ไม่สามารถเลิกทำได้",
  "%1 · unavailable": "%1 · ไม่พร้อมใช้งาน",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: พิมพ์ >command หรือ :place แล้วกด Enter เพื่อเปิดแค็ตตาล็อกที่กรองแล้ว จากนั้นเลือกการกระทำหรือปลายทาง",
- "%n commands": {"other": "%n คำสั่ง"},
- "%n entries": {"other": "%n รายการ"},
- "%n favorites": {"other": "รายการโปรด %n รายการ"},
- "%n files": {"other": "%n ไฟล์"},
- "%n folders": {"other": "%n โฟลเดอร์"},
- "%n items": {"other": "%n รายการ"},
- "%n items removed from Recents": {"other": "นำ %n รายการออกจากล่าสุดแล้ว"},
- "%n items removed from starred": {"other": "เลิกติดดาว %n รายการแล้ว"},
- "%n items starred": {"other": "ติดดาว %n รายการแล้ว"},
- "%n items will be deleted permanently. This can't be undone.": {"other": "%n รายการจะถูกลบถาวร การกระทำนี้ไม่สามารถเลิกทำได้"},
- "%n loaded": {"other": "โหลดแล้ว %n"},
- "%n marked": {"other": "ทำเครื่องหมาย %n รายการ"},
- "%n of these names already exist. Saving replaces them.": {"other": "ชื่อเหล่านี้ %n ชื่อมีอยู่แล้ว การบันทึกจะแทนที่"},
- "%n pending": {"other": "รอดำเนินการ %n รายการ"},
- "%n pending operations cleared": {"other": "ล้างงานที่รอดำเนินการ %n รายการแล้ว"},
- "%n queued": {"other": "อยู่ในคิว %n รายการ"},
- "%n servers found on this network": {"other": "พบเซิร์ฟเวอร์ %n เครื่องในเครือข่ายนี้"},
- "%n thumbnails": {"other": "ภาพขนาดย่อ %n ภาพ"},
- "%n visible": {"other": "แสดง %n"},
+ "%n commands": {
+  "other": "%n คำสั่ง"
+ },
+ "%n entries": {
+  "other": "%n รายการ"
+ },
+ "%n favorites": {
+  "other": "รายการโปรด %n รายการ"
+ },
+ "%n files": {
+  "other": "%n ไฟล์"
+ },
+ "%n folders": {
+  "other": "%n โฟลเดอร์"
+ },
+ "%n items": {
+  "other": "%n รายการ"
+ },
+ "%n items removed from Recents": {
+  "other": "นำ %n รายการออกจากล่าสุดแล้ว"
+ },
+ "%n items removed from starred": {
+  "other": "เลิกติดดาว %n รายการแล้ว"
+ },
+ "%n items starred": {
+  "other": "ติดดาว %n รายการแล้ว"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "other": "%n รายการจะถูกลบถาวร การกระทำนี้ไม่สามารถเลิกทำได้"
+ },
+ "%n loaded": {
+  "other": "โหลดแล้ว %n"
+ },
+ "%n marked": {
+  "other": "ทำเครื่องหมาย %n รายการ"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "other": "ชื่อเหล่านี้ %n ชื่อมีอยู่แล้ว การบันทึกจะแทนที่"
+ },
+ "%n pending": {
+  "other": "รอดำเนินการ %n รายการ"
+ },
+ "%n pending operations cleared": {
+  "other": "ล้างงานที่รอดำเนินการ %n รายการแล้ว"
+ },
+ "%n queued": {
+  "other": "อยู่ในคิว %n รายการ"
+ },
+ "%n servers found on this network": {
+  "other": "พบเซิร์ฟเวอร์ %n เครื่องในเครือข่ายนี้"
+ },
+ "%n thumbnails": {
+  "other": "ภาพขนาดย่อ %n ภาพ"
+ },
+ "%n visible": {
+  "other": "แสดง %n"
+ },
  "(no application)": "(ไม่มีแอปพลิเคชัน)",
- ", %n links (not followed)": {"other": ", %n ลิงก์ (ไม่ได้ติดตาม)"},
+ ", %n links (not followed)": {
+  "other": ", %n ลิงก์ (ไม่ได้ติดตาม)"
+ },
  ": %1 without read permission": ": %1 รายการไม่มีสิทธิ์อ่าน",
  "A label holds 1 to 96 bytes.": "ป้ายชื่อมีได้ 1 ถึง 96 ไบต์",
  "A name can't be empty, contain / or be . or ..": "ชื่อต้องไม่ว่างเปล่า ไม่มี / และไม่เป็น . หรือ ..",
@@ -115,8 +155,12 @@
  "Connect…": "เชื่อมต่อ…",
  "Contents: %1": "เนื้อหา: %1",
  "Context menu": "เมนูบริบท",
- "Copied %n items": {"other": "คัดลอก %n รายการแล้ว"},
- "Copied %n paths": {"other": "คัดลอก %n พาธแล้ว"},
+ "Copied %n items": {
+  "other": "คัดลอก %n รายการแล้ว"
+ },
+ "Copied %n paths": {
+  "other": "คัดลอก %n พาธแล้ว"
+ },
  "Copied the path": "คัดลอกพาธแล้ว",
  "Copy": "คัดลอก",
  "Copy %1 to:": "คัดลอก %1 ไปยัง:",
@@ -142,7 +186,9 @@
  "Current": "ปัจจุบัน",
  "Current path unavailable": "พาธปัจจุบันไม่พร้อมใช้งาน",
  "Cut": "ตัด",
- "Cut %n items": {"other": "ตัด %n รายการแล้ว"},
+ "Cut %n items": {
+  "other": "ตัด %n รายการแล้ว"
+ },
  "Cyan": "ฟ้าน้ำทะเล",
  "Data": "ข้อมูล",
  "Database": "ฐานข้อมูล",
@@ -314,6 +360,7 @@
  "No servers found on this network; type an address below": "ไม่พบเซิร์ฟเวอร์ในเครือข่ายนี้ พิมพ์ที่อยู่ด้านล่าง",
  "No starred items · Ctrl+E stars the focused item in any folder": "ไม่มีรายการที่ติดดาว · Ctrl+E ติดดาวรายการที่โฟกัสในโฟลเดอร์ใดก็ได้",
  "No terminal was found.": "ไม่พบเทอร์มินัล",
+ "No trash is available on this drive.": "ไม่มีถังขยะในไดรฟ์นี้",
  "No valid properties; you can reload.": "ไม่มีคุณสมบัติที่ถูกต้อง คุณสามารถโหลดใหม่ได้",
  "Not a valid portal backend.": "ไม่ใช่แบ็กเอนด์พอร์ทัลที่ถูกต้อง",
  "Not a valid type or application.": "ชนิดหรือแอปพลิเคชันไม่ถูกต้อง",
@@ -408,7 +455,9 @@
  "Requested path: %1": "พาธที่ร้องขอ: %1",
  "Reset Grid zoom": "รีเซ็ตการซูมกริด",
  "Restore": "กู้คืน",
- "Restore %n Items": {"other": "กู้คืน %n รายการ"},
+ "Restore %n Items": {
+  "other": "กู้คืน %n รายการ"
+ },
  "Restore it first to open it": "กู้คืนก่อนจึงจะเปิดได้",
  "Restore the previous file chooser": "กู้คืนตัวเลือกไฟล์ก่อนหน้า",
  "Restore the previous file chooser (%1)": "กู้คืนตัวเลือกไฟล์ก่อนหน้า (%1)",
@@ -442,9 +491,13 @@
  "Select an item": "เลือกรายการ",
  "Select at least one item": "เลือกอย่างน้อยหนึ่งรายการ",
  "Selection": "การเลือก",
- "Selection of %n objects: %1": {"other": "เลือก %n ออบเจ็กต์: %1"},
+ "Selection of %n objects: %1": {
+  "other": "เลือก %n ออบเจ็กต์: %1"
+ },
  "Selection tools": "เครื่องมือการเลือก",
- "Send %n items to Trash": {"other": "ย้าย %n รายการไปถังขยะ"},
+ "Send %n items to Trash": {
+  "other": "ย้าย %n รายการไปถังขยะ"
+ },
  "Send the selection to the trash": "ย้ายรายการที่เลือกไปถังขยะ",
  "Send to Trash": "ย้ายไปถังขยะ",
  "Sending to %1…": "กำลังส่งไปยัง %1…",

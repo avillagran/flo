@@ -23,27 +23,107 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 sa natrvalo odstráni. Túto akciu nie je možné vrátiť späť.",
  "%1 · unavailable": "%1 · nedostupné",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: napíšte >command alebo :place a stlačte Enter na otvorenie filtrovaného katalógu; potom vyberte akciu alebo cieľ.",
- "%n commands": {"one": "%n príkaz", "few": "%n príkazy", "other": "%n príkazov"},
- "%n entries": {"one": "%n záznam", "few": "%n záznamy", "other": "%n záznamov"},
- "%n favorites": {"one": "%n obľúbená položka", "few": "%n obľúbené položky", "other": "%n obľúbených položiek"},
- "%n files": {"one": "%n súbor", "few": "%n súbory", "other": "%n súborov"},
- "%n folders": {"one": "%n priečinok", "few": "%n priečinky", "other": "%n priečinkov"},
- "%n items": {"one": "%n položka", "few": "%n položky", "other": "%n položiek"},
- "%n items removed from Recents": {"one": "%n položka odobraná z nedávnych", "few": "%n položky odobrané z nedávnych", "other": "%n položiek odobraných z nedávnych"},
- "%n items removed from starred": {"one": "Hviezdička odobraná z %n položky", "few": "Hviezdička odobraná z %n položiek", "other": "Hviezdička odobraná z %n položiek"},
- "%n items starred": {"one": "Hviezdička pridaná %n položke", "few": "Hviezdička pridaná %n položkám", "other": "Hviezdička pridaná %n položkám"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n položka sa natrvalo odstráni. Túto akciu nie je možné vrátiť späť.", "few": "%n položky sa natrvalo odstránia. Túto akciu nie je možné vrátiť späť.", "other": "%n položiek sa natrvalo odstráni. Túto akciu nie je možné vrátiť späť."},
- "%n loaded": {"one": "Načítané: %n", "few": "Načítané: %n", "other": "Načítané: %n"},
- "%n marked": {"one": "%n označená", "few": "%n označené", "other": "%n označených"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n z týchto názvov už existuje. Uloženie ho nahradí.", "few": "%n z týchto názvov už existujú. Uloženie ich nahradí.", "other": "%n z týchto názvov už existuje. Uloženie ich nahradí."},
- "%n pending": {"one": "%n čakajúca", "few": "%n čakajúce", "other": "%n čakajúcich"},
- "%n pending operations cleared": {"one": "Vymazaná %n čakajúca operácia", "few": "Vymazané %n čakajúce operácie", "other": "Vymazaných %n čakajúcich operácií"},
- "%n queued": {"one": "%n vo fronte", "few": "%n vo fronte", "other": "%n vo fronte"},
- "%n servers found on this network": {"one": "V tejto sieti sa našiel %n server", "few": "V tejto sieti sa našli %n servery", "other": "V tejto sieti sa našlo %n serverov"},
- "%n thumbnails": {"one": "%n miniatúra", "few": "%n miniatúry", "other": "%n miniatúr"},
- "%n visible": {"one": "Viditeľné: %n", "few": "Viditeľné: %n", "other": "Viditeľné: %n"},
+ "%n commands": {
+  "one": "%n príkaz",
+  "few": "%n príkazy",
+  "other": "%n príkazov"
+ },
+ "%n entries": {
+  "one": "%n záznam",
+  "few": "%n záznamy",
+  "other": "%n záznamov"
+ },
+ "%n favorites": {
+  "one": "%n obľúbená položka",
+  "few": "%n obľúbené položky",
+  "other": "%n obľúbených položiek"
+ },
+ "%n files": {
+  "one": "%n súbor",
+  "few": "%n súbory",
+  "other": "%n súborov"
+ },
+ "%n folders": {
+  "one": "%n priečinok",
+  "few": "%n priečinky",
+  "other": "%n priečinkov"
+ },
+ "%n items": {
+  "one": "%n položka",
+  "few": "%n položky",
+  "other": "%n položiek"
+ },
+ "%n items removed from Recents": {
+  "one": "%n položka odobraná z nedávnych",
+  "few": "%n položky odobrané z nedávnych",
+  "other": "%n položiek odobraných z nedávnych"
+ },
+ "%n items removed from starred": {
+  "one": "Hviezdička odobraná z %n položky",
+  "few": "Hviezdička odobraná z %n položiek",
+  "other": "Hviezdička odobraná z %n položiek"
+ },
+ "%n items starred": {
+  "one": "Hviezdička pridaná %n položke",
+  "few": "Hviezdička pridaná %n položkám",
+  "other": "Hviezdička pridaná %n položkám"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n položka sa natrvalo odstráni. Túto akciu nie je možné vrátiť späť.",
+  "few": "%n položky sa natrvalo odstránia. Túto akciu nie je možné vrátiť späť.",
+  "other": "%n položiek sa natrvalo odstráni. Túto akciu nie je možné vrátiť späť."
+ },
+ "%n loaded": {
+  "one": "Načítané: %n",
+  "few": "Načítané: %n",
+  "other": "Načítané: %n"
+ },
+ "%n marked": {
+  "one": "%n označená",
+  "few": "%n označené",
+  "other": "%n označených"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n z týchto názvov už existuje. Uloženie ho nahradí.",
+  "few": "%n z týchto názvov už existujú. Uloženie ich nahradí.",
+  "other": "%n z týchto názvov už existuje. Uloženie ich nahradí."
+ },
+ "%n pending": {
+  "one": "%n čakajúca",
+  "few": "%n čakajúce",
+  "other": "%n čakajúcich"
+ },
+ "%n pending operations cleared": {
+  "one": "Vymazaná %n čakajúca operácia",
+  "few": "Vymazané %n čakajúce operácie",
+  "other": "Vymazaných %n čakajúcich operácií"
+ },
+ "%n queued": {
+  "one": "%n vo fronte",
+  "few": "%n vo fronte",
+  "other": "%n vo fronte"
+ },
+ "%n servers found on this network": {
+  "one": "V tejto sieti sa našiel %n server",
+  "few": "V tejto sieti sa našli %n servery",
+  "other": "V tejto sieti sa našlo %n serverov"
+ },
+ "%n thumbnails": {
+  "one": "%n miniatúra",
+  "few": "%n miniatúry",
+  "other": "%n miniatúr"
+ },
+ "%n visible": {
+  "one": "Viditeľné: %n",
+  "few": "Viditeľné: %n",
+  "other": "Viditeľné: %n"
+ },
  "(no application)": "(žiadna aplikácia)",
- ", %n links (not followed)": {"one": ", %n odkaz (nesledovaný)", "few": ", %n odkazy (nesledované)", "other": ", %n odkazov (nesledovaných)"},
+ ", %n links (not followed)": {
+  "one": ", %n odkaz (nesledovaný)",
+  "few": ", %n odkazy (nesledované)",
+  "other": ", %n odkazov (nesledovaných)"
+ },
  ": %1 without read permission": ": %1 bez oprávnenia na čítanie",
  "A label holds 1 to 96 bytes.": "Štítok musí mať 1 až 96 bajtov.",
  "A name can't be empty, contain / or be . or ..": "Názov nesmie byť prázdny, obsahovať / ani byť . alebo ..",
@@ -115,8 +195,16 @@
  "Connect…": "Pripojiť…",
  "Contents: %1": "Obsah: %1",
  "Context menu": "Kontextová ponuka",
- "Copied %n items": {"one": "Skopírovaná %n položka", "few": "Skopírované %n položky", "other": "Skopírovaných %n položiek"},
- "Copied %n paths": {"one": "Skopírovaná %n cesta", "few": "Skopírované %n cesty", "other": "Skopírovaných %n ciest"},
+ "Copied %n items": {
+  "one": "Skopírovaná %n položka",
+  "few": "Skopírované %n položky",
+  "other": "Skopírovaných %n položiek"
+ },
+ "Copied %n paths": {
+  "one": "Skopírovaná %n cesta",
+  "few": "Skopírované %n cesty",
+  "other": "Skopírovaných %n ciest"
+ },
  "Copied the path": "Cesta bola skopírovaná",
  "Copy": "Kopírovať",
  "Copy %1 to:": "Kopírovať %1 do:",
@@ -142,7 +230,11 @@
  "Current": "Aktuálny",
  "Current path unavailable": "Aktuálna cesta je nedostupná",
  "Cut": "Vystrihnúť",
- "Cut %n items": {"one": "Vystrihnutá %n položka", "few": "Vystrihnuté %n položky", "other": "Vystrihnutých %n položiek"},
+ "Cut %n items": {
+  "one": "Vystrihnutá %n položka",
+  "few": "Vystrihnuté %n položky",
+  "other": "Vystrihnutých %n položiek"
+ },
  "Cyan": "Azúrová",
  "Data": "Údaje",
  "Database": "Databáza",
@@ -314,6 +406,7 @@
  "No servers found on this network; type an address below": "V tejto sieti sa nenašli žiadne servery; zadajte adresu nižšie",
  "No starred items · Ctrl+E stars the focused item in any folder": "Žiadne položky s hviezdičkou · Ctrl+E pridá hviezdičku zameranej položke v ľubovoľnom priečinku",
  "No terminal was found.": "Nenašiel sa žiadny terminál.",
+ "No trash is available on this drive.": "Na tejto jednotke nie je dostupný žiadny kôš.",
  "No valid properties; you can reload.": "Žiadne platné vlastnosti; môžete znova načítať.",
  "Not a valid portal backend.": "Nie je to platný backend portálu.",
  "Not a valid type or application.": "Neplatný typ alebo aplikácia.",
@@ -408,7 +501,11 @@
  "Requested path: %1": "Požadovaná cesta: %1",
  "Reset Grid zoom": "Obnoviť priblíženie Mriežky",
  "Restore": "Obnoviť",
- "Restore %n Items": {"one": "Obnoviť %n položku", "few": "Obnoviť %n položky", "other": "Obnoviť %n položiek"},
+ "Restore %n Items": {
+  "one": "Obnoviť %n položku",
+  "few": "Obnoviť %n položky",
+  "other": "Obnoviť %n položiek"
+ },
  "Restore it first to open it": "Najprv ho obnovte, aby ste ho mohli otvoriť",
  "Restore the previous file chooser": "Obnoviť predchádzajúci výber súborov",
  "Restore the previous file chooser (%1)": "Obnoviť predchádzajúci výber súborov (%1)",
@@ -442,9 +539,17 @@
  "Select an item": "Vyberte položku",
  "Select at least one item": "Vyberte aspoň jednu položku",
  "Selection": "Výber",
- "Selection of %n objects: %1": {"one": "Výber %n objektu: %1", "few": "Výber %n objektov: %1", "other": "Výber %n objektov: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Výber %n objektu: %1",
+  "few": "Výber %n objektov: %1",
+  "other": "Výber %n objektov: %1"
+ },
  "Selection tools": "Nástroje výberu",
- "Send %n items to Trash": {"one": "Presunúť %n položku do koša", "few": "Presunúť %n položky do koša", "other": "Presunúť %n položiek do koša"},
+ "Send %n items to Trash": {
+  "one": "Presunúť %n položku do koša",
+  "few": "Presunúť %n položky do koša",
+  "other": "Presunúť %n položiek do koša"
+ },
  "Send the selection to the trash": "Presunúť výber do koša",
  "Send to Trash": "Presunúť do koša",
  "Sending to %1…": "Odosielanie do %1…",

@@ -23,27 +23,147 @@
  "%1 will be deleted permanently. This can't be undone.": "Scriosfar %1 go buan. Ní féidir é seo a chealú.",
  "%1 · unavailable": "%1 · níl ar fáil",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: clóscríobh >command nó :place agus brúigh Enter chun an catalóg scagtha a oscailt; ansin roghnaigh gníomh nó ceann scríbe.",
- "%n commands": {"one": "%n ordú", "two": "%n ordú", "few": "%n ordú", "many": "%n n-ordú", "other": "%n ordú"},
- "%n entries": {"one": "%n iontráil", "two": "%n iontráil", "few": "%n iontráil", "many": "%n n-iontráil", "other": "%n iontráil"},
- "%n favorites": {"one": "%n cheanán", "two": "%n cheanán", "few": "%n cheanán", "many": "%n gceanán", "other": "%n gceanán"},
- "%n files": {"one": "%n chomhad", "two": "%n chomhad", "few": "%n chomhad", "many": "%n gcomhad", "other": "%n comhad"},
- "%n folders": {"one": "%n fhillteán", "two": "%n fhillteán", "few": "%n fhillteán", "many": "%n bhfillteán", "other": "%n fillteán"},
- "%n items": {"one": "%n mhír", "two": "%n mhír", "few": "%n mhír", "many": "%n mír", "other": "%n mír"},
- "%n items removed from Recents": {"one": "Baineadh %n mhír as Le Déanaí", "two": "Baineadh %n mhír as Le Déanaí", "few": "Baineadh %n mhír as Le Déanaí", "many": "Baineadh %n mír as Le Déanaí", "other": "Baineadh %n mír as Le Déanaí"},
- "%n items removed from starred": {"one": "Baineadh an réalta de %n mhír", "two": "Baineadh an réalta de %n mhír", "few": "Baineadh an réalta de %n mhír", "many": "Baineadh an réalta de %n mír", "other": "Baineadh an réalta de %n mír"},
- "%n items starred": {"one": "Cuireadh réalta le %n mhír", "two": "Cuireadh réalta le %n mhír", "few": "Cuireadh réalta le %n mhír", "many": "Cuireadh réalta le %n mír", "other": "Cuireadh réalta le %n mír"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "Scriosfar %n mhír go buan. Ní féidir é seo a chealú.", "two": "Scriosfar %n mhír go buan. Ní féidir é seo a chealú.", "few": "Scriosfar %n mhír go buan. Ní féidir é seo a chealú.", "many": "Scriosfar %n mír go buan. Ní féidir é seo a chealú.", "other": "Scriosfar %n mír go buan. Ní féidir é seo a chealú."},
- "%n loaded": {"one": "%n lódáilte", "two": "%n lódáilte", "few": "%n lódáilte", "many": "%n lódáilte", "other": "%n lódáilte"},
- "%n marked": {"one": "%n marcáilte", "two": "%n marcáilte", "few": "%n marcáilte", "many": "%n marcáilte", "other": "%n marcáilte"},
- "%n of these names already exist. Saving replaces them.": {"one": "Tá %n de na hainmneacha seo ann cheana. Cuirfidh sábháil ina ionad é.", "two": "Tá %n de na hainmneacha seo ann cheana. Cuirfidh sábháil ina n-ionad iad.", "few": "Tá %n de na hainmneacha seo ann cheana. Cuirfidh sábháil ina n-ionad iad.", "many": "Tá %n de na hainmneacha seo ann cheana. Cuirfidh sábháil ina n-ionad iad.", "other": "Tá %n de na hainmneacha seo ann cheana. Cuirfidh sábháil ina n-ionad iad."},
- "%n pending": {"one": "%n ar feitheamh", "two": "%n ar feitheamh", "few": "%n ar feitheamh", "many": "%n ar feitheamh", "other": "%n ar feitheamh"},
- "%n pending operations cleared": {"one": "Glanadh %n oibríocht ar feitheamh", "two": "Glanadh %n oibríocht ar feitheamh", "few": "Glanadh %n oibríocht ar feitheamh", "many": "Glanadh %n n-oibríocht ar feitheamh", "other": "Glanadh %n oibríocht ar feitheamh"},
- "%n queued": {"one": "%n sa scuaine", "two": "%n sa scuaine", "few": "%n sa scuaine", "many": "%n sa scuaine", "other": "%n sa scuaine"},
- "%n servers found on this network": {"one": "Aimsíodh %n fhreastalaí ar an líonra seo", "two": "Aimsíodh %n fhreastalaí ar an líonra seo", "few": "Aimsíodh %n fhreastalaí ar an líonra seo", "many": "Aimsíodh %n bhfreastalaí ar an líonra seo", "other": "Aimsíodh %n freastalaí ar an líonra seo"},
- "%n thumbnails": {"one": "%n mhionsamhail", "two": "%n mhionsamhail", "few": "%n mhionsamhail", "many": "%n mionsamhail", "other": "%n mionsamhail"},
- "%n visible": {"one": "%n le feiceáil", "two": "%n le feiceáil", "few": "%n le feiceáil", "many": "%n le feiceáil", "other": "%n le feiceáil"},
+ "%n commands": {
+  "one": "%n ordú",
+  "two": "%n ordú",
+  "few": "%n ordú",
+  "many": "%n n-ordú",
+  "other": "%n ordú"
+ },
+ "%n entries": {
+  "one": "%n iontráil",
+  "two": "%n iontráil",
+  "few": "%n iontráil",
+  "many": "%n n-iontráil",
+  "other": "%n iontráil"
+ },
+ "%n favorites": {
+  "one": "%n cheanán",
+  "two": "%n cheanán",
+  "few": "%n cheanán",
+  "many": "%n gceanán",
+  "other": "%n gceanán"
+ },
+ "%n files": {
+  "one": "%n chomhad",
+  "two": "%n chomhad",
+  "few": "%n chomhad",
+  "many": "%n gcomhad",
+  "other": "%n comhad"
+ },
+ "%n folders": {
+  "one": "%n fhillteán",
+  "two": "%n fhillteán",
+  "few": "%n fhillteán",
+  "many": "%n bhfillteán",
+  "other": "%n fillteán"
+ },
+ "%n items": {
+  "one": "%n mhír",
+  "two": "%n mhír",
+  "few": "%n mhír",
+  "many": "%n mír",
+  "other": "%n mír"
+ },
+ "%n items removed from Recents": {
+  "one": "Baineadh %n mhír as Le Déanaí",
+  "two": "Baineadh %n mhír as Le Déanaí",
+  "few": "Baineadh %n mhír as Le Déanaí",
+  "many": "Baineadh %n mír as Le Déanaí",
+  "other": "Baineadh %n mír as Le Déanaí"
+ },
+ "%n items removed from starred": {
+  "one": "Baineadh an réalta de %n mhír",
+  "two": "Baineadh an réalta de %n mhír",
+  "few": "Baineadh an réalta de %n mhír",
+  "many": "Baineadh an réalta de %n mír",
+  "other": "Baineadh an réalta de %n mír"
+ },
+ "%n items starred": {
+  "one": "Cuireadh réalta le %n mhír",
+  "two": "Cuireadh réalta le %n mhír",
+  "few": "Cuireadh réalta le %n mhír",
+  "many": "Cuireadh réalta le %n mír",
+  "other": "Cuireadh réalta le %n mír"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "Scriosfar %n mhír go buan. Ní féidir é seo a chealú.",
+  "two": "Scriosfar %n mhír go buan. Ní féidir é seo a chealú.",
+  "few": "Scriosfar %n mhír go buan. Ní féidir é seo a chealú.",
+  "many": "Scriosfar %n mír go buan. Ní féidir é seo a chealú.",
+  "other": "Scriosfar %n mír go buan. Ní féidir é seo a chealú."
+ },
+ "%n loaded": {
+  "one": "%n lódáilte",
+  "two": "%n lódáilte",
+  "few": "%n lódáilte",
+  "many": "%n lódáilte",
+  "other": "%n lódáilte"
+ },
+ "%n marked": {
+  "one": "%n marcáilte",
+  "two": "%n marcáilte",
+  "few": "%n marcáilte",
+  "many": "%n marcáilte",
+  "other": "%n marcáilte"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "Tá %n de na hainmneacha seo ann cheana. Cuirfidh sábháil ina ionad é.",
+  "two": "Tá %n de na hainmneacha seo ann cheana. Cuirfidh sábháil ina n-ionad iad.",
+  "few": "Tá %n de na hainmneacha seo ann cheana. Cuirfidh sábháil ina n-ionad iad.",
+  "many": "Tá %n de na hainmneacha seo ann cheana. Cuirfidh sábháil ina n-ionad iad.",
+  "other": "Tá %n de na hainmneacha seo ann cheana. Cuirfidh sábháil ina n-ionad iad."
+ },
+ "%n pending": {
+  "one": "%n ar feitheamh",
+  "two": "%n ar feitheamh",
+  "few": "%n ar feitheamh",
+  "many": "%n ar feitheamh",
+  "other": "%n ar feitheamh"
+ },
+ "%n pending operations cleared": {
+  "one": "Glanadh %n oibríocht ar feitheamh",
+  "two": "Glanadh %n oibríocht ar feitheamh",
+  "few": "Glanadh %n oibríocht ar feitheamh",
+  "many": "Glanadh %n n-oibríocht ar feitheamh",
+  "other": "Glanadh %n oibríocht ar feitheamh"
+ },
+ "%n queued": {
+  "one": "%n sa scuaine",
+  "two": "%n sa scuaine",
+  "few": "%n sa scuaine",
+  "many": "%n sa scuaine",
+  "other": "%n sa scuaine"
+ },
+ "%n servers found on this network": {
+  "one": "Aimsíodh %n fhreastalaí ar an líonra seo",
+  "two": "Aimsíodh %n fhreastalaí ar an líonra seo",
+  "few": "Aimsíodh %n fhreastalaí ar an líonra seo",
+  "many": "Aimsíodh %n bhfreastalaí ar an líonra seo",
+  "other": "Aimsíodh %n freastalaí ar an líonra seo"
+ },
+ "%n thumbnails": {
+  "one": "%n mhionsamhail",
+  "two": "%n mhionsamhail",
+  "few": "%n mhionsamhail",
+  "many": "%n mionsamhail",
+  "other": "%n mionsamhail"
+ },
+ "%n visible": {
+  "one": "%n le feiceáil",
+  "two": "%n le feiceáil",
+  "few": "%n le feiceáil",
+  "many": "%n le feiceáil",
+  "other": "%n le feiceáil"
+ },
  "(no application)": "(gan feidhmchlár)",
- ", %n links (not followed)": {"one": ", %n nasc (nár leanadh)", "two": ", %n nasc (nár leanadh)", "few": ", %n nasc (nár leanadh)", "many": ", %n nasc (nár leanadh)", "other": ", %n nasc (nár leanadh)"},
+ ", %n links (not followed)": {
+  "one": ", %n nasc (nár leanadh)",
+  "two": ", %n nasc (nár leanadh)",
+  "few": ", %n nasc (nár leanadh)",
+  "many": ", %n nasc (nár leanadh)",
+  "other": ", %n nasc (nár leanadh)"
+ },
  ": %1 without read permission": ": %1 gan cead léite",
  "A label holds 1 to 96 bytes.": "Bíonn idir 1 agus 96 beart i lipéad.",
  "A name can't be empty, contain / or be . or ..": "Ní féidir ainm a bheith folamh, / a bheith ann, ná . nó .. a bheith ann",
@@ -115,8 +235,20 @@
  "Connect…": "Nasc…",
  "Contents: %1": "Ábhar: %1",
  "Context menu": "Roghchlár comhthéacs",
- "Copied %n items": {"one": "Cóipeáladh %n mhír", "two": "Cóipeáladh %n mhír", "few": "Cóipeáladh %n mhír", "many": "Cóipeáladh %n mír", "other": "Cóipeáladh %n mír"},
- "Copied %n paths": {"one": "Cóipeáladh %n chosán", "two": "Cóipeáladh %n chosán", "few": "Cóipeáladh %n chosán", "many": "Cóipeáladh %n gcosán", "other": "Cóipeáladh %n gcosán"},
+ "Copied %n items": {
+  "one": "Cóipeáladh %n mhír",
+  "two": "Cóipeáladh %n mhír",
+  "few": "Cóipeáladh %n mhír",
+  "many": "Cóipeáladh %n mír",
+  "other": "Cóipeáladh %n mír"
+ },
+ "Copied %n paths": {
+  "one": "Cóipeáladh %n chosán",
+  "two": "Cóipeáladh %n chosán",
+  "few": "Cóipeáladh %n chosán",
+  "many": "Cóipeáladh %n gcosán",
+  "other": "Cóipeáladh %n gcosán"
+ },
  "Copied the path": "Cóipeáladh an cosán",
  "Copy": "Cóipeáil",
  "Copy %1 to:": "Cóipeáil %1 go:",
@@ -142,7 +274,13 @@
  "Current": "Reatha",
  "Current path unavailable": "Níl an cosán reatha ar fáil",
  "Cut": "Gearr",
- "Cut %n items": {"one": "Gearradh %n mhír", "two": "Gearradh %n mhír", "few": "Gearradh %n mhír", "many": "Gearradh %n mír", "other": "Gearradh %n mír"},
+ "Cut %n items": {
+  "one": "Gearradh %n mhír",
+  "two": "Gearradh %n mhír",
+  "few": "Gearradh %n mhír",
+  "many": "Gearradh %n mír",
+  "other": "Gearradh %n mír"
+ },
  "Cyan": "Mothallghlas",
  "Data": "Sonraí",
  "Database": "Bunachar sonraí",
@@ -314,6 +452,7 @@
  "No servers found on this network; type an address below": "Níor aimsíodh freastalaí ar an líonra seo; clóscríobh seoladh thíos",
  "No starred items · Ctrl+E stars the focused item in any folder": "Níl aon mhíreanna le réalta · Cuireann Ctrl+E réalta leis an mír fhócasaithe in aon fhillteán",
  "No terminal was found.": "Níor aimsíodh teirminéal.",
+ "No trash is available on this drive.": "Níl aon bhruscar ar fáil ar an tiomántán seo.",
  "No valid properties; you can reload.": "Níl aon airíonna bailí; is féidir leat athlódáil.",
  "Not a valid portal backend.": "Ní inneall tairsí bailí é.",
  "Not a valid type or application.": "Cineál nó feidhmchlár neamhbhailí.",
@@ -408,7 +547,13 @@
  "Requested path: %1": "Cosán iarrtha: %1",
  "Reset Grid zoom": "Athshocraigh zúmáil na Greille",
  "Restore": "Athchóirigh",
- "Restore %n Items": {"one": "Athchóirigh %n mhír", "two": "Athchóirigh %n mhír", "few": "Athchóirigh %n mhír", "many": "Athchóirigh %n mír", "other": "Athchóirigh %n mír"},
+ "Restore %n Items": {
+  "one": "Athchóirigh %n mhír",
+  "two": "Athchóirigh %n mhír",
+  "few": "Athchóirigh %n mhír",
+  "many": "Athchóirigh %n mír",
+  "other": "Athchóirigh %n mír"
+ },
  "Restore it first to open it": "Athchóirigh é ar dtús chun é a oscailt",
  "Restore the previous file chooser": "Athchuir an roghnóir comhad roimhe seo",
  "Restore the previous file chooser (%1)": "Athchuir an roghnóir comhad roimhe seo (%1)",
@@ -442,9 +587,21 @@
  "Select an item": "Roghnaigh mír",
  "Select at least one item": "Roghnaigh mír amháin ar a laghad",
  "Selection": "Roghnúchán",
- "Selection of %n objects: %1": {"one": "Roghnúchán de %n réad: %1", "two": "Roghnúchán de %n réad: %1", "few": "Roghnúchán de %n réad: %1", "many": "Roghnúchán de %n réad: %1", "other": "Roghnúchán de %n réad: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Roghnúchán de %n réad: %1",
+  "two": "Roghnúchán de %n réad: %1",
+  "few": "Roghnúchán de %n réad: %1",
+  "many": "Roghnúchán de %n réad: %1",
+  "other": "Roghnúchán de %n réad: %1"
+ },
  "Selection tools": "Uirlisí roghnúcháin",
- "Send %n items to Trash": {"one": "Cuir %n mhír sa Bhruscar", "two": "Cuir %n mhír sa Bhruscar", "few": "Cuir %n mhír sa Bhruscar", "many": "Cuir %n mír sa Bhruscar", "other": "Cuir %n mír sa Bhruscar"},
+ "Send %n items to Trash": {
+  "one": "Cuir %n mhír sa Bhruscar",
+  "two": "Cuir %n mhír sa Bhruscar",
+  "few": "Cuir %n mhír sa Bhruscar",
+  "many": "Cuir %n mír sa Bhruscar",
+  "other": "Cuir %n mír sa Bhruscar"
+ },
  "Send the selection to the trash": "Cuir an roghnúchán sa bhruscar",
  "Send to Trash": "Cuir sa Bhruscar",
  "Sending to %1…": "Ag seoladh chuig %1…",

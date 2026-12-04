@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 verður eytt varanlega. Ekki er hægt að afturkalla það.",
  "%1 · unavailable": "%1 · ekki tiltækt",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: sláðu inn >command eða :place og ýttu á Enter til að opna síaða yfirlitið; veldu svo aðgerð eða áfangastað.",
- "%n commands": {"one": "%n skipun", "other": "%n skipanir"},
- "%n entries": {"one": "%n færsla", "other": "%n færslur"},
- "%n favorites": {"one": "%n eftirlæti", "other": "%n eftirlæti"},
- "%n files": {"one": "%n skrá", "other": "%n skrár"},
- "%n folders": {"one": "%n mappa", "other": "%n möppur"},
- "%n items": {"one": "%n atriði", "other": "%n atriði"},
- "%n items removed from Recents": {"one": "%n atriði fjarlægt úr Nýlegu", "other": "%n atriði fjarlægð úr Nýlegu"},
- "%n items removed from starred": {"one": "%n atriði fjarlægt úr stjörnumerktum", "other": "%n atriði fjarlægð úr stjörnumerktum"},
- "%n items starred": {"one": "%n atriði stjörnumerkt", "other": "%n atriði stjörnumerkt"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n atriði verður eytt varanlega. Ekki er hægt að afturkalla það.", "other": "%n atriðum verður eytt varanlega. Ekki er hægt að afturkalla það."},
- "%n loaded": {"one": "%n hlaðið", "other": "%n hlaðin"},
- "%n marked": {"one": "%n merkt", "other": "%n merkt"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n þessara nafna er þegar til. Vistun skiptir því út.", "other": "%n þessara nafna eru þegar til. Vistun skiptir þeim út."},
- "%n pending": {"one": "%n í bið", "other": "%n í bið"},
- "%n pending operations cleared": {"one": "%n aðgerð í bið hreinsuð", "other": "%n aðgerðir í bið hreinsaðar"},
- "%n queued": {"one": "%n í röð", "other": "%n í röð"},
- "%n servers found on this network": {"one": "%n þjónn fannst á þessu neti", "other": "%n þjónar fundust á þessu neti"},
- "%n thumbnails": {"one": "%n smámynd", "other": "%n smámyndir"},
- "%n visible": {"one": "%n sýnilegt", "other": "%n sýnileg"},
+ "%n commands": {
+  "one": "%n skipun",
+  "other": "%n skipanir"
+ },
+ "%n entries": {
+  "one": "%n færsla",
+  "other": "%n færslur"
+ },
+ "%n favorites": {
+  "one": "%n eftirlæti",
+  "other": "%n eftirlæti"
+ },
+ "%n files": {
+  "one": "%n skrá",
+  "other": "%n skrár"
+ },
+ "%n folders": {
+  "one": "%n mappa",
+  "other": "%n möppur"
+ },
+ "%n items": {
+  "one": "%n atriði",
+  "other": "%n atriði"
+ },
+ "%n items removed from Recents": {
+  "one": "%n atriði fjarlægt úr Nýlegu",
+  "other": "%n atriði fjarlægð úr Nýlegu"
+ },
+ "%n items removed from starred": {
+  "one": "%n atriði fjarlægt úr stjörnumerktum",
+  "other": "%n atriði fjarlægð úr stjörnumerktum"
+ },
+ "%n items starred": {
+  "one": "%n atriði stjörnumerkt",
+  "other": "%n atriði stjörnumerkt"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n atriði verður eytt varanlega. Ekki er hægt að afturkalla það.",
+  "other": "%n atriðum verður eytt varanlega. Ekki er hægt að afturkalla það."
+ },
+ "%n loaded": {
+  "one": "%n hlaðið",
+  "other": "%n hlaðin"
+ },
+ "%n marked": {
+  "one": "%n merkt",
+  "other": "%n merkt"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n þessara nafna er þegar til. Vistun skiptir því út.",
+  "other": "%n þessara nafna eru þegar til. Vistun skiptir þeim út."
+ },
+ "%n pending": {
+  "one": "%n í bið",
+  "other": "%n í bið"
+ },
+ "%n pending operations cleared": {
+  "one": "%n aðgerð í bið hreinsuð",
+  "other": "%n aðgerðir í bið hreinsaðar"
+ },
+ "%n queued": {
+  "one": "%n í röð",
+  "other": "%n í röð"
+ },
+ "%n servers found on this network": {
+  "one": "%n þjónn fannst á þessu neti",
+  "other": "%n þjónar fundust á þessu neti"
+ },
+ "%n thumbnails": {
+  "one": "%n smámynd",
+  "other": "%n smámyndir"
+ },
+ "%n visible": {
+  "one": "%n sýnilegt",
+  "other": "%n sýnileg"
+ },
  "(no application)": "(ekkert forrit)",
- ", %n links (not followed)": {"one": ", %n tengill (ekki fylgt)", "other": ", %n tenglar (ekki fylgt)"},
+ ", %n links (not followed)": {
+  "one": ", %n tengill (ekki fylgt)",
+  "other": ", %n tenglar (ekki fylgt)"
+ },
  ": %1 without read permission": ": %1 án lesheimildar",
  "A label holds 1 to 96 bytes.": "Heiti rúmar 1 til 96 bæti.",
  "A name can't be empty, contain / or be . or ..": "Nafn má ekki vera tómt, innihalda / eða vera . eða ..",
@@ -115,8 +175,14 @@
  "Connect…": "Tengjast…",
  "Contents: %1": "Innihald: %1",
  "Context menu": "Samhengisvalmynd",
- "Copied %n items": {"one": "%n atriði afritað", "other": "%n atriði afrituð"},
- "Copied %n paths": {"one": "%n slóð afrituð", "other": "%n slóðir afritaðar"},
+ "Copied %n items": {
+  "one": "%n atriði afritað",
+  "other": "%n atriði afrituð"
+ },
+ "Copied %n paths": {
+  "one": "%n slóð afrituð",
+  "other": "%n slóðir afritaðar"
+ },
  "Copied the path": "Slóðin var afrituð",
  "Copy": "Afrita",
  "Copy %1 to:": "Afrita %1 í:",
@@ -142,7 +208,10 @@
  "Current": "Núverandi",
  "Current path unavailable": "Núverandi slóð ekki tiltæk",
  "Cut": "Klippa",
- "Cut %n items": {"one": "%n atriði klippt", "other": "%n atriði klippt"},
+ "Cut %n items": {
+  "one": "%n atriði klippt",
+  "other": "%n atriði klippt"
+ },
  "Cyan": "Blágrænn",
  "Data": "Gögn",
  "Database": "Gagnagrunnur",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "Engir þjónar fundust á þessu neti; sláðu inn vistfang hér fyrir neðan",
  "No starred items · Ctrl+E stars the focused item in any folder": "Engin stjörnumerkt atriði · Ctrl+E stjörnumerkir atriðið í fókus í hvaða möppu sem er",
  "No terminal was found.": "Engin skipanalína fannst.",
+ "No trash is available on this drive.": "Engin ruslakarfa er í boði á þessu drifi.",
  "No valid properties; you can reload.": "Engir gildir eiginleikar; þú getur endurhlaðið.",
  "Not a valid portal backend.": "Ekki gildur bakendi gáttar.",
  "Not a valid type or application.": "Ógild tegund eða forrit.",
@@ -408,7 +478,10 @@
  "Requested path: %1": "Umbeðin slóð: %1",
  "Reset Grid zoom": "Endurstilla aðdrátt í Reitaneti",
  "Restore": "Endurheimta",
- "Restore %n Items": {"one": "Endurheimta %n atriði", "other": "Endurheimta %n atriði"},
+ "Restore %n Items": {
+  "one": "Endurheimta %n atriði",
+  "other": "Endurheimta %n atriði"
+ },
  "Restore it first to open it": "Endurheimtu það fyrst til að opna það",
  "Restore the previous file chooser": "Endurheimta fyrra skráaval",
  "Restore the previous file chooser (%1)": "Endurheimta fyrra skráaval (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "Veldu atriði",
  "Select at least one item": "Veldu að minnsta kosti eitt atriði",
  "Selection": "Val",
- "Selection of %n objects: %1": {"one": "Val á %n hlut: %1", "other": "Val á %n hlutum: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Val á %n hlut: %1",
+  "other": "Val á %n hlutum: %1"
+ },
  "Selection tools": "Valverkfæri",
- "Send %n items to Trash": {"one": "Færa %n atriði í ruslafötuna", "other": "Færa %n atriði í ruslafötuna"},
+ "Send %n items to Trash": {
+  "one": "Færa %n atriði í ruslafötuna",
+  "other": "Færa %n atriði í ruslafötuna"
+ },
  "Send the selection to the trash": "Færa valið í ruslafötuna",
  "Send to Trash": "Færa í ruslafötuna",
  "Sending to %1…": "Sendi til %1…",

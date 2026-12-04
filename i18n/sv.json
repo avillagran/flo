@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 raderas permanent. Det går inte att ångra.",
  "%1 · unavailable": "%1 · inte tillgänglig",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: skriv >command eller :place och tryck på Enter för att öppna den filtrerade katalogen; välj sedan en åtgärd eller ett mål.",
- "%n commands": {"one": "%n kommando", "other": "%n kommandon"},
- "%n entries": {"one": "%n post", "other": "%n poster"},
- "%n favorites": {"one": "%n favorit", "other": "%n favoriter"},
- "%n files": {"one": "%n fil", "other": "%n filer"},
- "%n folders": {"one": "%n mapp", "other": "%n mappar"},
- "%n items": {"one": "%n objekt", "other": "%n objekt"},
- "%n items removed from Recents": {"one": "%n objekt borttaget från Senaste", "other": "%n objekt borttagna från Senaste"},
- "%n items removed from starred": {"one": "%n objekt borttaget från stjärnmärkta", "other": "%n objekt borttagna från stjärnmärkta"},
- "%n items starred": {"one": "%n objekt stjärnmärkt", "other": "%n objekt stjärnmärkta"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n objekt raderas permanent. Det går inte att ångra.", "other": "%n objekt raderas permanent. Det går inte att ångra."},
- "%n loaded": {"one": "%n inläst", "other": "%n inlästa"},
- "%n marked": {"one": "%n märkt", "other": "%n märkta"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n av dessa namn finns redan. Spara ersätter det.", "other": "%n av dessa namn finns redan. Spara ersätter dem."},
- "%n pending": {"one": "%n väntande", "other": "%n väntande"},
- "%n pending operations cleared": {"one": "%n väntande åtgärd rensad", "other": "%n väntande åtgärder rensade"},
- "%n queued": {"one": "%n i kö", "other": "%n i kö"},
- "%n servers found on this network": {"one": "%n server hittades i det här nätverket", "other": "%n servrar hittades i det här nätverket"},
- "%n thumbnails": {"one": "%n miniatyr", "other": "%n miniatyrer"},
- "%n visible": {"one": "%n synlig", "other": "%n synliga"},
+ "%n commands": {
+  "one": "%n kommando",
+  "other": "%n kommandon"
+ },
+ "%n entries": {
+  "one": "%n post",
+  "other": "%n poster"
+ },
+ "%n favorites": {
+  "one": "%n favorit",
+  "other": "%n favoriter"
+ },
+ "%n files": {
+  "one": "%n fil",
+  "other": "%n filer"
+ },
+ "%n folders": {
+  "one": "%n mapp",
+  "other": "%n mappar"
+ },
+ "%n items": {
+  "one": "%n objekt",
+  "other": "%n objekt"
+ },
+ "%n items removed from Recents": {
+  "one": "%n objekt borttaget från Senaste",
+  "other": "%n objekt borttagna från Senaste"
+ },
+ "%n items removed from starred": {
+  "one": "%n objekt borttaget från stjärnmärkta",
+  "other": "%n objekt borttagna från stjärnmärkta"
+ },
+ "%n items starred": {
+  "one": "%n objekt stjärnmärkt",
+  "other": "%n objekt stjärnmärkta"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n objekt raderas permanent. Det går inte att ångra.",
+  "other": "%n objekt raderas permanent. Det går inte att ångra."
+ },
+ "%n loaded": {
+  "one": "%n inläst",
+  "other": "%n inlästa"
+ },
+ "%n marked": {
+  "one": "%n märkt",
+  "other": "%n märkta"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n av dessa namn finns redan. Spara ersätter det.",
+  "other": "%n av dessa namn finns redan. Spara ersätter dem."
+ },
+ "%n pending": {
+  "one": "%n väntande",
+  "other": "%n väntande"
+ },
+ "%n pending operations cleared": {
+  "one": "%n väntande åtgärd rensad",
+  "other": "%n väntande åtgärder rensade"
+ },
+ "%n queued": {
+  "one": "%n i kö",
+  "other": "%n i kö"
+ },
+ "%n servers found on this network": {
+  "one": "%n server hittades i det här nätverket",
+  "other": "%n servrar hittades i det här nätverket"
+ },
+ "%n thumbnails": {
+  "one": "%n miniatyr",
+  "other": "%n miniatyrer"
+ },
+ "%n visible": {
+  "one": "%n synlig",
+  "other": "%n synliga"
+ },
  "(no application)": "(inget program)",
- ", %n links (not followed)": {"one": ", %n länk (följs inte)", "other": ", %n länkar (följs inte)"},
+ ", %n links (not followed)": {
+  "one": ", %n länk (följs inte)",
+  "other": ", %n länkar (följs inte)"
+ },
  ": %1 without read permission": ": %1 utan läsbehörighet",
  "A label holds 1 to 96 bytes.": "En etikett rymmer 1 till 96 byte.",
  "A name can't be empty, contain / or be . or ..": "Ett namn får inte vara tomt, innehålla / eller vara . eller ..",
@@ -115,8 +175,14 @@
  "Connect…": "Anslut…",
  "Contents: %1": "Innehåll: %1",
  "Context menu": "Snabbmeny",
- "Copied %n items": {"one": "%n objekt kopierat", "other": "%n objekt kopierade"},
- "Copied %n paths": {"one": "%n sökväg kopierad", "other": "%n sökvägar kopierade"},
+ "Copied %n items": {
+  "one": "%n objekt kopierat",
+  "other": "%n objekt kopierade"
+ },
+ "Copied %n paths": {
+  "one": "%n sökväg kopierad",
+  "other": "%n sökvägar kopierade"
+ },
  "Copied the path": "Sökvägen har kopierats",
  "Copy": "Kopiera",
  "Copy %1 to:": "Kopiera %1 till:",
@@ -142,7 +208,10 @@
  "Current": "Aktuell",
  "Current path unavailable": "Aktuell sökväg inte tillgänglig",
  "Cut": "Klipp ut",
- "Cut %n items": {"one": "%n objekt urklippt", "other": "%n objekt urklippta"},
+ "Cut %n items": {
+  "one": "%n objekt urklippt",
+  "other": "%n objekt urklippta"
+ },
  "Cyan": "Cyan",
  "Data": "Data",
  "Database": "Databas",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "Inga servrar hittades i det här nätverket; skriv en adress nedan",
  "No starred items · Ctrl+E stars the focused item in any folder": "Inga stjärnmärkta objekt · Ctrl+E stjärnmärker det fokuserade objektet i valfri mapp",
  "No terminal was found.": "Ingen terminal hittades.",
+ "No trash is available on this drive.": "Ingen papperskorg är tillgänglig på den här enheten.",
  "No valid properties; you can reload.": "Inga giltiga egenskaper; du kan läsa in igen.",
  "Not a valid portal backend.": "Ingen giltig portalbakände.",
  "Not a valid type or application.": "Ogiltig typ eller ogiltigt program.",
@@ -408,7 +478,10 @@
  "Requested path: %1": "Begärd sökväg: %1",
  "Reset Grid zoom": "Återställ zoom i Rutnät",
  "Restore": "Återställ",
- "Restore %n Items": {"one": "Återställ %n objekt", "other": "Återställ %n objekt"},
+ "Restore %n Items": {
+  "one": "Återställ %n objekt",
+  "other": "Återställ %n objekt"
+ },
  "Restore it first to open it": "Återställ det först för att öppna det",
  "Restore the previous file chooser": "Återställ föregående filväljare",
  "Restore the previous file chooser (%1)": "Återställ föregående filväljare (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "Markera ett objekt",
  "Select at least one item": "Markera minst ett objekt",
  "Selection": "Markering",
- "Selection of %n objects: %1": {"one": "Markering av %n objekt: %1", "other": "Markering av %n objekt: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Markering av %n objekt: %1",
+  "other": "Markering av %n objekt: %1"
+ },
  "Selection tools": "Markeringsverktyg",
- "Send %n items to Trash": {"one": "Flytta %n objekt till papperskorgen", "other": "Flytta %n objekt till papperskorgen"},
+ "Send %n items to Trash": {
+  "one": "Flytta %n objekt till papperskorgen",
+  "other": "Flytta %n objekt till papperskorgen"
+ },
  "Send the selection to the trash": "Flytta markeringen till papperskorgen",
  "Send to Trash": "Flytta till papperskorgen",
  "Sending to %1…": "Skickar till %1…",

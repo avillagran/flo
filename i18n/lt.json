@@ -23,27 +23,107 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 bus ištrintas visam laikui. Šio veiksmo atšaukti negalima.",
  "%1 · unavailable": "%1 · nepasiekiama",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: įveskite >command arba :place ir paspauskite Enter, kad atvertumėte filtruotą katalogą; tada pasirinkite veiksmą arba paskirties vietą.",
- "%n commands": {"one": "%n komanda", "few": "%n komandos", "other": "%n komandų"},
- "%n entries": {"one": "%n įrašas", "few": "%n įrašai", "other": "%n įrašų"},
- "%n favorites": {"one": "%n mėgstamas", "few": "%n mėgstami", "other": "%n mėgstamų"},
- "%n files": {"one": "%n failas", "few": "%n failai", "other": "%n failų"},
- "%n folders": {"one": "%n aplankas", "few": "%n aplankai", "other": "%n aplankų"},
- "%n items": {"one": "%n elementas", "few": "%n elementai", "other": "%n elementų"},
- "%n items removed from Recents": {"one": "%n elementas pašalintas iš neseniai naudotų", "few": "%n elementai pašalinti iš neseniai naudotų", "other": "%n elementų pašalinta iš neseniai naudotų"},
- "%n items removed from starred": {"one": "%n elementas pašalintas iš pažymėtų žvaigždute", "few": "%n elementai pašalinti iš pažymėtų žvaigždute", "other": "%n elementų pašalinta iš pažymėtų žvaigždute"},
- "%n items starred": {"one": "%n elementas pažymėtas žvaigždute", "few": "%n elementai pažymėti žvaigždute", "other": "%n elementų pažymėta žvaigždute"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n elementas bus ištrintas visam laikui. Šio veiksmo atšaukti negalima.", "few": "%n elementai bus ištrinti visam laikui. Šio veiksmo atšaukti negalima.", "other": "%n elementų bus ištrinta visam laikui. Šio veiksmo atšaukti negalima."},
- "%n loaded": {"one": "Įkelta: %n", "few": "Įkelta: %n", "other": "Įkelta: %n"},
- "%n marked": {"one": "%n pažymėtas", "few": "%n pažymėti", "other": "%n pažymėta"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n iš šių pavadinimų jau yra. Įrašius jis bus pakeistas.", "few": "%n iš šių pavadinimų jau yra. Įrašius jie bus pakeisti.", "other": "%n iš šių pavadinimų jau yra. Įrašius jie bus pakeisti."},
- "%n pending": {"one": "%n laukiantis", "few": "%n laukiantys", "other": "%n laukiančių"},
- "%n pending operations cleared": {"one": "Išvalyta %n laukianti operacija", "few": "Išvalytos %n laukiančios operacijos", "other": "Išvalyta %n laukiančių operacijų"},
- "%n queued": {"one": "%n eilėje", "few": "%n eilėje", "other": "%n eilėje"},
- "%n servers found on this network": {"one": "Šiame tinkle rastas %n serveris", "few": "Šiame tinkle rasti %n serveriai", "other": "Šiame tinkle rasta %n serverių"},
- "%n thumbnails": {"one": "%n miniatiūra", "few": "%n miniatiūros", "other": "%n miniatiūrų"},
- "%n visible": {"one": "Matoma: %n", "few": "Matoma: %n", "other": "Matoma: %n"},
+ "%n commands": {
+  "one": "%n komanda",
+  "few": "%n komandos",
+  "other": "%n komandų"
+ },
+ "%n entries": {
+  "one": "%n įrašas",
+  "few": "%n įrašai",
+  "other": "%n įrašų"
+ },
+ "%n favorites": {
+  "one": "%n mėgstamas",
+  "few": "%n mėgstami",
+  "other": "%n mėgstamų"
+ },
+ "%n files": {
+  "one": "%n failas",
+  "few": "%n failai",
+  "other": "%n failų"
+ },
+ "%n folders": {
+  "one": "%n aplankas",
+  "few": "%n aplankai",
+  "other": "%n aplankų"
+ },
+ "%n items": {
+  "one": "%n elementas",
+  "few": "%n elementai",
+  "other": "%n elementų"
+ },
+ "%n items removed from Recents": {
+  "one": "%n elementas pašalintas iš neseniai naudotų",
+  "few": "%n elementai pašalinti iš neseniai naudotų",
+  "other": "%n elementų pašalinta iš neseniai naudotų"
+ },
+ "%n items removed from starred": {
+  "one": "%n elementas pašalintas iš pažymėtų žvaigždute",
+  "few": "%n elementai pašalinti iš pažymėtų žvaigždute",
+  "other": "%n elementų pašalinta iš pažymėtų žvaigždute"
+ },
+ "%n items starred": {
+  "one": "%n elementas pažymėtas žvaigždute",
+  "few": "%n elementai pažymėti žvaigždute",
+  "other": "%n elementų pažymėta žvaigždute"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n elementas bus ištrintas visam laikui. Šio veiksmo atšaukti negalima.",
+  "few": "%n elementai bus ištrinti visam laikui. Šio veiksmo atšaukti negalima.",
+  "other": "%n elementų bus ištrinta visam laikui. Šio veiksmo atšaukti negalima."
+ },
+ "%n loaded": {
+  "one": "Įkelta: %n",
+  "few": "Įkelta: %n",
+  "other": "Įkelta: %n"
+ },
+ "%n marked": {
+  "one": "%n pažymėtas",
+  "few": "%n pažymėti",
+  "other": "%n pažymėta"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n iš šių pavadinimų jau yra. Įrašius jis bus pakeistas.",
+  "few": "%n iš šių pavadinimų jau yra. Įrašius jie bus pakeisti.",
+  "other": "%n iš šių pavadinimų jau yra. Įrašius jie bus pakeisti."
+ },
+ "%n pending": {
+  "one": "%n laukiantis",
+  "few": "%n laukiantys",
+  "other": "%n laukiančių"
+ },
+ "%n pending operations cleared": {
+  "one": "Išvalyta %n laukianti operacija",
+  "few": "Išvalytos %n laukiančios operacijos",
+  "other": "Išvalyta %n laukiančių operacijų"
+ },
+ "%n queued": {
+  "one": "%n eilėje",
+  "few": "%n eilėje",
+  "other": "%n eilėje"
+ },
+ "%n servers found on this network": {
+  "one": "Šiame tinkle rastas %n serveris",
+  "few": "Šiame tinkle rasti %n serveriai",
+  "other": "Šiame tinkle rasta %n serverių"
+ },
+ "%n thumbnails": {
+  "one": "%n miniatiūra",
+  "few": "%n miniatiūros",
+  "other": "%n miniatiūrų"
+ },
+ "%n visible": {
+  "one": "Matoma: %n",
+  "few": "Matoma: %n",
+  "other": "Matoma: %n"
+ },
  "(no application)": "(nėra programos)",
- ", %n links (not followed)": {"one": ", %n nuoroda (nesekama)", "few": ", %n nuorodos (nesekamos)", "other": ", %n nuorodų (nesekamų)"},
+ ", %n links (not followed)": {
+  "one": ", %n nuoroda (nesekama)",
+  "few": ", %n nuorodos (nesekamos)",
+  "other": ", %n nuorodų (nesekamų)"
+ },
  ": %1 without read permission": ": %1 be skaitymo leidimo",
  "A label holds 1 to 96 bytes.": "Etiketėje gali būti nuo 1 iki 96 baitų.",
  "A name can't be empty, contain / or be . or ..": "Pavadinimas negali būti tuščias, turėti / ar būti . arba ..",
@@ -115,8 +195,16 @@
  "Connect…": "Prisijungti…",
  "Contents: %1": "Turinys: %1",
  "Context menu": "Kontekstinis meniu",
- "Copied %n items": {"one": "Nukopijuotas %n elementas", "few": "Nukopijuoti %n elementai", "other": "Nukopijuota %n elementų"},
- "Copied %n paths": {"one": "Nukopijuotas %n kelias", "few": "Nukopijuoti %n keliai", "other": "Nukopijuota %n kelių"},
+ "Copied %n items": {
+  "one": "Nukopijuotas %n elementas",
+  "few": "Nukopijuoti %n elementai",
+  "other": "Nukopijuota %n elementų"
+ },
+ "Copied %n paths": {
+  "one": "Nukopijuotas %n kelias",
+  "few": "Nukopijuoti %n keliai",
+  "other": "Nukopijuota %n kelių"
+ },
  "Copied the path": "Kelias nukopijuotas",
  "Copy": "Kopijuoti",
  "Copy %1 to:": "Kopijuoti %1 į:",
@@ -142,7 +230,11 @@
  "Current": "Dabartinis",
  "Current path unavailable": "Dabartinis kelias nepasiekiamas",
  "Cut": "Iškirpti",
- "Cut %n items": {"one": "Iškirptas %n elementas", "few": "Iškirpti %n elementai", "other": "Iškirpta %n elementų"},
+ "Cut %n items": {
+  "one": "Iškirptas %n elementas",
+  "few": "Iškirpti %n elementai",
+  "other": "Iškirpta %n elementų"
+ },
  "Cyan": "Žydra",
  "Data": "Duomenys",
  "Database": "Duomenų bazė",
@@ -314,6 +406,7 @@
  "No servers found on this network; type an address below": "Šiame tinkle serverių nerasta; įveskite adresą žemiau",
  "No starred items · Ctrl+E stars the focused item in any folder": "Nėra pažymėtų žvaigždute · Ctrl+E pažymi sufokusuotą elementą bet kuriame aplanke",
  "No terminal was found.": "Terminalas nerastas.",
+ "No trash is available on this drive.": "Šiame diske nėra šiukšlinės.",
  "No valid properties; you can reload.": "Nėra tinkamų savybių; galite įkelti iš naujo.",
  "Not a valid portal backend.": "Netinkama portalo posistemė.",
  "Not a valid type or application.": "Netinkamas tipas arba programa.",
@@ -408,7 +501,11 @@
  "Requested path: %1": "Prašytas kelias: %1",
  "Reset Grid zoom": "Atkurti tinklelio mastelį",
  "Restore": "Atkurti",
- "Restore %n Items": {"one": "Atkurti %n elementą", "few": "Atkurti %n elementus", "other": "Atkurti %n elementų"},
+ "Restore %n Items": {
+  "one": "Atkurti %n elementą",
+  "few": "Atkurti %n elementus",
+  "other": "Atkurti %n elementų"
+ },
  "Restore it first to open it": "Pirmiausia atkurkite, kad atidarytumėte",
  "Restore the previous file chooser": "Atkurti ankstesnį failų parinkiklį",
  "Restore the previous file chooser (%1)": "Atkurti ankstesnį failų parinkiklį (%1)",
@@ -442,9 +539,17 @@
  "Select an item": "Pažymėkite elementą",
  "Select at least one item": "Pažymėkite bent vieną elementą",
  "Selection": "Žymėjimas",
- "Selection of %n objects: %1": {"one": "Pažymėtas %n objektas: %1", "few": "Pažymėti %n objektai: %1", "other": "Pažymėta %n objektų: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Pažymėtas %n objektas: %1",
+  "few": "Pažymėti %n objektai: %1",
+  "other": "Pažymėta %n objektų: %1"
+ },
  "Selection tools": "Žymėjimo įrankiai",
- "Send %n items to Trash": {"one": "Perkelti %n elementą į šiukšlinę", "few": "Perkelti %n elementus į šiukšlinę", "other": "Perkelti %n elementų į šiukšlinę"},
+ "Send %n items to Trash": {
+  "one": "Perkelti %n elementą į šiukšlinę",
+  "few": "Perkelti %n elementus į šiukšlinę",
+  "other": "Perkelti %n elementų į šiukšlinę"
+ },
  "Send the selection to the trash": "Perkelti žymėjimą į šiukšlinę",
  "Send to Trash": "Perkelti į šiukšlinę",
  "Sending to %1…": "Siunčiama į %1…",

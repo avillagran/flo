@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 हमेशा के लिए हटा दिया जाएगा। इसे पहले जैसा नहीं किया जा सकता।",
  "%1 · unavailable": "%1 · उपलब्ध नहीं",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: >command या :place लिखें और फ़िल्टर किया गया कैटलॉग खोलने के लिए Enter दबाएँ; फिर कोई कार्रवाई या गंतव्य चुनें।",
- "%n commands": {"one": "%n कमांड", "other": "%n कमांड"},
- "%n entries": {"one": "%n प्रविष्टि", "other": "%n प्रविष्टियाँ"},
- "%n favorites": {"one": "%n पसंदीदा", "other": "%n पसंदीदा"},
- "%n files": {"one": "%n फ़ाइल", "other": "%n फ़ाइलें"},
- "%n folders": {"one": "%n फ़ोल्डर", "other": "%n फ़ोल्डर"},
- "%n items": {"one": "%n आइटम", "other": "%n आइटम"},
- "%n items removed from Recents": {"one": "%n आइटम हाल के से हटाया गया", "other": "%n आइटम हाल के से हटाए गए"},
- "%n items removed from starred": {"one": "%n आइटम तारांकित से हटाया गया", "other": "%n आइटम तारांकित से हटाए गए"},
- "%n items starred": {"one": "%n आइटम तारांकित किया गया", "other": "%n आइटम तारांकित किए गए"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n आइटम हमेशा के लिए हटा दिए जाएँगे। इसे पहले जैसा नहीं किया जा सकता।", "other": "%n आइटम हमेशा के लिए हटा दिए जाएँगे। इसे पहले जैसा नहीं किया जा सकता।"},
- "%n loaded": {"one": "%n लोड किया गया", "other": "%n लोड किए गए"},
- "%n marked": {"one": "%n चिह्नित", "other": "%n चिह्नित"},
- "%n of these names already exist. Saving replaces them.": {"one": "इन नामों में से %n पहले से मौजूद है। सहेजने से यह बदल जाएगा।", "other": "इन नामों में से %n पहले से मौजूद हैं। सहेजने से ये बदल जाएँगे।"},
- "%n pending": {"one": "%n लंबित", "other": "%n लंबित"},
- "%n pending operations cleared": {"one": "%n लंबित कार्रवाई साफ़ की गई", "other": "%n लंबित कार्रवाइयाँ साफ़ की गईं"},
- "%n queued": {"one": "%n कतार में", "other": "%n कतार में"},
- "%n servers found on this network": {"one": "इस नेटवर्क पर %n सर्वर मिला", "other": "इस नेटवर्क पर %n सर्वर मिले"},
- "%n thumbnails": {"one": "%n थंबनेल", "other": "%n थंबनेल"},
- "%n visible": {"one": "%n दिखाई दे रहा", "other": "%n दिखाई दे रहे"},
+ "%n commands": {
+  "one": "%n कमांड",
+  "other": "%n कमांड"
+ },
+ "%n entries": {
+  "one": "%n प्रविष्टि",
+  "other": "%n प्रविष्टियाँ"
+ },
+ "%n favorites": {
+  "one": "%n पसंदीदा",
+  "other": "%n पसंदीदा"
+ },
+ "%n files": {
+  "one": "%n फ़ाइल",
+  "other": "%n फ़ाइलें"
+ },
+ "%n folders": {
+  "one": "%n फ़ोल्डर",
+  "other": "%n फ़ोल्डर"
+ },
+ "%n items": {
+  "one": "%n आइटम",
+  "other": "%n आइटम"
+ },
+ "%n items removed from Recents": {
+  "one": "%n आइटम हाल के से हटाया गया",
+  "other": "%n आइटम हाल के से हटाए गए"
+ },
+ "%n items removed from starred": {
+  "one": "%n आइटम तारांकित से हटाया गया",
+  "other": "%n आइटम तारांकित से हटाए गए"
+ },
+ "%n items starred": {
+  "one": "%n आइटम तारांकित किया गया",
+  "other": "%n आइटम तारांकित किए गए"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n आइटम हमेशा के लिए हटा दिए जाएँगे। इसे पहले जैसा नहीं किया जा सकता।",
+  "other": "%n आइटम हमेशा के लिए हटा दिए जाएँगे। इसे पहले जैसा नहीं किया जा सकता।"
+ },
+ "%n loaded": {
+  "one": "%n लोड किया गया",
+  "other": "%n लोड किए गए"
+ },
+ "%n marked": {
+  "one": "%n चिह्नित",
+  "other": "%n चिह्नित"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "इन नामों में से %n पहले से मौजूद है। सहेजने से यह बदल जाएगा।",
+  "other": "इन नामों में से %n पहले से मौजूद हैं। सहेजने से ये बदल जाएँगे।"
+ },
+ "%n pending": {
+  "one": "%n लंबित",
+  "other": "%n लंबित"
+ },
+ "%n pending operations cleared": {
+  "one": "%n लंबित कार्रवाई साफ़ की गई",
+  "other": "%n लंबित कार्रवाइयाँ साफ़ की गईं"
+ },
+ "%n queued": {
+  "one": "%n कतार में",
+  "other": "%n कतार में"
+ },
+ "%n servers found on this network": {
+  "one": "इस नेटवर्क पर %n सर्वर मिला",
+  "other": "इस नेटवर्क पर %n सर्वर मिले"
+ },
+ "%n thumbnails": {
+  "one": "%n थंबनेल",
+  "other": "%n थंबनेल"
+ },
+ "%n visible": {
+  "one": "%n दिखाई दे रहा",
+  "other": "%n दिखाई दे रहे"
+ },
  "(no application)": "(कोई ऐप्लिकेशन नहीं)",
- ", %n links (not followed)": {"one": ", %n लिंक (फ़ॉलो नहीं किया गया)", "other": ", %n लिंक (फ़ॉलो नहीं किए गए)"},
+ ", %n links (not followed)": {
+  "one": ", %n लिंक (फ़ॉलो नहीं किया गया)",
+  "other": ", %n लिंक (फ़ॉलो नहीं किए गए)"
+ },
  ": %1 without read permission": ": %1 बिना पढ़ने की अनुमति के",
  "A label holds 1 to 96 bytes.": "लेबल में 1 से 96 बाइट होते हैं।",
  "A name can't be empty, contain / or be . or ..": "नाम खाली नहीं हो सकता, उसमें / नहीं हो सकता और वह . या .. नहीं हो सकता",
@@ -115,8 +175,14 @@
  "Connect…": "कनेक्ट करें…",
  "Contents: %1": "सामग्री: %1",
  "Context menu": "संदर्भ मेनू",
- "Copied %n items": {"one": "%n आइटम कॉपी किया गया", "other": "%n आइटम कॉपी किए गए"},
- "Copied %n paths": {"one": "%n पथ कॉपी किया गया", "other": "%n पथ कॉपी किए गए"},
+ "Copied %n items": {
+  "one": "%n आइटम कॉपी किया गया",
+  "other": "%n आइटम कॉपी किए गए"
+ },
+ "Copied %n paths": {
+  "one": "%n पथ कॉपी किया गया",
+  "other": "%n पथ कॉपी किए गए"
+ },
  "Copied the path": "पथ कॉपी किया गया",
  "Copy": "कॉपी करें",
  "Copy %1 to:": "%1 को यहाँ कॉपी करें:",
@@ -142,7 +208,10 @@
  "Current": "वर्तमान",
  "Current path unavailable": "वर्तमान पथ उपलब्ध नहीं",
  "Cut": "कट करें",
- "Cut %n items": {"one": "%n आइटम कट किया गया", "other": "%n आइटम कट किए गए"},
+ "Cut %n items": {
+  "one": "%n आइटम कट किया गया",
+  "other": "%n आइटम कट किए गए"
+ },
  "Cyan": "सियान",
  "Data": "डेटा",
  "Database": "डेटाबेस",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "इस नेटवर्क पर कोई सर्वर नहीं मिला; नीचे पता लिखें",
  "No starred items · Ctrl+E stars the focused item in any folder": "कोई तारांकित आइटम नहीं · Ctrl+E किसी भी फ़ोल्डर में फ़ोकस किए गए आइटम को तारांकित करता है",
  "No terminal was found.": "कोई टर्मिनल नहीं मिला।",
+ "No trash is available on this drive.": "इस ड्राइव पर कोई ट्रैश उपलब्ध नहीं है।",
  "No valid properties; you can reload.": "कोई मान्य गुण नहीं; आप फिर से लोड कर सकते हैं।",
  "Not a valid portal backend.": "मान्य पोर्टल बैकएंड नहीं है।",
  "Not a valid type or application.": "अमान्य प्रकार या ऐप्लिकेशन।",
@@ -408,7 +478,10 @@
  "Requested path: %1": "अनुरोधित पथ: %1",
  "Reset Grid zoom": "ग्रिड ज़ूम रीसेट करें",
  "Restore": "पुनर्स्थापित करें",
- "Restore %n Items": {"one": "%n आइटम पुनर्स्थापित करें", "other": "%n आइटम पुनर्स्थापित करें"},
+ "Restore %n Items": {
+  "one": "%n आइटम पुनर्स्थापित करें",
+  "other": "%n आइटम पुनर्स्थापित करें"
+ },
  "Restore it first to open it": "खोलने के लिए इसे पहले पुनर्स्थापित करें",
  "Restore the previous file chooser": "पिछला फ़ाइल चयनकर्ता वापस लाएँ",
  "Restore the previous file chooser (%1)": "पिछला फ़ाइल चयनकर्ता वापस लाएँ (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "कोई आइटम चुनें",
  "Select at least one item": "कम से कम एक आइटम चुनें",
  "Selection": "चयन",
- "Selection of %n objects: %1": {"one": "%n ऑब्जेक्ट का चयन: %1", "other": "%n ऑब्जेक्ट का चयन: %1"},
+ "Selection of %n objects: %1": {
+  "one": "%n ऑब्जेक्ट का चयन: %1",
+  "other": "%n ऑब्जेक्ट का चयन: %1"
+ },
  "Selection tools": "चयन टूल",
- "Send %n items to Trash": {"one": "%n आइटम ट्रैश में डालें", "other": "%n आइटम ट्रैश में डालें"},
+ "Send %n items to Trash": {
+  "one": "%n आइटम ट्रैश में डालें",
+  "other": "%n आइटम ट्रैश में डालें"
+ },
  "Send the selection to the trash": "चयन को ट्रैश में डालें",
  "Send to Trash": "ट्रैश में डालें",
  "Sending to %1…": "%1 को भेजा जा रहा है…",

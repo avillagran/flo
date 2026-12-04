@@ -1296,6 +1296,10 @@
   "plural": false
  },
  {
+  "source": "No trash is available on this drive.",
+  "plural": false
+ },
+ {
   "source": "No Undo · wheel/↑/↓ · Home/End · Tab permissions",
   "plural": false
  },

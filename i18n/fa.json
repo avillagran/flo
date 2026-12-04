@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 برای همیشه حذف خواهد شد. این کار قابل بازگشت نیست.",
  "%1 · unavailable": "%1 · در دسترس نیست",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: >command یا :place را بنویسید و Enter را بزنید تا فهرست پالایش‌شده باز شود؛ سپس یک کنش یا مقصد را انتخاب کنید.",
- "%n commands": {"one": "%n فرمان", "other": "%n فرمان"},
- "%n entries": {"one": "%n ورودی", "other": "%n ورودی"},
- "%n favorites": {"one": "%n علاقه‌مندی", "other": "%n علاقه‌مندی"},
- "%n files": {"one": "%n پرونده", "other": "%n پرونده"},
- "%n folders": {"one": "%n پوشه", "other": "%n پوشه"},
- "%n items": {"one": "%n مورد", "other": "%n مورد"},
- "%n items removed from Recents": {"one": "%n مورد از اخیر برداشته شد", "other": "%n مورد از اخیر برداشته شد"},
- "%n items removed from starred": {"one": "%n مورد از ستاره‌دارها برداشته شد", "other": "%n مورد از ستاره‌دارها برداشته شد"},
- "%n items starred": {"one": "%n مورد ستاره‌دار شد", "other": "%n مورد ستاره‌دار شد"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n مورد برای همیشه حذف خواهد شد. این کار قابل بازگشت نیست.", "other": "%n مورد برای همیشه حذف خواهد شد. این کار قابل بازگشت نیست."},
- "%n loaded": {"one": "%n بارگذاری‌شده", "other": "%n بارگذاری‌شده"},
- "%n marked": {"one": "%n علامت‌خورده", "other": "%n علامت‌خورده"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n مورد از این نام‌ها از قبل وجود دارد. ذخیره کردن آن را جایگزین می‌کند.", "other": "%n مورد از این نام‌ها از قبل وجود دارند. ذخیره کردن آن‌ها را جایگزین می‌کند."},
- "%n pending": {"one": "%n در انتظار", "other": "%n در انتظار"},
- "%n pending operations cleared": {"one": "%n کار در انتظار پاک شد", "other": "%n کار در انتظار پاک شد"},
- "%n queued": {"one": "%n در صف", "other": "%n در صف"},
- "%n servers found on this network": {"one": "%n سرور در این شبکه پیدا شد", "other": "%n سرور در این شبکه پیدا شد"},
- "%n thumbnails": {"one": "%n تصویر بندانگشتی", "other": "%n تصویر بندانگشتی"},
- "%n visible": {"one": "%n قابل مشاهده", "other": "%n قابل مشاهده"},
+ "%n commands": {
+  "one": "%n فرمان",
+  "other": "%n فرمان"
+ },
+ "%n entries": {
+  "one": "%n ورودی",
+  "other": "%n ورودی"
+ },
+ "%n favorites": {
+  "one": "%n علاقه‌مندی",
+  "other": "%n علاقه‌مندی"
+ },
+ "%n files": {
+  "one": "%n پرونده",
+  "other": "%n پرونده"
+ },
+ "%n folders": {
+  "one": "%n پوشه",
+  "other": "%n پوشه"
+ },
+ "%n items": {
+  "one": "%n مورد",
+  "other": "%n مورد"
+ },
+ "%n items removed from Recents": {
+  "one": "%n مورد از اخیر برداشته شد",
+  "other": "%n مورد از اخیر برداشته شد"
+ },
+ "%n items removed from starred": {
+  "one": "%n مورد از ستاره‌دارها برداشته شد",
+  "other": "%n مورد از ستاره‌دارها برداشته شد"
+ },
+ "%n items starred": {
+  "one": "%n مورد ستاره‌دار شد",
+  "other": "%n مورد ستاره‌دار شد"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n مورد برای همیشه حذف خواهد شد. این کار قابل بازگشت نیست.",
+  "other": "%n مورد برای همیشه حذف خواهد شد. این کار قابل بازگشت نیست."
+ },
+ "%n loaded": {
+  "one": "%n بارگذاری‌شده",
+  "other": "%n بارگذاری‌شده"
+ },
+ "%n marked": {
+  "one": "%n علامت‌خورده",
+  "other": "%n علامت‌خورده"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n مورد از این نام‌ها از قبل وجود دارد. ذخیره کردن آن را جایگزین می‌کند.",
+  "other": "%n مورد از این نام‌ها از قبل وجود دارند. ذخیره کردن آن‌ها را جایگزین می‌کند."
+ },
+ "%n pending": {
+  "one": "%n در انتظار",
+  "other": "%n در انتظار"
+ },
+ "%n pending operations cleared": {
+  "one": "%n کار در انتظار پاک شد",
+  "other": "%n کار در انتظار پاک شد"
+ },
+ "%n queued": {
+  "one": "%n در صف",
+  "other": "%n در صف"
+ },
+ "%n servers found on this network": {
+  "one": "%n سرور در این شبکه پیدا شد",
+  "other": "%n سرور در این شبکه پیدا شد"
+ },
+ "%n thumbnails": {
+  "one": "%n تصویر بندانگشتی",
+  "other": "%n تصویر بندانگشتی"
+ },
+ "%n visible": {
+  "one": "%n قابل مشاهده",
+  "other": "%n قابل مشاهده"
+ },
  "(no application)": "(بدون برنامه)",
- ", %n links (not followed)": {"one": "، %n پیوند (دنبال نشده)", "other": "، %n پیوند (دنبال نشده)"},
+ ", %n links (not followed)": {
+  "one": "، %n پیوند (دنبال نشده)",
+  "other": "، %n پیوند (دنبال نشده)"
+ },
  ": %1 without read permission": ": %1 بدون اجازهٔ خواندن",
  "A label holds 1 to 96 bytes.": "برچسب 1 تا 96 بایت است.",
  "A name can't be empty, contain / or be . or ..": "نام نمی‌تواند خالی باشد، شامل / باشد یا . یا .. باشد",
@@ -115,8 +175,14 @@
  "Connect…": "اتصال…",
  "Contents: %1": "محتوا: %1",
  "Context menu": "منوی زمینه",
- "Copied %n items": {"one": "%n مورد کپی شد", "other": "%n مورد کپی شد"},
- "Copied %n paths": {"one": "%n مسیر کپی شد", "other": "%n مسیر کپی شد"},
+ "Copied %n items": {
+  "one": "%n مورد کپی شد",
+  "other": "%n مورد کپی شد"
+ },
+ "Copied %n paths": {
+  "one": "%n مسیر کپی شد",
+  "other": "%n مسیر کپی شد"
+ },
  "Copied the path": "مسیر کپی شد",
  "Copy": "کپی",
  "Copy %1 to:": "کپی %1 به:",
@@ -142,7 +208,10 @@
  "Current": "کنونی",
  "Current path unavailable": "مسیر کنونی در دسترس نیست",
  "Cut": "برش",
- "Cut %n items": {"one": "%n مورد بریده شد", "other": "%n مورد بریده شد"},
+ "Cut %n items": {
+  "one": "%n مورد بریده شد",
+  "other": "%n مورد بریده شد"
+ },
  "Cyan": "فیروزه‌ای",
  "Data": "داده",
  "Database": "پایگاه داده",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "هیچ سروری در این شبکه پیدا نشد؛ یک نشانی در پایین بنویسید",
  "No starred items · Ctrl+E stars the focused item in any folder": "مورد ستاره‌داری نیست · Ctrl+E مورد متمرکز را در هر پوشه‌ای ستاره‌دار می‌کند",
  "No terminal was found.": "پایانه‌ای پیدا نشد.",
+ "No trash is available on this drive.": "سطل زباله‌ای در این درایو در دسترس نیست.",
  "No valid properties; you can reload.": "ویژگی معتبری نیست؛ می‌توانید دوباره بارگذاری کنید.",
  "Not a valid portal backend.": "پشتیبان درگاه معتبری نیست.",
  "Not a valid type or application.": "نوع یا برنامه نامعتبر.",
@@ -408,7 +478,10 @@
  "Requested path: %1": "مسیر درخواستی: %1",
  "Reset Grid zoom": "بازنشانی بزرگ‌نمایی کاشی‌ها",
  "Restore": "بازیابی",
- "Restore %n Items": {"one": "بازیابی %n مورد", "other": "بازیابی %n مورد"},
+ "Restore %n Items": {
+  "one": "بازیابی %n مورد",
+  "other": "بازیابی %n مورد"
+ },
  "Restore it first to open it": "برای باز کردن، ابتدا آن را بازیابی کنید",
  "Restore the previous file chooser": "بازگرداندن انتخابگر پرونده قبلی",
  "Restore the previous file chooser (%1)": "بازگرداندن انتخابگر پرونده قبلی (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "یک مورد را انتخاب کنید",
  "Select at least one item": "دست‌کم یک مورد را انتخاب کنید",
  "Selection": "انتخاب",
- "Selection of %n objects: %1": {"one": "انتخاب %n شیء: %1", "other": "انتخاب %n شیء: %1"},
+ "Selection of %n objects: %1": {
+  "one": "انتخاب %n شیء: %1",
+  "other": "انتخاب %n شیء: %1"
+ },
  "Selection tools": "ابزارهای انتخاب",
- "Send %n items to Trash": {"one": "فرستادن %n مورد به سطل زباله", "other": "فرستادن %n مورد به سطل زباله"},
+ "Send %n items to Trash": {
+  "one": "فرستادن %n مورد به سطل زباله",
+  "other": "فرستادن %n مورد به سطل زباله"
+ },
  "Send the selection to the trash": "فرستادن انتخاب به سطل زباله",
  "Send to Trash": "فرستادن به سطل زباله",
  "Sending to %1…": "در حال ارسال به %1…",

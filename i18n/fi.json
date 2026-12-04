@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 poistetaan pysyvästi. Tätä ei voi kumota.",
  "%1 · unavailable": "%1 · ei käytettävissä",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: kirjoita >command tai :place ja paina Enter avataksesi suodatetun luettelon; valitse sitten toiminto tai kohde.",
- "%n commands": {"one": "%n komento", "other": "%n komentoa"},
- "%n entries": {"one": "%n kohde", "other": "%n kohdetta"},
- "%n favorites": {"one": "%n suosikki", "other": "%n suosikkia"},
- "%n files": {"one": "%n tiedosto", "other": "%n tiedostoa"},
- "%n folders": {"one": "%n kansio", "other": "%n kansiota"},
- "%n items": {"one": "%n kohde", "other": "%n kohdetta"},
- "%n items removed from Recents": {"one": "%n kohde poistettu viimeisimmistä", "other": "%n kohdetta poistettu viimeisimmistä"},
- "%n items removed from starred": {"one": "%n kohde poistettu tähdellä merkityistä", "other": "%n kohdetta poistettu tähdellä merkityistä"},
- "%n items starred": {"one": "%n kohde merkitty tähdellä", "other": "%n kohdetta merkitty tähdellä"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n kohde poistetaan pysyvästi. Tätä ei voi kumota.", "other": "%n kohdetta poistetaan pysyvästi. Tätä ei voi kumota."},
- "%n loaded": {"one": "%n ladattu", "other": "%n ladattu"},
- "%n marked": {"one": "%n merkitty", "other": "%n merkittyä"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n näistä nimistä on jo olemassa. Tallentaminen korvaa sen.", "other": "%n näistä nimistä on jo olemassa. Tallentaminen korvaa ne."},
- "%n pending": {"one": "%n odottaa", "other": "%n odottaa"},
- "%n pending operations cleared": {"one": "%n odottava toiminto tyhjennetty", "other": "%n odottavaa toimintoa tyhjennetty"},
- "%n queued": {"one": "%n jonossa", "other": "%n jonossa"},
- "%n servers found on this network": {"one": "%n palvelin löytyi tästä verkosta", "other": "%n palvelinta löytyi tästä verkosta"},
- "%n thumbnails": {"one": "%n pikkukuva", "other": "%n pikkukuvaa"},
- "%n visible": {"one": "%n näkyvissä", "other": "%n näkyvissä"},
+ "%n commands": {
+  "one": "%n komento",
+  "other": "%n komentoa"
+ },
+ "%n entries": {
+  "one": "%n kohde",
+  "other": "%n kohdetta"
+ },
+ "%n favorites": {
+  "one": "%n suosikki",
+  "other": "%n suosikkia"
+ },
+ "%n files": {
+  "one": "%n tiedosto",
+  "other": "%n tiedostoa"
+ },
+ "%n folders": {
+  "one": "%n kansio",
+  "other": "%n kansiota"
+ },
+ "%n items": {
+  "one": "%n kohde",
+  "other": "%n kohdetta"
+ },
+ "%n items removed from Recents": {
+  "one": "%n kohde poistettu viimeisimmistä",
+  "other": "%n kohdetta poistettu viimeisimmistä"
+ },
+ "%n items removed from starred": {
+  "one": "%n kohde poistettu tähdellä merkityistä",
+  "other": "%n kohdetta poistettu tähdellä merkityistä"
+ },
+ "%n items starred": {
+  "one": "%n kohde merkitty tähdellä",
+  "other": "%n kohdetta merkitty tähdellä"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n kohde poistetaan pysyvästi. Tätä ei voi kumota.",
+  "other": "%n kohdetta poistetaan pysyvästi. Tätä ei voi kumota."
+ },
+ "%n loaded": {
+  "one": "%n ladattu",
+  "other": "%n ladattu"
+ },
+ "%n marked": {
+  "one": "%n merkitty",
+  "other": "%n merkittyä"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n näistä nimistä on jo olemassa. Tallentaminen korvaa sen.",
+  "other": "%n näistä nimistä on jo olemassa. Tallentaminen korvaa ne."
+ },
+ "%n pending": {
+  "one": "%n odottaa",
+  "other": "%n odottaa"
+ },
+ "%n pending operations cleared": {
+  "one": "%n odottava toiminto tyhjennetty",
+  "other": "%n odottavaa toimintoa tyhjennetty"
+ },
+ "%n queued": {
+  "one": "%n jonossa",
+  "other": "%n jonossa"
+ },
+ "%n servers found on this network": {
+  "one": "%n palvelin löytyi tästä verkosta",
+  "other": "%n palvelinta löytyi tästä verkosta"
+ },
+ "%n thumbnails": {
+  "one": "%n pikkukuva",
+  "other": "%n pikkukuvaa"
+ },
+ "%n visible": {
+  "one": "%n näkyvissä",
+  "other": "%n näkyvissä"
+ },
  "(no application)": "(ei sovellusta)",
- ", %n links (not followed)": {"one": ", %n linkki (ei seurattu)", "other": ", %n linkkiä (ei seurattu)"},
+ ", %n links (not followed)": {
+  "one": ", %n linkki (ei seurattu)",
+  "other": ", %n linkkiä (ei seurattu)"
+ },
  ": %1 without read permission": ": %1 ilman lukuoikeutta",
  "A label holds 1 to 96 bytes.": "Nimiön pituus on 1–96 tavua.",
  "A name can't be empty, contain / or be . or ..": "Nimi ei voi olla tyhjä, sisältää merkkiä / tai olla . tai ..",
@@ -115,8 +175,14 @@
  "Connect…": "Yhdistä…",
  "Contents: %1": "Sisältö: %1",
  "Context menu": "Pikavalikko",
- "Copied %n items": {"one": "%n kohde kopioitu", "other": "%n kohdetta kopioitu"},
- "Copied %n paths": {"one": "%n polku kopioitu", "other": "%n polkua kopioitu"},
+ "Copied %n items": {
+  "one": "%n kohde kopioitu",
+  "other": "%n kohdetta kopioitu"
+ },
+ "Copied %n paths": {
+  "one": "%n polku kopioitu",
+  "other": "%n polkua kopioitu"
+ },
  "Copied the path": "Polku kopioitu",
  "Copy": "Kopioi",
  "Copy %1 to:": "Kopioi %1 kohteeseen:",
@@ -142,7 +208,10 @@
  "Current": "Nykyinen",
  "Current path unavailable": "Nykyinen polku ei käytettävissä",
  "Cut": "Leikkaa",
- "Cut %n items": {"one": "%n kohde leikattu", "other": "%n kohdetta leikattu"},
+ "Cut %n items": {
+  "one": "%n kohde leikattu",
+  "other": "%n kohdetta leikattu"
+ },
  "Cyan": "Syaani",
  "Data": "Data",
  "Database": "Tietokanta",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "Tästä verkosta ei löytynyt palvelimia; kirjoita osoite alle",
  "No starred items · Ctrl+E stars the focused item in any folder": "Ei tähdellä merkittyjä kohteita · Ctrl+E merkitsee kohdistetun kohteen tähdellä missä tahansa kansiossa",
  "No terminal was found.": "Päätettä ei löytynyt.",
+ "No trash is available on this drive.": "Tällä asemalla ei ole roskakoria käytettävissä.",
  "No valid properties; you can reload.": "Ei kelvollisia ominaisuuksia; voit ladata uudelleen.",
  "Not a valid portal backend.": "Ei kelvollinen portaalin taustaosa.",
  "Not a valid type or application.": "Virheellinen tyyppi tai sovellus.",
@@ -408,7 +478,10 @@
  "Requested path: %1": "Pyydetty polku: %1",
  "Reset Grid zoom": "Palauta Ruudukon zoomaus",
  "Restore": "Palauta",
- "Restore %n Items": {"one": "Palauta %n kohde", "other": "Palauta %n kohdetta"},
+ "Restore %n Items": {
+  "one": "Palauta %n kohde",
+  "other": "Palauta %n kohdetta"
+ },
  "Restore it first to open it": "Palauta se ensin avataksesi sen",
  "Restore the previous file chooser": "Palauta edellinen tiedostonvalitsin",
  "Restore the previous file chooser (%1)": "Palauta edellinen tiedostonvalitsin (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "Valitse kohde",
  "Select at least one item": "Valitse vähintään yksi kohde",
  "Selection": "Valinta",
- "Selection of %n objects: %1": {"one": "%n objektin valinta: %1", "other": "%n objektin valinta: %1"},
+ "Selection of %n objects: %1": {
+  "one": "%n objektin valinta: %1",
+  "other": "%n objektin valinta: %1"
+ },
  "Selection tools": "Valintatyökalut",
- "Send %n items to Trash": {"one": "Siirrä %n kohde roskakoriin", "other": "Siirrä %n kohdetta roskakoriin"},
+ "Send %n items to Trash": {
+  "one": "Siirrä %n kohde roskakoriin",
+  "other": "Siirrä %n kohdetta roskakoriin"
+ },
  "Send the selection to the trash": "Siirrä valinta roskakoriin",
  "Send to Trash": "Siirrä roskakoriin",
  "Sending to %1…": "Lähetetään kohteeseen %1…",

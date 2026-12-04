@@ -23,27 +23,107 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 se eliminará de forma permanente. Esto no se puede deshacer.",
  "%1 · unavailable": "%1 · no disponible",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: escribe >comando o :lugar y pulsa Enter para abrir el catálogo filtrado; elige después una acción o destino.",
- "%n commands": {"one": "%n comando", "other": "%n comandos", "many": "%n comandos"},
- "%n entries": {"one": "%n entrada", "other": "%n entradas", "many": "%n entradas"},
- "%n favorites": {"one": "%n favorito", "many": "%n favoritos", "other": "%n favoritos"},
- "%n files": {"one": "%n archivo", "many": "%n archivos", "other": "%n archivos"},
- "%n folders": {"one": "%n carpeta", "many": "%n carpetas", "other": "%n carpetas"},
- "%n items": {"one": "%n elemento", "many": "%n elementos", "other": "%n elementos"},
- "%n items removed from Recents": {"one": "%n elemento quitado de Recientes", "many": "%n elementos quitados de Recientes", "other": "%n elementos quitados de Recientes"},
- "%n items removed from starred": {"one": "%n elemento quitado de destacados", "many": "%n elementos quitados de destacados", "other": "%n elementos quitados de destacados"},
- "%n items starred": {"one": "%n elemento destacado", "many": "%n elementos destacados", "other": "%n elementos destacados"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n elemento se eliminará de forma permanente. Esto no se puede deshacer.", "many": "%n elementos se eliminarán de forma permanente. Esto no se puede deshacer.", "other": "%n elementos se eliminarán de forma permanente. Esto no se puede deshacer."},
- "%n loaded": {"one": "%n cargado", "many": "%n cargados", "other": "%n cargados"},
- "%n marked": {"one": "%n marcado", "other": "%n marcados", "many": "%n marcados"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n de estos nombres ya existe. Guardar lo reemplaza.", "many": "%n de estos nombres ya existen. Guardar los reemplaza.", "other": "%n de estos nombres ya existen. Guardar los reemplaza."},
- "%n pending": {"one": "%n pendiente", "many": "%n pendientes", "other": "%n pendientes"},
- "%n pending operations cleared": {"one": "%n trabajo pendiente vaciado", "many": "%n trabajos pendientes vaciados", "other": "%n trabajos pendientes vaciados"},
- "%n queued": {"one": "%n en cola", "many": "%n en cola", "other": "%n en cola"},
- "%n servers found on this network": {"one": "%n servidor encontrado en esta red", "many": "%n servidores encontrados en esta red", "other": "%n servidores encontrados en esta red"},
- "%n thumbnails": {"one": "%n miniatura", "many": "%n miniaturas", "other": "%n miniaturas"},
- "%n visible": {"one": "%n visible", "many": "%n visibles", "other": "%n visibles"},
+ "%n commands": {
+  "one": "%n comando",
+  "other": "%n comandos",
+  "many": "%n comandos"
+ },
+ "%n entries": {
+  "one": "%n entrada",
+  "other": "%n entradas",
+  "many": "%n entradas"
+ },
+ "%n favorites": {
+  "one": "%n favorito",
+  "many": "%n favoritos",
+  "other": "%n favoritos"
+ },
+ "%n files": {
+  "one": "%n archivo",
+  "many": "%n archivos",
+  "other": "%n archivos"
+ },
+ "%n folders": {
+  "one": "%n carpeta",
+  "many": "%n carpetas",
+  "other": "%n carpetas"
+ },
+ "%n items": {
+  "one": "%n elemento",
+  "many": "%n elementos",
+  "other": "%n elementos"
+ },
+ "%n items removed from Recents": {
+  "one": "%n elemento quitado de Recientes",
+  "many": "%n elementos quitados de Recientes",
+  "other": "%n elementos quitados de Recientes"
+ },
+ "%n items removed from starred": {
+  "one": "%n elemento quitado de destacados",
+  "many": "%n elementos quitados de destacados",
+  "other": "%n elementos quitados de destacados"
+ },
+ "%n items starred": {
+  "one": "%n elemento destacado",
+  "many": "%n elementos destacados",
+  "other": "%n elementos destacados"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n elemento se eliminará de forma permanente. Esto no se puede deshacer.",
+  "many": "%n elementos se eliminarán de forma permanente. Esto no se puede deshacer.",
+  "other": "%n elementos se eliminarán de forma permanente. Esto no se puede deshacer."
+ },
+ "%n loaded": {
+  "one": "%n cargado",
+  "many": "%n cargados",
+  "other": "%n cargados"
+ },
+ "%n marked": {
+  "one": "%n marcado",
+  "other": "%n marcados",
+  "many": "%n marcados"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n de estos nombres ya existe. Guardar lo reemplaza.",
+  "many": "%n de estos nombres ya existen. Guardar los reemplaza.",
+  "other": "%n de estos nombres ya existen. Guardar los reemplaza."
+ },
+ "%n pending": {
+  "one": "%n pendiente",
+  "many": "%n pendientes",
+  "other": "%n pendientes"
+ },
+ "%n pending operations cleared": {
+  "one": "%n trabajo pendiente vaciado",
+  "many": "%n trabajos pendientes vaciados",
+  "other": "%n trabajos pendientes vaciados"
+ },
+ "%n queued": {
+  "one": "%n en cola",
+  "many": "%n en cola",
+  "other": "%n en cola"
+ },
+ "%n servers found on this network": {
+  "one": "%n servidor encontrado en esta red",
+  "many": "%n servidores encontrados en esta red",
+  "other": "%n servidores encontrados en esta red"
+ },
+ "%n thumbnails": {
+  "one": "%n miniatura",
+  "many": "%n miniaturas",
+  "other": "%n miniaturas"
+ },
+ "%n visible": {
+  "one": "%n visible",
+  "many": "%n visibles",
+  "other": "%n visibles"
+ },
  "(no application)": "(sin aplicación)",
- ", %n links (not followed)": {"one": ", %n enlace (sin seguir)", "many": ", %n enlaces (sin seguir)", "other": ", %n enlaces (sin seguir)"},
+ ", %n links (not followed)": {
+  "one": ", %n enlace (sin seguir)",
+  "many": ", %n enlaces (sin seguir)",
+  "other": ", %n enlaces (sin seguir)"
+ },
  ": %1 without read permission": ": %1 sin permiso de lectura",
  "A label holds 1 to 96 bytes.": "La etiqueta admite de 1 a 96 bytes.",
  "A name can't be empty, contain / or be . or ..": "El nombre no puede estar vacío, contener / ni ser . o ..",
@@ -115,8 +195,16 @@
  "Connect…": "Conectar…",
  "Contents: %1": "Contenido: %1",
  "Context menu": "Menú contextual",
- "Copied %n items": {"one": "%n elemento copiado", "many": "%n elementos copiados", "other": "%n elementos copiados"},
- "Copied %n paths": {"one": "%n ruta copiada", "many": "%n rutas copiadas", "other": "%n rutas copiadas"},
+ "Copied %n items": {
+  "one": "%n elemento copiado",
+  "many": "%n elementos copiados",
+  "other": "%n elementos copiados"
+ },
+ "Copied %n paths": {
+  "one": "%n ruta copiada",
+  "many": "%n rutas copiadas",
+  "other": "%n rutas copiadas"
+ },
  "Copied the path": "Ruta copiada",
  "Copy": "Copiar",
  "Copy %1 to:": "Copiar %1 en:",
@@ -142,7 +230,11 @@
  "Current": "Actual",
  "Current path unavailable": "Ruta actual no disponible",
  "Cut": "Cortar",
- "Cut %n items": {"one": "%n elemento cortado", "many": "%n elementos cortados", "other": "%n elementos cortados"},
+ "Cut %n items": {
+  "one": "%n elemento cortado",
+  "many": "%n elementos cortados",
+  "other": "%n elementos cortados"
+ },
  "Cyan": "Cian",
  "Data": "Datos",
  "Database": "Base de datos",
@@ -314,6 +406,7 @@
  "No servers found on this network; type an address below": "No se encontraron servidores en esta red; escribe una dirección abajo",
  "No starred items · Ctrl+E stars the focused item in any folder": "No hay destacados · Ctrl+E destaca el elemento enfocado en cualquier carpeta",
  "No terminal was found.": "No se encontró ninguna terminal.",
+ "No trash is available on this drive.": "No hay papelera disponible en esta unidad.",
  "No valid properties; you can reload.": "No hay propiedades válidas; puedes recargar.",
  "Not a valid portal backend.": "No es un backend de portal válido.",
  "Not a valid type or application.": "Tipo o aplicación no válidos.",
@@ -408,7 +501,11 @@
  "Requested path: %1": "Ruta solicitada: %1",
  "Reset Grid zoom": "Restablecer zoom de la Grilla",
  "Restore": "Restaurar",
- "Restore %n Items": {"one": "Restaurar %n elemento", "many": "Restaurar %n elementos", "other": "Restaurar %n elementos"},
+ "Restore %n Items": {
+  "one": "Restaurar %n elemento",
+  "many": "Restaurar %n elementos",
+  "other": "Restaurar %n elementos"
+ },
  "Restore it first to open it": "Restáuralo primero para abrirlo",
  "Restore the previous file chooser": "Restaurar el selector de archivos anterior",
  "Restore the previous file chooser (%1)": "Restaurar el selector de archivos anterior (%1)",
@@ -442,9 +539,17 @@
  "Select an item": "Selecciona un elemento",
  "Select at least one item": "Selecciona al menos un elemento",
  "Selection": "Selección",
- "Selection of %n objects: %1": {"one": "Selección de %n objeto: %1", "many": "Selección de %n objetos: %1", "other": "Selección de %n objetos: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Selección de %n objeto: %1",
+  "many": "Selección de %n objetos: %1",
+  "other": "Selección de %n objetos: %1"
+ },
  "Selection tools": "Herramientas de selección",
- "Send %n items to Trash": {"one": "Enviar %n elemento a la Papelera", "other": "Enviar %n elementos a la Papelera", "many": "Enviar %n elementos a la Papelera"},
+ "Send %n items to Trash": {
+  "one": "Enviar %n elemento a la Papelera",
+  "other": "Enviar %n elementos a la Papelera",
+  "many": "Enviar %n elementos a la Papelera"
+ },
  "Send the selection to the trash": "Enviar selección a Papelera",
  "Send to Trash": "Enviar a Papelera",
  "Sending to %1…": "Enviando a %1…",

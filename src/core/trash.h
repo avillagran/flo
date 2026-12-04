@@ -46,7 +46,8 @@ bool in_trash(const std::string &path); // inside some trash's files/ (or is it)
 
 // Moves `path` (not following a final symlink) into the trash of its volume.
 // With `expected`, refuses unless the object at `path` is that identity.
-bool put(const std::string &path, Receipt &receipt, std::string &error, const FileId *expected = nullptr);
+bool put(const std::string &path, Receipt &receipt, std::string &error, const FileId *expected = nullptr,
+         bool *no_trash = nullptr);
 
 // Every item of every trash, newest first.
 std::vector<Item> list();
@@ -74,6 +75,10 @@ bool item_for_trashed_path(const std::string &files_path, Item &item);
 // Permanently deletes one item directly inside a trash's files/ folder,
 // and its note. Refuses anything else, and anything without confirmed.
 bool delete_permanently(const std::string &files_path, bool confirmed, std::string &error);
+// Permanently deletes `path` outside any trash (used when a drive has no
+// usable trash, e.g. a remote mount). Refuses without `confirmed`, refuses "/"
+// and mount points, never follows symlinks and never crosses filesystems.
+bool delete_direct(const std::string &path, bool confirmed, std::string &error);
 // Deletes every item of every trash. Returns how many went.
 int empty_all(bool confirmed, std::string &error);
 

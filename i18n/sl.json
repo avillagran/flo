@@ -23,27 +23,127 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 bo trajno izbrisano. Tega dejanja ni mogoče razveljaviti.",
  "%1 · unavailable": "%1 · ni na voljo",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: vnesite >command ali :place in pritisnite Enter, da odprete filtrirani katalog; nato izberite dejanje ali cilj.",
- "%n commands": {"one": "%n ukaz", "two": "%n ukaza", "few": "%n ukazi", "other": "%n ukazov"},
- "%n entries": {"one": "%n vnos", "two": "%n vnosa", "few": "%n vnosi", "other": "%n vnosov"},
- "%n favorites": {"one": "%n priljubljena", "two": "%n priljubljeni", "few": "%n priljubljene", "other": "%n priljubljenih"},
- "%n files": {"one": "%n datoteka", "two": "%n datoteki", "few": "%n datoteke", "other": "%n datotek"},
- "%n folders": {"one": "%n mapa", "two": "%n mapi", "few": "%n mape", "other": "%n map"},
- "%n items": {"one": "%n element", "two": "%n elementa", "few": "%n elementi", "other": "%n elementov"},
- "%n items removed from Recents": {"one": "%n element odstranjen iz Nedavno", "two": "%n elementa odstranjena iz Nedavno", "few": "%n elementi odstranjeni iz Nedavno", "other": "%n elementov odstranjenih iz Nedavno"},
- "%n items removed from starred": {"one": "Zvezdica odstranjena z %n elementa", "two": "Zvezdica odstranjena z %n elementov", "few": "Zvezdica odstranjena z %n elementov", "other": "Zvezdica odstranjena z %n elementov"},
- "%n items starred": {"one": "Zvezdica dodana %n elementu", "two": "Zvezdica dodana %n elementoma", "few": "Zvezdica dodana %n elementom", "other": "Zvezdica dodana %n elementom"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n element bo trajno izbrisan. Tega dejanja ni mogoče razveljaviti.", "two": "%n elementa bosta trajno izbrisana. Tega dejanja ni mogoče razveljaviti.", "few": "%n elementi bodo trajno izbrisani. Tega dejanja ni mogoče razveljaviti.", "other": "%n elementov bo trajno izbrisanih. Tega dejanja ni mogoče razveljaviti."},
- "%n loaded": {"one": "Naloženo: %n", "two": "Naloženo: %n", "few": "Naloženo: %n", "other": "Naloženo: %n"},
- "%n marked": {"one": "%n označen", "two": "%n označena", "few": "%n označeni", "other": "%n označenih"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n od teh imen že obstaja. Shranjevanje ga zamenja.", "two": "%n od teh imen že obstajata. Shranjevanje ju zamenja.", "few": "%n od teh imen že obstajajo. Shranjevanje jih zamenja.", "other": "%n od teh imen že obstaja. Shranjevanje jih zamenja."},
- "%n pending": {"one": "%n čaka", "two": "%n čakata", "few": "%n čakajo", "other": "%n čaka"},
- "%n pending operations cleared": {"one": "Počiščeno %n čakajoče opravilo", "two": "Počiščeni %n čakajoči opravili", "few": "Počiščena %n čakajoča opravila", "other": "Počiščenih %n čakajočih opravil"},
- "%n queued": {"one": "%n v vrsti", "two": "%n v vrsti", "few": "%n v vrsti", "other": "%n v vrsti"},
- "%n servers found on this network": {"one": "V tem omrežju je bil najden %n strežnik", "two": "V tem omrežju sta bila najdena %n strežnika", "few": "V tem omrežju so bili najdeni %n strežniki", "other": "V tem omrežju je bilo najdenih %n strežnikov"},
- "%n thumbnails": {"one": "%n sličica", "two": "%n sličici", "few": "%n sličice", "other": "%n sličic"},
- "%n visible": {"one": "Vidno: %n", "two": "Vidno: %n", "few": "Vidno: %n", "other": "Vidno: %n"},
+ "%n commands": {
+  "one": "%n ukaz",
+  "two": "%n ukaza",
+  "few": "%n ukazi",
+  "other": "%n ukazov"
+ },
+ "%n entries": {
+  "one": "%n vnos",
+  "two": "%n vnosa",
+  "few": "%n vnosi",
+  "other": "%n vnosov"
+ },
+ "%n favorites": {
+  "one": "%n priljubljena",
+  "two": "%n priljubljeni",
+  "few": "%n priljubljene",
+  "other": "%n priljubljenih"
+ },
+ "%n files": {
+  "one": "%n datoteka",
+  "two": "%n datoteki",
+  "few": "%n datoteke",
+  "other": "%n datotek"
+ },
+ "%n folders": {
+  "one": "%n mapa",
+  "two": "%n mapi",
+  "few": "%n mape",
+  "other": "%n map"
+ },
+ "%n items": {
+  "one": "%n element",
+  "two": "%n elementa",
+  "few": "%n elementi",
+  "other": "%n elementov"
+ },
+ "%n items removed from Recents": {
+  "one": "%n element odstranjen iz Nedavno",
+  "two": "%n elementa odstranjena iz Nedavno",
+  "few": "%n elementi odstranjeni iz Nedavno",
+  "other": "%n elementov odstranjenih iz Nedavno"
+ },
+ "%n items removed from starred": {
+  "one": "Zvezdica odstranjena z %n elementa",
+  "two": "Zvezdica odstranjena z %n elementov",
+  "few": "Zvezdica odstranjena z %n elementov",
+  "other": "Zvezdica odstranjena z %n elementov"
+ },
+ "%n items starred": {
+  "one": "Zvezdica dodana %n elementu",
+  "two": "Zvezdica dodana %n elementoma",
+  "few": "Zvezdica dodana %n elementom",
+  "other": "Zvezdica dodana %n elementom"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n element bo trajno izbrisan. Tega dejanja ni mogoče razveljaviti.",
+  "two": "%n elementa bosta trajno izbrisana. Tega dejanja ni mogoče razveljaviti.",
+  "few": "%n elementi bodo trajno izbrisani. Tega dejanja ni mogoče razveljaviti.",
+  "other": "%n elementov bo trajno izbrisanih. Tega dejanja ni mogoče razveljaviti."
+ },
+ "%n loaded": {
+  "one": "Naloženo: %n",
+  "two": "Naloženo: %n",
+  "few": "Naloženo: %n",
+  "other": "Naloženo: %n"
+ },
+ "%n marked": {
+  "one": "%n označen",
+  "two": "%n označena",
+  "few": "%n označeni",
+  "other": "%n označenih"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n od teh imen že obstaja. Shranjevanje ga zamenja.",
+  "two": "%n od teh imen že obstajata. Shranjevanje ju zamenja.",
+  "few": "%n od teh imen že obstajajo. Shranjevanje jih zamenja.",
+  "other": "%n od teh imen že obstaja. Shranjevanje jih zamenja."
+ },
+ "%n pending": {
+  "one": "%n čaka",
+  "two": "%n čakata",
+  "few": "%n čakajo",
+  "other": "%n čaka"
+ },
+ "%n pending operations cleared": {
+  "one": "Počiščeno %n čakajoče opravilo",
+  "two": "Počiščeni %n čakajoči opravili",
+  "few": "Počiščena %n čakajoča opravila",
+  "other": "Počiščenih %n čakajočih opravil"
+ },
+ "%n queued": {
+  "one": "%n v vrsti",
+  "two": "%n v vrsti",
+  "few": "%n v vrsti",
+  "other": "%n v vrsti"
+ },
+ "%n servers found on this network": {
+  "one": "V tem omrežju je bil najden %n strežnik",
+  "two": "V tem omrežju sta bila najdena %n strežnika",
+  "few": "V tem omrežju so bili najdeni %n strežniki",
+  "other": "V tem omrežju je bilo najdenih %n strežnikov"
+ },
+ "%n thumbnails": {
+  "one": "%n sličica",
+  "two": "%n sličici",
+  "few": "%n sličice",
+  "other": "%n sličic"
+ },
+ "%n visible": {
+  "one": "Vidno: %n",
+  "two": "Vidno: %n",
+  "few": "Vidno: %n",
+  "other": "Vidno: %n"
+ },
  "(no application)": "(brez programa)",
- ", %n links (not followed)": {"one": ", %n povezava (brez sledenja)", "two": ", %n povezavi (brez sledenja)", "few": ", %n povezave (brez sledenja)", "other": ", %n povezav (brez sledenja)"},
+ ", %n links (not followed)": {
+  "one": ", %n povezava (brez sledenja)",
+  "two": ", %n povezavi (brez sledenja)",
+  "few": ", %n povezave (brez sledenja)",
+  "other": ", %n povezav (brez sledenja)"
+ },
  ": %1 without read permission": ": %1 brez dovoljenja za branje",
  "A label holds 1 to 96 bytes.": "Oznaka mora imeti od 1 do 96 bajtov.",
  "A name can't be empty, contain / or be . or ..": "Ime ne sme biti prazno, vsebovati / ali biti . ali ..",
@@ -115,8 +215,18 @@
  "Connect…": "Poveži…",
  "Contents: %1": "Vsebina: %1",
  "Context menu": "Priročni meni",
- "Copied %n items": {"one": "Kopiran %n element", "two": "Kopirana %n elementa", "few": "Kopirani %n elementi", "other": "Kopiranih %n elementov"},
- "Copied %n paths": {"one": "Kopirana %n pot", "two": "Kopirani %n poti", "few": "Kopirane %n poti", "other": "Kopiranih %n poti"},
+ "Copied %n items": {
+  "one": "Kopiran %n element",
+  "two": "Kopirana %n elementa",
+  "few": "Kopirani %n elementi",
+  "other": "Kopiranih %n elementov"
+ },
+ "Copied %n paths": {
+  "one": "Kopirana %n pot",
+  "two": "Kopirani %n poti",
+  "few": "Kopirane %n poti",
+  "other": "Kopiranih %n poti"
+ },
  "Copied the path": "Pot kopirana",
  "Copy": "Kopiraj",
  "Copy %1 to:": "Kopiraj %1 v:",
@@ -142,7 +252,12 @@
  "Current": "Trenutno",
  "Current path unavailable": "Trenutna pot ni na voljo",
  "Cut": "Izreži",
- "Cut %n items": {"one": "Izrezan %n element", "two": "Izrezana %n elementa", "few": "Izrezani %n elementi", "other": "Izrezanih %n elementov"},
+ "Cut %n items": {
+  "one": "Izrezan %n element",
+  "two": "Izrezana %n elementa",
+  "few": "Izrezani %n elementi",
+  "other": "Izrezanih %n elementov"
+ },
  "Cyan": "Cian",
  "Data": "Podatki",
  "Database": "Zbirka podatkov",
@@ -314,6 +429,7 @@
  "No servers found on this network; type an address below": "V tem omrežju ni bilo najdenih strežnikov; spodaj vnesite naslov",
  "No starred items · Ctrl+E stars the focused item in any folder": "Ni elementov z zvezdico · Ctrl+E doda zvezdico elementu s fokusom v kateri koli mapi",
  "No terminal was found.": "Terminala ni bilo mogoče najti.",
+ "No trash is available on this drive.": "Na tem pogonu ni na voljo koša.",
  "No valid properties; you can reload.": "Ni veljavnih lastnosti; lahko znova naložite.",
  "Not a valid portal backend.": "Ni veljavno zaledje portala.",
  "Not a valid type or application.": "Neveljavna vrsta ali aplikacija.",
@@ -408,7 +524,12 @@
  "Requested path: %1": "Zahtevana pot: %1",
  "Reset Grid zoom": "Ponastavi povečavo Mreže",
  "Restore": "Obnovi",
- "Restore %n Items": {"one": "Obnovi %n element", "two": "Obnovi %n elementa", "few": "Obnovi %n elemente", "other": "Obnovi %n elementov"},
+ "Restore %n Items": {
+  "one": "Obnovi %n element",
+  "two": "Obnovi %n elementa",
+  "few": "Obnovi %n elemente",
+  "other": "Obnovi %n elementov"
+ },
  "Restore it first to open it": "Najprej jo obnovite, da jo odprete",
  "Restore the previous file chooser": "Obnovi prejšnji izbirnik datotek",
  "Restore the previous file chooser (%1)": "Obnovi prejšnji izbirnik datotek (%1)",
@@ -442,9 +563,19 @@
  "Select an item": "Izberite element",
  "Select at least one item": "Izberite vsaj en element",
  "Selection": "Izbor",
- "Selection of %n objects: %1": {"one": "Izbor %n predmeta: %1", "two": "Izbor %n predmetov: %1", "few": "Izbor %n predmetov: %1", "other": "Izbor %n predmetov: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Izbor %n predmeta: %1",
+  "two": "Izbor %n predmetov: %1",
+  "few": "Izbor %n predmetov: %1",
+  "other": "Izbor %n predmetov: %1"
+ },
  "Selection tools": "Orodja za izbor",
- "Send %n items to Trash": {"one": "Premakni %n element v smeti", "two": "Premakni %n elementa v smeti", "few": "Premakni %n elemente v smeti", "other": "Premakni %n elementov v smeti"},
+ "Send %n items to Trash": {
+  "one": "Premakni %n element v smeti",
+  "two": "Premakni %n elementa v smeti",
+  "few": "Premakni %n elemente v smeti",
+  "other": "Premakni %n elementov v smeti"
+ },
  "Send the selection to the trash": "Premakni izbor v smeti",
  "Send to Trash": "Premakni v smeti",
  "Sending to %1…": "Pošiljanje na %1…",

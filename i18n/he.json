@@ -23,27 +23,107 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 יימחק לצמיתות. לא ניתן לבטל פעולה זו.",
  "%1 · unavailable": "%1 · לא זמין",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: יש להקליד >command או :place וללחוץ Enter כדי לפתוח את הקטלוג המסונן; לאחר מכן לבחור פעולה או יעד.",
- "%n commands": {"one": "%n פקודה", "two": "%n פקודות", "other": "%n פקודות"},
- "%n entries": {"one": "%n רשומה", "two": "%n רשומות", "other": "%n רשומות"},
- "%n favorites": {"one": "%n מועדף", "two": "%n מועדפים", "other": "%n מועדפים"},
- "%n files": {"one": "קובץ אחד", "two": "שני קבצים", "other": "%n קבצים"},
- "%n folders": {"one": "%n תיקייה", "two": "%n תיקיות", "other": "%n תיקיות"},
- "%n items": {"one": "פריט %n", "two": "%n פריטים", "other": "%n פריטים"},
- "%n items removed from Recents": {"one": "%n פריט הוסר מהאחרונים", "two": "%n פריטים הוסרו מהאחרונים", "other": "%n פריטים הוסרו מהאחרונים"},
- "%n items removed from starred": {"one": "%n פריט הוסר מהמסומנים בכוכב", "two": "%n פריטים הוסרו מהמסומנים בכוכב", "other": "%n פריטים הוסרו מהמסומנים בכוכב"},
- "%n items starred": {"one": "%n פריט סומן בכוכב", "two": "%n פריטים סומנו בכוכב", "other": "%n פריטים סומנו בכוכב"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "פריט %n יימחק לצמיתות. לא ניתן לבטל פעולה זו.", "two": "%n פריטים יימחקו לצמיתות. לא ניתן לבטל פעולה זו.", "other": "%n פריטים יימחקו לצמיתות. לא ניתן לבטל פעולה זו."},
- "%n loaded": {"one": "%n נטען", "two": "%n נטענו", "other": "%n נטענו"},
- "%n marked": {"one": "%n מסומן", "two": "%n מסומנים", "other": "%n מסומנים"},
- "%n of these names already exist. Saving replaces them.": {"one": "שם %n מהשמות האלה כבר קיים. השמירה תחליף אותו.", "two": "%n מהשמות האלה כבר קיימים. השמירה תחליף אותם.", "other": "%n מהשמות האלה כבר קיימים. השמירה תחליף אותם."},
- "%n pending": {"one": "%n ממתין", "two": "%n ממתינים", "other": "%n ממתינים"},
- "%n pending operations cleared": {"one": "%n פעולה ממתינה נוקתה", "two": "%n פעולות ממתינות נוקו", "other": "%n פעולות ממתינות נוקו"},
- "%n queued": {"one": "%n בתור", "other": "%n בתור", "two": "%n בתור"},
- "%n servers found on this network": {"one": "נמצא שרת %n ברשת הזו", "two": "נמצאו %n שרתים ברשת הזו", "other": "נמצאו %n שרתים ברשת הזו"},
- "%n thumbnails": {"one": "%n תמונה ממוזערת", "two": "%n תמונות ממוזערות", "other": "%n תמונות ממוזערות"},
- "%n visible": {"one": "%n גלוי", "two": "%n גלויים", "other": "%n גלויים"},
+ "%n commands": {
+  "one": "%n פקודה",
+  "two": "%n פקודות",
+  "other": "%n פקודות"
+ },
+ "%n entries": {
+  "one": "%n רשומה",
+  "two": "%n רשומות",
+  "other": "%n רשומות"
+ },
+ "%n favorites": {
+  "one": "%n מועדף",
+  "two": "%n מועדפים",
+  "other": "%n מועדפים"
+ },
+ "%n files": {
+  "one": "קובץ אחד",
+  "two": "שני קבצים",
+  "other": "%n קבצים"
+ },
+ "%n folders": {
+  "one": "%n תיקייה",
+  "two": "%n תיקיות",
+  "other": "%n תיקיות"
+ },
+ "%n items": {
+  "one": "פריט %n",
+  "two": "%n פריטים",
+  "other": "%n פריטים"
+ },
+ "%n items removed from Recents": {
+  "one": "%n פריט הוסר מהאחרונים",
+  "two": "%n פריטים הוסרו מהאחרונים",
+  "other": "%n פריטים הוסרו מהאחרונים"
+ },
+ "%n items removed from starred": {
+  "one": "%n פריט הוסר מהמסומנים בכוכב",
+  "two": "%n פריטים הוסרו מהמסומנים בכוכב",
+  "other": "%n פריטים הוסרו מהמסומנים בכוכב"
+ },
+ "%n items starred": {
+  "one": "%n פריט סומן בכוכב",
+  "two": "%n פריטים סומנו בכוכב",
+  "other": "%n פריטים סומנו בכוכב"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "פריט %n יימחק לצמיתות. לא ניתן לבטל פעולה זו.",
+  "two": "%n פריטים יימחקו לצמיתות. לא ניתן לבטל פעולה זו.",
+  "other": "%n פריטים יימחקו לצמיתות. לא ניתן לבטל פעולה זו."
+ },
+ "%n loaded": {
+  "one": "%n נטען",
+  "two": "%n נטענו",
+  "other": "%n נטענו"
+ },
+ "%n marked": {
+  "one": "%n מסומן",
+  "two": "%n מסומנים",
+  "other": "%n מסומנים"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "שם %n מהשמות האלה כבר קיים. השמירה תחליף אותו.",
+  "two": "%n מהשמות האלה כבר קיימים. השמירה תחליף אותם.",
+  "other": "%n מהשמות האלה כבר קיימים. השמירה תחליף אותם."
+ },
+ "%n pending": {
+  "one": "%n ממתין",
+  "two": "%n ממתינים",
+  "other": "%n ממתינים"
+ },
+ "%n pending operations cleared": {
+  "one": "%n פעולה ממתינה נוקתה",
+  "two": "%n פעולות ממתינות נוקו",
+  "other": "%n פעולות ממתינות נוקו"
+ },
+ "%n queued": {
+  "one": "%n בתור",
+  "other": "%n בתור",
+  "two": "%n בתור"
+ },
+ "%n servers found on this network": {
+  "one": "נמצא שרת %n ברשת הזו",
+  "two": "נמצאו %n שרתים ברשת הזו",
+  "other": "נמצאו %n שרתים ברשת הזו"
+ },
+ "%n thumbnails": {
+  "one": "%n תמונה ממוזערת",
+  "two": "%n תמונות ממוזערות",
+  "other": "%n תמונות ממוזערות"
+ },
+ "%n visible": {
+  "one": "%n גלוי",
+  "two": "%n גלויים",
+  "other": "%n גלויים"
+ },
  "(no application)": "(אין יישום)",
- ", %n links (not followed)": {"one": ", %n קישור (לא נעקב)", "two": ", %n קישורים (לא נעקבים)", "other": ", %n קישורים (לא נעקבים)"},
+ ", %n links (not followed)": {
+  "one": ", %n קישור (לא נעקב)",
+  "two": ", %n קישורים (לא נעקבים)",
+  "other": ", %n קישורים (לא נעקבים)"
+ },
  ": %1 without read permission": ": %1 ללא הרשאת קריאה",
  "A label holds 1 to 96 bytes.": "תווית מכילה 1 עד 96 בתים.",
  "A name can't be empty, contain / or be . or ..": "שם לא יכול להיות ריק, להכיל / או להיות . או ..",
@@ -115,8 +195,16 @@
  "Connect…": "התחברות…",
  "Contents: %1": "תוכן: %1",
  "Context menu": "תפריט הקשר",
- "Copied %n items": {"one": "הועתק פריט %n", "two": "הועתקו %n פריטים", "other": "הועתקו %n פריטים"},
- "Copied %n paths": {"one": "הועתק נתיב %n", "two": "הועתקו %n נתיבים", "other": "הועתקו %n נתיבים"},
+ "Copied %n items": {
+  "one": "הועתק פריט %n",
+  "two": "הועתקו %n פריטים",
+  "other": "הועתקו %n פריטים"
+ },
+ "Copied %n paths": {
+  "one": "הועתק נתיב %n",
+  "two": "הועתקו %n נתיבים",
+  "other": "הועתקו %n נתיבים"
+ },
  "Copied the path": "הנתיב הועתק",
  "Copy": "העתקה",
  "Copy %1 to:": "העתקת %1 אל:",
@@ -142,7 +230,11 @@
  "Current": "נוכחי",
  "Current path unavailable": "הנתיב הנוכחי אינו זמין",
  "Cut": "גזירה",
- "Cut %n items": {"one": "נגזר פריט %n", "two": "נגזרו %n פריטים", "other": "נגזרו %n פריטים"},
+ "Cut %n items": {
+  "one": "נגזר פריט %n",
+  "two": "נגזרו %n פריטים",
+  "other": "נגזרו %n פריטים"
+ },
  "Cyan": "ציאן",
  "Data": "נתונים",
  "Database": "מסד נתונים",
@@ -314,6 +406,7 @@
  "No servers found on this network; type an address below": "לא נמצאו שרתים ברשת הזו; יש להקליד כתובת למטה",
  "No starred items · Ctrl+E stars the focused item in any folder": "אין פריטים מסומנים בכוכב · Ctrl+E מסמן בכוכב את הפריט הממוקד בכל תיקייה",
  "No terminal was found.": "לא נמצא מסוף.",
+ "No trash is available on this drive.": "אין אשפה זמינה בכונן זה.",
  "No valid properties; you can reload.": "אין מאפיינים תקינים; אפשר לטעון מחדש.",
  "Not a valid portal backend.": "זה אינו מנגנון שער תקין.",
  "Not a valid type or application.": "סוג או יישום לא תקינים.",
@@ -408,7 +501,11 @@
  "Requested path: %1": "נתיב מבוקש: %1",
  "Reset Grid zoom": "איפוס זום האריחים",
  "Restore": "שחזור",
- "Restore %n Items": {"one": "שחזור פריט %n", "two": "שחזור %n פריטים", "other": "שחזור %n פריטים"},
+ "Restore %n Items": {
+  "one": "שחזור פריט %n",
+  "two": "שחזור %n פריטים",
+  "other": "שחזור %n פריטים"
+ },
  "Restore it first to open it": "שחזרו אותו קודם כדי לפתוח אותו",
  "Restore the previous file chooser": "שחזור בוחר הקבצים הקודם",
  "Restore the previous file chooser (%1)": "שחזור בוחר הקבצים הקודם (%1)",
@@ -442,9 +539,17 @@
  "Select an item": "יש לבחור פריט",
  "Select at least one item": "יש לבחור פריט אחד לפחות",
  "Selection": "בחירה",
- "Selection of %n objects: %1": {"one": "בחירה של %n אובייקט: %1", "two": "בחירה של %n אובייקטים: %1", "other": "בחירה של %n אובייקטים: %1"},
+ "Selection of %n objects: %1": {
+  "one": "בחירה של %n אובייקט: %1",
+  "two": "בחירה של %n אובייקטים: %1",
+  "other": "בחירה של %n אובייקטים: %1"
+ },
  "Selection tools": "כלי בחירה",
- "Send %n items to Trash": {"one": "העברת %n פריט לפח", "two": "העברת %n פריטים לפח", "other": "העברת %n פריטים לפח"},
+ "Send %n items to Trash": {
+  "one": "העברת %n פריט לפח",
+  "two": "העברת %n פריטים לפח",
+  "other": "העברת %n פריטים לפח"
+ },
  "Send the selection to the trash": "העברת הבחירה לפח",
  "Send to Trash": "העברה לפח",
  "Sending to %1…": "שולח אל %1…",

@@ -23,27 +23,107 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 bit će trajno izbrisano. Ovo se ne može poništiti.",
  "%1 · unavailable": "%1 · nedostupno",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: upišite >command ili :place i pritisnite Enter za otvaranje filtriranog kataloga; zatim odaberite radnju ili odredište.",
- "%n commands": {"one": "%n naredba", "few": "%n naredbe", "other": "%n naredbi"},
- "%n entries": {"one": "%n unos", "few": "%n unosa", "other": "%n unosa"},
- "%n favorites": {"one": "%n favorit", "few": "%n favorita", "other": "%n favorita"},
- "%n files": {"one": "%n datoteka", "few": "%n datoteke", "other": "%n datoteka"},
- "%n folders": {"one": "%n mapa", "few": "%n mape", "other": "%n mapa"},
- "%n items": {"one": "%n stavka", "few": "%n stavke", "other": "%n stavki"},
- "%n items removed from Recents": {"one": "Uklonjena %n stavka iz Nedavno", "few": "Uklonjene %n stavke iz Nedavno", "other": "Uklonjeno %n stavki iz Nedavno"},
- "%n items removed from starred": {"one": "Uklonjena zvjezdica s %n stavke", "few": "Uklonjena zvjezdica s %n stavke", "other": "Uklonjena zvjezdica s %n stavki"},
- "%n items starred": {"one": "Zvjezdicom označena %n stavka", "few": "Zvjezdicom označene %n stavke", "other": "Zvjezdicom označeno %n stavki"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n stavka bit će trajno izbrisana. Ovo se ne može poništiti.", "few": "%n stavke bit će trajno izbrisane. Ovo se ne može poništiti.", "other": "%n stavki bit će trajno izbrisano. Ovo se ne može poništiti."},
- "%n loaded": {"one": "Učitano: %n", "few": "Učitano: %n", "other": "Učitano: %n"},
- "%n marked": {"one": "%n označena", "few": "%n označene", "other": "%n označenih"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n od ovih naziva već postoji. Spremanje ga zamjenjuje.", "few": "%n od ovih naziva već postoje. Spremanje ih zamjenjuje.", "other": "%n od ovih naziva već postoji. Spremanje ih zamjenjuje."},
- "%n pending": {"one": "%n na čekanju", "few": "%n na čekanju", "other": "%n na čekanju"},
- "%n pending operations cleared": {"one": "Očišćena %n operacija na čekanju", "few": "Očišćene %n operacije na čekanju", "other": "Očišćeno %n operacija na čekanju"},
- "%n queued": {"one": "%n u redu čekanja", "few": "%n u redu čekanja", "other": "%n u redu čekanja"},
- "%n servers found on this network": {"one": "Pronađen je %n poslužitelj na ovoj mreži", "few": "Pronađena su %n poslužitelja na ovoj mreži", "other": "Pronađeno je %n poslužitelja na ovoj mreži"},
- "%n thumbnails": {"one": "%n minijatura", "few": "%n minijature", "other": "%n minijatura"},
- "%n visible": {"one": "Vidljivo: %n", "few": "Vidljivo: %n", "other": "Vidljivo: %n"},
+ "%n commands": {
+  "one": "%n naredba",
+  "few": "%n naredbe",
+  "other": "%n naredbi"
+ },
+ "%n entries": {
+  "one": "%n unos",
+  "few": "%n unosa",
+  "other": "%n unosa"
+ },
+ "%n favorites": {
+  "one": "%n favorit",
+  "few": "%n favorita",
+  "other": "%n favorita"
+ },
+ "%n files": {
+  "one": "%n datoteka",
+  "few": "%n datoteke",
+  "other": "%n datoteka"
+ },
+ "%n folders": {
+  "one": "%n mapa",
+  "few": "%n mape",
+  "other": "%n mapa"
+ },
+ "%n items": {
+  "one": "%n stavka",
+  "few": "%n stavke",
+  "other": "%n stavki"
+ },
+ "%n items removed from Recents": {
+  "one": "Uklonjena %n stavka iz Nedavno",
+  "few": "Uklonjene %n stavke iz Nedavno",
+  "other": "Uklonjeno %n stavki iz Nedavno"
+ },
+ "%n items removed from starred": {
+  "one": "Uklonjena zvjezdica s %n stavke",
+  "few": "Uklonjena zvjezdica s %n stavke",
+  "other": "Uklonjena zvjezdica s %n stavki"
+ },
+ "%n items starred": {
+  "one": "Zvjezdicom označena %n stavka",
+  "few": "Zvjezdicom označene %n stavke",
+  "other": "Zvjezdicom označeno %n stavki"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n stavka bit će trajno izbrisana. Ovo se ne može poništiti.",
+  "few": "%n stavke bit će trajno izbrisane. Ovo se ne može poništiti.",
+  "other": "%n stavki bit će trajno izbrisano. Ovo se ne može poništiti."
+ },
+ "%n loaded": {
+  "one": "Učitano: %n",
+  "few": "Učitano: %n",
+  "other": "Učitano: %n"
+ },
+ "%n marked": {
+  "one": "%n označena",
+  "few": "%n označene",
+  "other": "%n označenih"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n od ovih naziva već postoji. Spremanje ga zamjenjuje.",
+  "few": "%n od ovih naziva već postoje. Spremanje ih zamjenjuje.",
+  "other": "%n od ovih naziva već postoji. Spremanje ih zamjenjuje."
+ },
+ "%n pending": {
+  "one": "%n na čekanju",
+  "few": "%n na čekanju",
+  "other": "%n na čekanju"
+ },
+ "%n pending operations cleared": {
+  "one": "Očišćena %n operacija na čekanju",
+  "few": "Očišćene %n operacije na čekanju",
+  "other": "Očišćeno %n operacija na čekanju"
+ },
+ "%n queued": {
+  "one": "%n u redu čekanja",
+  "few": "%n u redu čekanja",
+  "other": "%n u redu čekanja"
+ },
+ "%n servers found on this network": {
+  "one": "Pronađen je %n poslužitelj na ovoj mreži",
+  "few": "Pronađena su %n poslužitelja na ovoj mreži",
+  "other": "Pronađeno je %n poslužitelja na ovoj mreži"
+ },
+ "%n thumbnails": {
+  "one": "%n minijatura",
+  "few": "%n minijature",
+  "other": "%n minijatura"
+ },
+ "%n visible": {
+  "one": "Vidljivo: %n",
+  "few": "Vidljivo: %n",
+  "other": "Vidljivo: %n"
+ },
  "(no application)": "(nema aplikacije)",
- ", %n links (not followed)": {"one": ", %n poveznica (ne slijedi se)", "few": ", %n poveznice (ne slijede se)", "other": ", %n poveznica (ne slijede se)"},
+ ", %n links (not followed)": {
+  "one": ", %n poveznica (ne slijedi se)",
+  "few": ", %n poveznice (ne slijede se)",
+  "other": ", %n poveznica (ne slijede se)"
+ },
  ": %1 without read permission": ": %1 bez dopuštenja za čitanje",
  "A label holds 1 to 96 bytes.": "Oznaka mora imati od 1 do 96 bajtova.",
  "A name can't be empty, contain / or be . or ..": "Naziv ne smije biti prazan, sadržavati / niti biti . ili ..",
@@ -115,8 +195,16 @@
  "Connect…": "Poveži…",
  "Contents: %1": "Sadržaj: %1",
  "Context menu": "Kontekstni izbornik",
- "Copied %n items": {"one": "Kopirana %n stavka", "few": "Kopirane %n stavke", "other": "Kopirano %n stavki"},
- "Copied %n paths": {"one": "Kopirana %n putanja", "few": "Kopirane %n putanje", "other": "Kopirano %n putanja"},
+ "Copied %n items": {
+  "one": "Kopirana %n stavka",
+  "few": "Kopirane %n stavke",
+  "other": "Kopirano %n stavki"
+ },
+ "Copied %n paths": {
+  "one": "Kopirana %n putanja",
+  "few": "Kopirane %n putanje",
+  "other": "Kopirano %n putanja"
+ },
  "Copied the path": "Putanja kopirana",
  "Copy": "Kopiraj",
  "Copy %1 to:": "Kopiraj %1 u:",
@@ -142,7 +230,11 @@
  "Current": "Trenutno",
  "Current path unavailable": "Trenutna putanja nije dostupna",
  "Cut": "Izreži",
- "Cut %n items": {"one": "Izrezana %n stavka", "few": "Izrezane %n stavke", "other": "Izrezano %n stavki"},
+ "Cut %n items": {
+  "one": "Izrezana %n stavka",
+  "few": "Izrezane %n stavke",
+  "other": "Izrezano %n stavki"
+ },
  "Cyan": "Cijan",
  "Data": "Podaci",
  "Database": "Baza podataka",
@@ -314,6 +406,7 @@
  "No servers found on this network; type an address below": "Na ovoj mreži nije pronađen nijedan poslužitelj; upišite adresu ispod",
  "No starred items · Ctrl+E stars the focused item in any folder": "Nema stavki sa zvjezdicom · Ctrl+E dodaje zvjezdicu fokusiranoj stavci u bilo kojoj mapi",
  "No terminal was found.": "Terminal nije pronađen.",
+ "No trash is available on this drive.": "Na ovom pogonu nema dostupnog smeća.",
  "No valid properties; you can reload.": "Nema valjanih svojstava; možete ponovno učitati.",
  "Not a valid portal backend.": "Nije valjana pozadina portala.",
  "Not a valid type or application.": "Nevaljana vrsta ili aplikacija.",
@@ -408,7 +501,11 @@
  "Requested path: %1": "Zatražena putanja: %1",
  "Reset Grid zoom": "Vrati zumiranje Rešetke",
  "Restore": "Vrati",
- "Restore %n Items": {"one": "Vrati %n stavku", "few": "Vrati %n stavke", "other": "Vrati %n stavki"},
+ "Restore %n Items": {
+  "one": "Vrati %n stavku",
+  "few": "Vrati %n stavke",
+  "other": "Vrati %n stavki"
+ },
  "Restore it first to open it": "Prvo je vratite da biste je otvorili",
  "Restore the previous file chooser": "Vrati prethodni birač datoteka",
  "Restore the previous file chooser (%1)": "Vrati prethodni birač datoteka (%1)",
@@ -442,9 +539,17 @@
  "Select an item": "Odaberite stavku",
  "Select at least one item": "Odaberite barem jednu stavku",
  "Selection": "Odabir",
- "Selection of %n objects: %1": {"one": "Odabir od %n objekta: %1", "few": "Odabir od %n objekta: %1", "other": "Odabir od %n objekata: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Odabir od %n objekta: %1",
+  "few": "Odabir od %n objekta: %1",
+  "other": "Odabir od %n objekata: %1"
+ },
  "Selection tools": "Alati za odabir",
- "Send %n items to Trash": {"one": "Premjesti %n stavku u smeće", "few": "Premjesti %n stavke u smeće", "other": "Premjesti %n stavki u smeće"},
+ "Send %n items to Trash": {
+  "one": "Premjesti %n stavku u smeće",
+  "few": "Premjesti %n stavke u smeće",
+  "other": "Premjesti %n stavki u smeće"
+ },
  "Send the selection to the trash": "Premjesti odabir u smeće",
  "Send to Trash": "Premjesti u smeće",
  "Sending to %1…": "Slanje na %1…",

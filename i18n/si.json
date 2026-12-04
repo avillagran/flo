@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 ස්ථිරවම මැකෙනු ඇත. මෙය පසුගමනය කළ නොහැක.",
  "%1 · unavailable": "%1 · නොමැත",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: >command හෝ :place ටයිප් කර පෙරූ නාමාවලිය විවෘත කිරීමට Enter ඔබන්න; ඉන්පසු ක්‍රියාවක් හෝ ගමනාන්තයක් තෝරන්න.",
- "%n commands": {"one": "විධාන %n", "other": "විධාන %n"},
- "%n entries": {"one": "ඇතුළත් කිරීම් %n", "other": "ඇතුළත් කිරීම් %n"},
- "%n favorites": {"one": "ප්‍රියතම %n", "other": "ප්‍රියතම %n"},
- "%n files": {"one": "ගොනු %n", "other": "ගොනු %n"},
- "%n folders": {"one": "ෆෝල්ඩර %n", "other": "ෆෝල්ඩර %n"},
- "%n items": {"one": "අයිතම %n", "other": "අයිතම %n"},
- "%n items removed from Recents": {"one": "අයිතම %n මෑත වෙතින් ඉවත් කළා", "other": "අයිතම %n මෑත වෙතින් ඉවත් කළා"},
- "%n items removed from starred": {"one": "අයිතම %n තරු ලකුණු කළ ඒවායින් ඉවත් කළා", "other": "අයිතම %n තරු ලකුණු කළ ඒවායින් ඉවත් කළා"},
- "%n items starred": {"one": "අයිතම %n තරු ලකුණු කළා", "other": "අයිතම %n තරු ලකුණු කළා"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "අයිතම %n ස්ථිරවම මැකෙනු ඇත. මෙය පසුගමනය කළ නොහැක.", "other": "අයිතම %n ස්ථිරවම මැකෙනු ඇත. මෙය පසුගමනය කළ නොහැක."},
- "%n loaded": {"one": "පූරණය කළ %n", "other": "පූරණය කළ %n"},
- "%n marked": {"one": "සලකුණු කළ %n", "other": "සලකුණු කළ %n"},
- "%n of these names already exist. Saving replaces them.": {"one": "මෙම නම් වලින් %n ක් දැනටමත් පවතී. සුරැකීමෙන් එය ප්‍රතිස්ථාපනය වේ.", "other": "මෙම නම් වලින් %n ක් දැනටමත් පවතී. සුරැකීමෙන් ඒවා ප්‍රතිස්ථාපනය වේ."},
- "%n pending": {"one": "පොරොත්තුවෙන් %n", "other": "පොරොත්තුවෙන් %n"},
- "%n pending operations cleared": {"one": "පොරොත්තු මෙහෙයුම් %n හිස් කළා", "other": "පොරොත්තු මෙහෙයුම් %n හිස් කළා"},
- "%n queued": {"one": "පෝලිමේ %n", "other": "පෝලිමේ %n"},
- "%n servers found on this network": {"one": "මෙම ජාලයේ සේවාදායක %n ක් හමු විය", "other": "මෙම ජාලයේ සේවාදායක %n ක් හමු විය"},
- "%n thumbnails": {"one": "සිඟිති රූ %n", "other": "සිඟිති රූ %n"},
- "%n visible": {"one": "%n දෘශ්‍යමාන", "other": "%n දෘශ්‍යමාන"},
+ "%n commands": {
+  "one": "විධාන %n",
+  "other": "විධාන %n"
+ },
+ "%n entries": {
+  "one": "ඇතුළත් කිරීම් %n",
+  "other": "ඇතුළත් කිරීම් %n"
+ },
+ "%n favorites": {
+  "one": "ප්‍රියතම %n",
+  "other": "ප්‍රියතම %n"
+ },
+ "%n files": {
+  "one": "ගොනු %n",
+  "other": "ගොනු %n"
+ },
+ "%n folders": {
+  "one": "ෆෝල්ඩර %n",
+  "other": "ෆෝල්ඩර %n"
+ },
+ "%n items": {
+  "one": "අයිතම %n",
+  "other": "අයිතම %n"
+ },
+ "%n items removed from Recents": {
+  "one": "අයිතම %n මෑත වෙතින් ඉවත් කළා",
+  "other": "අයිතම %n මෑත වෙතින් ඉවත් කළා"
+ },
+ "%n items removed from starred": {
+  "one": "අයිතම %n තරු ලකුණු කළ ඒවායින් ඉවත් කළා",
+  "other": "අයිතම %n තරු ලකුණු කළ ඒවායින් ඉවත් කළා"
+ },
+ "%n items starred": {
+  "one": "අයිතම %n තරු ලකුණු කළා",
+  "other": "අයිතම %n තරු ලකුණු කළා"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "අයිතම %n ස්ථිරවම මැකෙනු ඇත. මෙය පසුගමනය කළ නොහැක.",
+  "other": "අයිතම %n ස්ථිරවම මැකෙනු ඇත. මෙය පසුගමනය කළ නොහැක."
+ },
+ "%n loaded": {
+  "one": "පූරණය කළ %n",
+  "other": "පූරණය කළ %n"
+ },
+ "%n marked": {
+  "one": "සලකුණු කළ %n",
+  "other": "සලකුණු කළ %n"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "මෙම නම් වලින් %n ක් දැනටමත් පවතී. සුරැකීමෙන් එය ප්‍රතිස්ථාපනය වේ.",
+  "other": "මෙම නම් වලින් %n ක් දැනටමත් පවතී. සුරැකීමෙන් ඒවා ප්‍රතිස්ථාපනය වේ."
+ },
+ "%n pending": {
+  "one": "පොරොත්තුවෙන් %n",
+  "other": "පොරොත්තුවෙන් %n"
+ },
+ "%n pending operations cleared": {
+  "one": "පොරොත්තු මෙහෙයුම් %n හිස් කළා",
+  "other": "පොරොත්තු මෙහෙයුම් %n හිස් කළා"
+ },
+ "%n queued": {
+  "one": "පෝලිමේ %n",
+  "other": "පෝලිමේ %n"
+ },
+ "%n servers found on this network": {
+  "one": "මෙම ජාලයේ සේවාදායක %n ක් හමු විය",
+  "other": "මෙම ජාලයේ සේවාදායක %n ක් හමු විය"
+ },
+ "%n thumbnails": {
+  "one": "සිඟිති රූ %n",
+  "other": "සිඟිති රූ %n"
+ },
+ "%n visible": {
+  "one": "%n දෘශ්‍යමාන",
+  "other": "%n දෘශ්‍යමාන"
+ },
  "(no application)": "(යෙදුමක් නැත)",
- ", %n links (not followed)": {"one": ", සබැඳි %n (අනුගමනය නොකළ)", "other": ", සබැඳි %n (අනුගමනය නොකළ)"},
+ ", %n links (not followed)": {
+  "one": ", සබැඳි %n (අනුගමනය නොකළ)",
+  "other": ", සබැඳි %n (අනුගමනය නොකළ)"
+ },
  ": %1 without read permission": ": කියවීමේ අවසරය නැති %1",
  "A label holds 1 to 96 bytes.": "ලේබලයකට බයිට 1 සිට 96 දක්වා තිබිය හැක.",
  "A name can't be empty, contain / or be . or ..": "නම හිස් විය නොහැක, / අඩංගු විය නොහැක, . හෝ .. විය නොහැක",
@@ -115,8 +175,14 @@
  "Connect…": "සම්බන්ධ වන්න…",
  "Contents: %1": "අන්තර්ගතය: %1",
  "Context menu": "සන්දර්භ මෙනුව",
- "Copied %n items": {"one": "අයිතම %n ක් පිටපත් කළා", "other": "අයිතම %n ක් පිටපත් කළා"},
- "Copied %n paths": {"one": "මාර්ග %n ක් පිටපත් කළා", "other": "මාර්ග %n ක් පිටපත් කළා"},
+ "Copied %n items": {
+  "one": "අයිතම %n ක් පිටපත් කළා",
+  "other": "අයිතම %n ක් පිටපත් කළා"
+ },
+ "Copied %n paths": {
+  "one": "මාර්ග %n ක් පිටපත් කළා",
+  "other": "මාර්ග %n ක් පිටපත් කළා"
+ },
  "Copied the path": "මාර්ගය පිටපත් කළා",
  "Copy": "පිටපත් කරන්න",
  "Copy %1 to:": "%1 පිටපත් කරන්නේ:",
@@ -142,7 +208,10 @@
  "Current": "වත්මන්",
  "Current path unavailable": "වත්මන් මාර්ගය නොමැත",
  "Cut": "කපන්න",
- "Cut %n items": {"one": "අයිතම %n ක් කැපුවා", "other": "අයිතම %n ක් කැපුවා"},
+ "Cut %n items": {
+  "one": "අයිතම %n ක් කැපුවා",
+  "other": "අයිතම %n ක් කැපුවා"
+ },
  "Cyan": "සයන්",
  "Data": "දත්ත",
  "Database": "දත්ත ගබඩාව",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "මෙම ජාලයේ සේවාදායක හමු නොවීය; පහතින් ලිපිනයක් ටයිප් කරන්න",
  "No starred items · Ctrl+E stars the focused item in any folder": "තරු ලකුණු කළ අයිතම නැත · Ctrl+E ඕනෑම ෆෝල්ඩරයක නාභිගත අයිතමය තරු ලකුණු කරයි",
  "No terminal was found.": "ටර්මිනලයක් හමු නොවීය.",
+ "No trash is available on this drive.": "මෙම ධාවකයේ කුණු කූඩයක් නොමැත.",
  "No valid properties; you can reload.": "වලංගු ගුණාංග නැත; ඔබට නැවත පූරණය කළ හැක.",
  "Not a valid portal backend.": "වලංගු ද්වාර පසුබිමක් නොවේ.",
  "Not a valid type or application.": "වලංගු නොවන වර්ගය හෝ යෙදුම.",
@@ -408,7 +478,10 @@
  "Requested path: %1": "ඉල්ලූ මාර්ගය: %1",
  "Reset Grid zoom": "ජාලක විශාලනය යළි සකසන්න",
  "Restore": "ප්‍රතිස්ථාපනය කරන්න",
- "Restore %n Items": {"one": "අයිතම %n ප්‍රතිස්ථාපනය කරන්න", "other": "අයිතම %n ප්‍රතිස්ථාපනය කරන්න"},
+ "Restore %n Items": {
+  "one": "අයිතම %n ප්‍රතිස්ථාපනය කරන්න",
+  "other": "අයිතම %n ප්‍රතිස්ථාපනය කරන්න"
+ },
  "Restore it first to open it": "විවෘත කිරීමට පළමුව එය ප්‍රතිස්ථාපනය කරන්න",
  "Restore the previous file chooser": "පෙර ගොනු තෝරකය ප්‍රතිසාධනය කරන්න",
  "Restore the previous file chooser (%1)": "පෙර ගොනු තෝරකය ප්‍රතිසාධනය කරන්න (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "අයිතමයක් තෝරන්න",
  "Select at least one item": "අවම වශයෙන් එක් අයිතමයක් තෝරන්න",
  "Selection": "තේරීම",
- "Selection of %n objects: %1": {"one": "වස්තු %n ක තේරීම: %1", "other": "වස්තු %n ක තේරීම: %1"},
+ "Selection of %n objects: %1": {
+  "one": "වස්තු %n ක තේරීම: %1",
+  "other": "වස්තු %n ක තේරීම: %1"
+ },
  "Selection tools": "තේරීම් මෙවලම්",
- "Send %n items to Trash": {"one": "අයිතම %n කුණු කූඩයට යවන්න", "other": "අයිතම %n කුණු කූඩයට යවන්න"},
+ "Send %n items to Trash": {
+  "one": "අයිතම %n කුණු කූඩයට යවන්න",
+  "other": "අයිතම %n කුණු කූඩයට යවන්න"
+ },
  "Send the selection to the trash": "තේරීම කුණු කූඩයට යවන්න",
  "Send to Trash": "කුණු කූඩයට යවන්න",
  "Sending to %1…": "%1 වෙත යවමින්…",

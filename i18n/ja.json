@@ -23,27 +23,67 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 は完全に削除されます。この操作は元に戻せません。",
  "%1 · unavailable": "%1 · 利用不可",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: >command または :place と入力して Enter を押すと、絞り込んだカタログが開きます。その後、アクションか移動先を選びます。",
- "%n commands": {"other": "%n 個のコマンド"},
- "%n entries": {"other": "%n 件のエントリ"},
- "%n favorites": {"other": "%n 件のお気に入り"},
- "%n files": {"other": "%n 個のファイル"},
- "%n folders": {"other": "%n 個のフォルダー"},
- "%n items": {"other": "%n 項目"},
- "%n items removed from Recents": {"other": "%n 項目を最近使った項目から外しました"},
- "%n items removed from starred": {"other": "%n 項目をスター付きから外しました"},
- "%n items starred": {"other": "%n 項目にスターを付けました"},
- "%n items will be deleted permanently. This can't be undone.": {"other": "%n 項目は完全に削除されます。この操作は元に戻せません。"},
- "%n loaded": {"other": "%n 件読み込み済み"},
- "%n marked": {"other": "%n 件マーク済み"},
- "%n of these names already exist. Saving replaces them.": {"other": "これらの名前のうち %n 件はすでに存在します。保存すると置き換えられます。"},
- "%n pending": {"other": "%n 件保留中"},
- "%n pending operations cleared": {"other": "保留中の操作 %n 件をクリアしました"},
- "%n queued": {"other": "%n 件待機中"},
- "%n servers found on this network": {"other": "このネットワークで %n 台のサーバーが見つかりました"},
- "%n thumbnails": {"other": "%n 個のサムネイル"},
- "%n visible": {"other": "%n 件表示中"},
+ "%n commands": {
+  "other": "%n 個のコマンド"
+ },
+ "%n entries": {
+  "other": "%n 件のエントリ"
+ },
+ "%n favorites": {
+  "other": "%n 件のお気に入り"
+ },
+ "%n files": {
+  "other": "%n 個のファイル"
+ },
+ "%n folders": {
+  "other": "%n 個のフォルダー"
+ },
+ "%n items": {
+  "other": "%n 項目"
+ },
+ "%n items removed from Recents": {
+  "other": "%n 項目を最近使った項目から外しました"
+ },
+ "%n items removed from starred": {
+  "other": "%n 項目をスター付きから外しました"
+ },
+ "%n items starred": {
+  "other": "%n 項目にスターを付けました"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "other": "%n 項目は完全に削除されます。この操作は元に戻せません。"
+ },
+ "%n loaded": {
+  "other": "%n 件読み込み済み"
+ },
+ "%n marked": {
+  "other": "%n 件マーク済み"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "other": "これらの名前のうち %n 件はすでに存在します。保存すると置き換えられます。"
+ },
+ "%n pending": {
+  "other": "%n 件保留中"
+ },
+ "%n pending operations cleared": {
+  "other": "保留中の操作 %n 件をクリアしました"
+ },
+ "%n queued": {
+  "other": "%n 件待機中"
+ },
+ "%n servers found on this network": {
+  "other": "このネットワークで %n 台のサーバーが見つかりました"
+ },
+ "%n thumbnails": {
+  "other": "%n 個のサムネイル"
+ },
+ "%n visible": {
+  "other": "%n 件表示中"
+ },
  "(no application)": "(アプリケーションなし)",
- ", %n links (not followed)": {"other": "、%n 個のリンク (たどらない)"},
+ ", %n links (not followed)": {
+  "other": "、%n 個のリンク (たどらない)"
+ },
  ": %1 without read permission": ": 読み取り権限のない項目 %1 個",
  "A label holds 1 to 96 bytes.": "ラベルは 1〜96 バイトです。",
  "A name can't be empty, contain / or be . or ..": "名前を空にしたり、/ を含めたり、. や .. にすることはできません",
@@ -115,8 +155,12 @@
  "Connect…": "接続…",
  "Contents: %1": "内容: %1",
  "Context menu": "コンテキストメニュー",
- "Copied %n items": {"other": "%n 項目をコピーしました"},
- "Copied %n paths": {"other": "%n 件のパスをコピーしました"},
+ "Copied %n items": {
+  "other": "%n 項目をコピーしました"
+ },
+ "Copied %n paths": {
+  "other": "%n 件のパスをコピーしました"
+ },
  "Copied the path": "パスをコピーしました",
  "Copy": "コピー",
  "Copy %1 to:": "%1 のコピー先:",
@@ -142,7 +186,9 @@
  "Current": "現在",
  "Current path unavailable": "現在のパスは利用できません",
  "Cut": "切り取り",
- "Cut %n items": {"other": "%n 項目を切り取りました"},
+ "Cut %n items": {
+  "other": "%n 項目を切り取りました"
+ },
  "Cyan": "シアン",
  "Data": "データ",
  "Database": "データベース",
@@ -314,6 +360,7 @@
  "No servers found on this network; type an address below": "このネットワークにサーバーは見つかりません。下にアドレスを入力してください",
  "No starred items · Ctrl+E stars the focused item in any folder": "スター付きの項目はありません · Ctrl+E で任意のフォルダーのフォーカス中の項目にスターを付けます",
  "No terminal was found.": "ターミナルが見つかりませんでした。",
+ "No trash is available on this drive.": "このドライブにはゴミ箱がありません。",
  "No valid properties; you can reload.": "有効なプロパティがありません。再読み込みできます。",
  "Not a valid portal backend.": "有効なポータルバックエンドではありません。",
  "Not a valid type or application.": "種類またはアプリケーションが無効です。",
@@ -408,7 +455,9 @@
  "Requested path: %1": "要求されたパス: %1",
  "Reset Grid zoom": "グリッドのズームをリセット",
  "Restore": "復元",
- "Restore %n Items": {"other": "%n 項目を復元"},
+ "Restore %n Items": {
+  "other": "%n 項目を復元"
+ },
  "Restore it first to open it": "開くには先に復元してください",
  "Restore the previous file chooser": "以前のファイル選択に戻す",
  "Restore the previous file chooser (%1)": "以前のファイル選択に戻す (%1)",
@@ -442,9 +491,13 @@
  "Select an item": "項目を選択してください",
  "Select at least one item": "少なくとも 1 つの項目を選択してください",
  "Selection": "選択",
- "Selection of %n objects: %1": {"other": "%n 個のオブジェクトを選択: %1"},
+ "Selection of %n objects: %1": {
+  "other": "%n 個のオブジェクトを選択: %1"
+ },
  "Selection tools": "選択ツール",
- "Send %n items to Trash": {"other": "%n 項目をゴミ箱に移動"},
+ "Send %n items to Trash": {
+  "other": "%n 項目をゴミ箱に移動"
+ },
  "Send the selection to the trash": "選択項目をゴミ箱に移動",
  "Send to Trash": "ゴミ箱に移動",
  "Sending to %1…": "%1 に送信中…",

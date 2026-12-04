@@ -23,27 +23,67 @@
  "%1 will be deleted permanently. This can't be undone.": "%1이(가) 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
  "%1 · unavailable": "%1 · 사용할 수 없음",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: >command 또는 :place를 입력하고 Enter를 누르면 필터된 카탈로그가 열립니다. 그런 다음 작업이나 목적지를 고르세요.",
- "%n commands": {"other": "명령 %n개"},
- "%n entries": {"other": "항목 %n개"},
- "%n favorites": {"other": "즐겨찾기 %n개"},
- "%n files": {"other": "파일 %n개"},
- "%n folders": {"other": "폴더 %n개"},
- "%n items": {"other": "항목 %n개"},
- "%n items removed from Recents": {"other": "항목 %n개를 최근 항목에서 제거함"},
- "%n items removed from starred": {"other": "항목 %n개를 별표에서 제거함"},
- "%n items starred": {"other": "항목 %n개에 별표 표시함"},
- "%n items will be deleted permanently. This can't be undone.": {"other": "항목 %n개가 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다."},
- "%n loaded": {"other": "%n개 불러옴"},
- "%n marked": {"other": "%n개 표시됨"},
- "%n of these names already exist. Saving replaces them.": {"other": "이 이름 중 %n개가 이미 있습니다. 저장하면 바꿉니다."},
- "%n pending": {"other": "%n개 대기 중"},
- "%n pending operations cleared": {"other": "대기 중인 작업 %n개를 비움"},
- "%n queued": {"other": "%n개 대기열에 있음"},
- "%n servers found on this network": {"other": "이 네트워크에서 서버 %n개를 찾았습니다"},
- "%n thumbnails": {"other": "미리보기 이미지 %n개"},
- "%n visible": {"other": "%n개 표시됨"},
+ "%n commands": {
+  "other": "명령 %n개"
+ },
+ "%n entries": {
+  "other": "항목 %n개"
+ },
+ "%n favorites": {
+  "other": "즐겨찾기 %n개"
+ },
+ "%n files": {
+  "other": "파일 %n개"
+ },
+ "%n folders": {
+  "other": "폴더 %n개"
+ },
+ "%n items": {
+  "other": "항목 %n개"
+ },
+ "%n items removed from Recents": {
+  "other": "항목 %n개를 최근 항목에서 제거함"
+ },
+ "%n items removed from starred": {
+  "other": "항목 %n개를 별표에서 제거함"
+ },
+ "%n items starred": {
+  "other": "항목 %n개에 별표 표시함"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "other": "항목 %n개가 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다."
+ },
+ "%n loaded": {
+  "other": "%n개 불러옴"
+ },
+ "%n marked": {
+  "other": "%n개 표시됨"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "other": "이 이름 중 %n개가 이미 있습니다. 저장하면 바꿉니다."
+ },
+ "%n pending": {
+  "other": "%n개 대기 중"
+ },
+ "%n pending operations cleared": {
+  "other": "대기 중인 작업 %n개를 비움"
+ },
+ "%n queued": {
+  "other": "%n개 대기열에 있음"
+ },
+ "%n servers found on this network": {
+  "other": "이 네트워크에서 서버 %n개를 찾았습니다"
+ },
+ "%n thumbnails": {
+  "other": "미리보기 이미지 %n개"
+ },
+ "%n visible": {
+  "other": "%n개 표시됨"
+ },
  "(no application)": "(응용 프로그램 없음)",
- ", %n links (not followed)": {"other": ", 링크 %n개(따라가지 않음)"},
+ ", %n links (not followed)": {
+  "other": ", 링크 %n개(따라가지 않음)"
+ },
  ": %1 without read permission": ": 읽기 권한 없는 항목 %1개",
  "A label holds 1 to 96 bytes.": "레이블은 1~96바이트여야 합니다.",
  "A name can't be empty, contain / or be . or ..": "이름은 비워 둘 수 없으며 /를 포함하거나 . 또는 ..일 수 없습니다",
@@ -115,8 +155,12 @@
  "Connect…": "연결…",
  "Contents: %1": "내용: %1",
  "Context menu": "컨텍스트 메뉴",
- "Copied %n items": {"other": "항목 %n개 복사됨"},
- "Copied %n paths": {"other": "경로 %n개 복사됨"},
+ "Copied %n items": {
+  "other": "항목 %n개 복사됨"
+ },
+ "Copied %n paths": {
+  "other": "경로 %n개 복사됨"
+ },
  "Copied the path": "경로를 복사했습니다",
  "Copy": "복사",
  "Copy %1 to:": "%1 복사 위치:",
@@ -142,7 +186,9 @@
  "Current": "현재",
  "Current path unavailable": "현재 경로를 사용할 수 없음",
  "Cut": "잘라내기",
- "Cut %n items": {"other": "항목 %n개 잘라냄"},
+ "Cut %n items": {
+  "other": "항목 %n개 잘라냄"
+ },
  "Cyan": "청록",
  "Data": "데이터",
  "Database": "데이터베이스",
@@ -314,6 +360,7 @@
  "No servers found on this network; type an address below": "이 네트워크에서 서버를 찾지 못했습니다. 아래에 주소를 입력하세요",
  "No starred items · Ctrl+E stars the focused item in any folder": "별표 표시한 항목 없음 · Ctrl+E로 어느 폴더에서나 포커스된 항목에 별표 표시",
  "No terminal was found.": "터미널을 찾을 수 없습니다.",
+ "No trash is available on this drive.": "이 드라이브에는 휴지통이 없습니다.",
  "No valid properties; you can reload.": "유효한 속성이 없습니다. 새로 고칠 수 있습니다.",
  "Not a valid portal backend.": "올바른 포털 백엔드가 아닙니다.",
  "Not a valid type or application.": "형식 또는 애플리케이션이 올바르지 않습니다.",
@@ -408,7 +455,9 @@
  "Requested path: %1": "요청한 경로: %1",
  "Reset Grid zoom": "그리드 확대/축소 초기화",
  "Restore": "복원",
- "Restore %n Items": {"other": "항목 %n개 복원"},
+ "Restore %n Items": {
+  "other": "항목 %n개 복원"
+ },
  "Restore it first to open it": "열려면 먼저 복원하세요",
  "Restore the previous file chooser": "이전 파일 선택기로 되돌리기",
  "Restore the previous file chooser (%1)": "이전 파일 선택기로 되돌리기 (%1)",
@@ -442,9 +491,13 @@
  "Select an item": "항목을 선택하세요",
  "Select at least one item": "항목을 하나 이상 선택하세요",
  "Selection": "선택",
- "Selection of %n objects: %1": {"other": "개체 %n개 선택: %1"},
+ "Selection of %n objects: %1": {
+  "other": "개체 %n개 선택: %1"
+ },
  "Selection tools": "선택 도구",
- "Send %n items to Trash": {"other": "항목 %n개를 휴지통으로 보내기"},
+ "Send %n items to Trash": {
+  "other": "항목 %n개를 휴지통으로 보내기"
+ },
  "Send the selection to the trash": "선택 항목을 휴지통으로 보내기",
  "Send to Trash": "휴지통으로 보내기",
  "Sending to %1…": "%1(으)로 보내는 중…",

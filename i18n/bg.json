@@ -23,27 +23,87 @@
  "%1 will be deleted permanently. This can't be undone.": "%1 ще бъде изтрит завинаги. Това действие не може да бъде отменено.",
  "%1 · unavailable": "%1 · недостъпно",
  "%1: type >command or :place and press Enter to open the filtered catalog; then pick an action or a destination.": "%1: въведете >command или :place и натиснете Enter, за да отворите филтрирания каталог; след това изберете действие или местоназначение.",
- "%n commands": {"one": "%n команда", "other": "%n команди"},
- "%n entries": {"one": "%n запис", "other": "%n записа"},
- "%n favorites": {"one": "%n любима", "other": "%n любими"},
- "%n files": {"one": "%n файл", "other": "%n файла"},
- "%n folders": {"one": "%n папка", "other": "%n папки"},
- "%n items": {"one": "%n елемент", "other": "%n елемента"},
- "%n items removed from Recents": {"one": "%n елемент е премахнат от скорошните", "other": "%n елемента са премахнати от скорошните"},
- "%n items removed from starred": {"one": "Звездичката е махната от %n елемент", "other": "Звездичката е махната от %n елемента"},
- "%n items starred": {"one": "%n елемент е отбелязан със звездичка", "other": "%n елемента са отбелязани със звездичка"},
- "%n items will be deleted permanently. This can't be undone.": {"one": "%n елемент ще бъде изтрит завинаги. Това действие не може да бъде отменено.", "other": "%n елемента ще бъдат изтрити завинаги. Това действие не може да бъде отменено."},
- "%n loaded": {"one": "заредени: %n", "other": "заредени: %n"},
- "%n marked": {"one": "%n маркиран", "other": "%n маркирани"},
- "%n of these names already exist. Saving replaces them.": {"one": "%n от тези имена вече съществува. Запазването ще го замени.", "other": "%n от тези имена вече съществуват. Запазването ще ги замени."},
- "%n pending": {"one": "%n чакащ", "other": "%n чакащи"},
- "%n pending operations cleared": {"one": "Изчистена е %n чакаща операция", "other": "Изчистени са %n чакащи операции"},
- "%n queued": {"one": "%n в опашката", "other": "%n в опашката"},
- "%n servers found on this network": {"one": "В тази мрежа е намерен %n сървър", "other": "В тази мрежа са намерени %n сървъра"},
- "%n thumbnails": {"one": "%n миниатюра", "other": "%n миниатюри"},
- "%n visible": {"one": "видими: %n", "other": "видими: %n"},
+ "%n commands": {
+  "one": "%n команда",
+  "other": "%n команди"
+ },
+ "%n entries": {
+  "one": "%n запис",
+  "other": "%n записа"
+ },
+ "%n favorites": {
+  "one": "%n любима",
+  "other": "%n любими"
+ },
+ "%n files": {
+  "one": "%n файл",
+  "other": "%n файла"
+ },
+ "%n folders": {
+  "one": "%n папка",
+  "other": "%n папки"
+ },
+ "%n items": {
+  "one": "%n елемент",
+  "other": "%n елемента"
+ },
+ "%n items removed from Recents": {
+  "one": "%n елемент е премахнат от скорошните",
+  "other": "%n елемента са премахнати от скорошните"
+ },
+ "%n items removed from starred": {
+  "one": "Звездичката е махната от %n елемент",
+  "other": "Звездичката е махната от %n елемента"
+ },
+ "%n items starred": {
+  "one": "%n елемент е отбелязан със звездичка",
+  "other": "%n елемента са отбелязани със звездичка"
+ },
+ "%n items will be deleted permanently. This can't be undone.": {
+  "one": "%n елемент ще бъде изтрит завинаги. Това действие не може да бъде отменено.",
+  "other": "%n елемента ще бъдат изтрити завинаги. Това действие не може да бъде отменено."
+ },
+ "%n loaded": {
+  "one": "заредени: %n",
+  "other": "заредени: %n"
+ },
+ "%n marked": {
+  "one": "%n маркиран",
+  "other": "%n маркирани"
+ },
+ "%n of these names already exist. Saving replaces them.": {
+  "one": "%n от тези имена вече съществува. Запазването ще го замени.",
+  "other": "%n от тези имена вече съществуват. Запазването ще ги замени."
+ },
+ "%n pending": {
+  "one": "%n чакащ",
+  "other": "%n чакащи"
+ },
+ "%n pending operations cleared": {
+  "one": "Изчистена е %n чакаща операция",
+  "other": "Изчистени са %n чакащи операции"
+ },
+ "%n queued": {
+  "one": "%n в опашката",
+  "other": "%n в опашката"
+ },
+ "%n servers found on this network": {
+  "one": "В тази мрежа е намерен %n сървър",
+  "other": "В тази мрежа са намерени %n сървъра"
+ },
+ "%n thumbnails": {
+  "one": "%n миниатюра",
+  "other": "%n миниатюри"
+ },
+ "%n visible": {
+  "one": "видими: %n",
+  "other": "видими: %n"
+ },
  "(no application)": "(няма приложение)",
- ", %n links (not followed)": {"one": ", %n връзка (не се следва)", "other": ", %n връзки (не се следват)"},
+ ", %n links (not followed)": {
+  "one": ", %n връзка (не се следва)",
+  "other": ", %n връзки (не се следват)"
+ },
  ": %1 without read permission": ": без право за четене: %1",
  "A label holds 1 to 96 bytes.": "Етикетът трябва да е от 1 до 96 байта.",
  "A name can't be empty, contain / or be . or ..": "Името не може да е празно, да съдържа / или да е . или ..",
@@ -115,8 +175,14 @@
  "Connect…": "Свързване…",
  "Contents: %1": "Съдържание: %1",
  "Context menu": "Контекстно меню",
- "Copied %n items": {"one": "Копиран %n елемент", "other": "Копирани %n елемента"},
- "Copied %n paths": {"one": "Копиран %n път", "other": "Копирани %n пътя"},
+ "Copied %n items": {
+  "one": "Копиран %n елемент",
+  "other": "Копирани %n елемента"
+ },
+ "Copied %n paths": {
+  "one": "Копиран %n път",
+  "other": "Копирани %n пътя"
+ },
  "Copied the path": "Пътят е копиран",
  "Copy": "Копирай",
  "Copy %1 to:": "Копирай %1 в:",
@@ -142,7 +208,10 @@
  "Current": "Текущ",
  "Current path unavailable": "Текущият път е недостъпен",
  "Cut": "Изрежи",
- "Cut %n items": {"one": "Изрязан %n елемент", "other": "Изрязани %n елемента"},
+ "Cut %n items": {
+  "one": "Изрязан %n елемент",
+  "other": "Изрязани %n елемента"
+ },
  "Cyan": "Циан",
  "Data": "Данни",
  "Database": "База данни",
@@ -314,6 +383,7 @@
  "No servers found on this network; type an address below": "В тази мрежа не са намерени сървъри; въведете адрес по-долу",
  "No starred items · Ctrl+E stars the focused item in any folder": "Няма елементи със звездичка · Ctrl+E отбелязва фокусирания елемент във всяка папка",
  "No terminal was found.": "Не е намерен терминал.",
+ "No trash is available on this drive.": "На това устройство няма налично кошче.",
  "No valid properties; you can reload.": "Няма валидни свойства; можете да презаредите.",
  "Not a valid portal backend.": "Не е валиден бекенд на портала.",
  "Not a valid type or application.": "Невалиден тип или приложение.",
@@ -408,7 +478,10 @@
  "Requested path: %1": "Заявен път: %1",
  "Reset Grid zoom": "Нулирай мащаба на решетката",
  "Restore": "Възстанови",
- "Restore %n Items": {"one": "Възстанови %n елемент", "other": "Възстанови %n елемента"},
+ "Restore %n Items": {
+  "one": "Възстанови %n елемент",
+  "other": "Възстанови %n елемента"
+ },
  "Restore it first to open it": "Първо го възстановете, за да го отворите",
  "Restore the previous file chooser": "Връщане на предишния избор на файлове",
  "Restore the previous file chooser (%1)": "Връщане на предишния избор на файлове (%1)",
@@ -442,9 +515,15 @@
  "Select an item": "Изберете елемент",
  "Select at least one item": "Изберете поне един елемент",
  "Selection": "Избор",
- "Selection of %n objects: %1": {"one": "Избор от %n обект: %1", "other": "Избор от %n обекта: %1"},
+ "Selection of %n objects: %1": {
+  "one": "Избор от %n обект: %1",
+  "other": "Избор от %n обекта: %1"
+ },
  "Selection tools": "Инструменти за избор",
- "Send %n items to Trash": {"one": "Премести %n елемент в кошчето", "other": "Премести %n елемента в кошчето"},
+ "Send %n items to Trash": {
+  "one": "Премести %n елемент в кошчето",
+  "other": "Премести %n елемента в кошчето"
+ },
  "Send the selection to the trash": "Премести избраното в кошчето",
  "Send to Trash": "Премести в кошчето",
  "Sending to %1…": "Изпращане към %1…",

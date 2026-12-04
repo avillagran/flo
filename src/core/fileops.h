@@ -62,7 +62,8 @@ struct OpResult {
     bool ok = false;
     bool cancelled = false;
     std::string folder;               // where results landed (select them there)
-    std::vector<std::string> created; // absolute paths of what was made, moved or restored
+    std::vector<std::string> created;  // absolute paths of what was made, moved or restored
+    std::vector<std::string> no_trash; // items left alone because their drive has no usable trash
     std::vector<std::string> errors;  // one sentence each
     std::string message;              // a short summary for the window
 };
@@ -107,6 +108,7 @@ public:
     // Restores items of a trash's files/ folder (name taken: "(copy)").
     uint64_t restore(std::vector<std::string> trashed_paths);
     uint64_t delete_permanently(std::vector<std::string> trashed_paths, bool confirmed);
+    uint64_t delete_direct(std::vector<std::string> paths, bool confirmed);
     uint64_t empty_trash(bool confirmed);
     uint64_t undo();
     uint64_t redo();

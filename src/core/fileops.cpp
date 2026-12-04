@@ -1032,10 +1032,13 @@ uint64_t FileOps::trash(std::vector<std::string> paths) {
             trash::Receipt receipt;
             std::string error;
             ctx.progress.current = path_basename(p);
-            if (trash::put(p, receipt, error)) {
+            bool no_trash = false;
+            if (trash::put(p, receipt, error, nullptr, &no_trash)) {
                 ctx.entry.trashed.push_back(receipt);
                 ctx.result.created.push_back(receipt.files_path());
             } else {
+                if (no_trash)
+                    ctx.result.no_trash.push_back(p);
                 ctx.error(error);
             }
             ++ctx.progress.items_done;
@@ -1078,6 +1081,23 @@ uint64_t FileOps::delete_permanently(std::vector<std::string> trashed_paths, boo
             std::string error;
             if (!trash::delete_permanently(p, confirmed, error))
                 ctx.error(error);
+        }
+    });
+}
+
+uint64_t FileOps::delete_direct(std::vector<std::string> paths, bool confirmed) {
+    return enqueue(impl_, OpKind::DeletePermanently, ConflictPolicy::KeepBoth, [paths, confirmed](Ctx &ctx) {
+        const auto roots = outermost_paths(paths);
+        ctx.progress.items_total = roots.size();
+        for (const auto &p : roots) {
+            if (ctx.cancelled())
+                break;
+            ctx.progress.current = path_basename(p);
+            std::string error;
+            if (!trash::delete_direct(p, confirmed, error))
+                ctx.error(error);
+            ++ctx.progress.items_done;
+            ctx.report_progress();
         }
     });
 }

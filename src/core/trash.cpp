@@ -162,7 +162,10 @@ bool parse_trashinfo(const std::string &text, const std::string &topdir, std::st
     return have_path;
 }
 
-bool put(const std::string &path_in, Receipt &receipt, std::string &error, const FileId *expected) {
+bool put(const std::string &path_in, Receipt &receipt, std::string &error, const FileId *expected,
+         bool *no_trash) {
+    if (no_trash)
+        *no_trash = false;
     const std::string path = absolute_path(path_in);
     const std::string name = path_basename(path);
     if (path == "/" || name.empty() || name == "." || name == "..") {
@@ -209,6 +212,8 @@ bool put(const std::string &path_in, Receipt &receipt, std::string &error, const
         path_value = percent_encode_path(rel);
     }
     if (!ensure_trash(trash_dir)) {
+        if (no_trash && trash_dir != home)
+            *no_trash = true;
         error = "The drive holding " + name + " has no usable trash (" + trash_dir + "); it was left alone.";
         return false;
     }
@@ -253,6 +258,8 @@ bool put(const std::string &path_in, Receipt &receipt, std::string &error, const
     if (rename_noreplace(path, target) != 0) {
         const int e = errno;
         ::unlink(info.c_str());
+        if (e == EXDEV && no_trash)
+            *no_trash = true;
         error = e == EXDEV ? name + " is on another drive than its trash; it was left alone."
                            : "Couldn't move " + name + " to the trash: " + std::strerror(e);
         return false;
@@ -457,6 +464,51 @@ bool delete_permanently(const std::string &files_path, bool confirmed, std::stri
         return false;
     }
     ::unlink((dir + "/info/" + name + ".trashinfo").c_str());
+    return true;
+}
+
+bool delete_direct(const std::string &path_in, bool confirmed, std::string &error) {
+    if (!confirmed) {
+        error = "Deleting permanently needs confirmation.";
+        return false;
+    }
+    const std::string p = clean_path(absolute_path(path_in));
+    const std::string parent = path_dirname(p);
+    const std::string name = path_basename(p);
+    if (p == "/" || name.empty() || name == "." || name == ".." || parent == p) {
+        error = "This can't be deleted.";
+        return false;
+    }
+    for (const auto &d : trash_dirs())
+        if (path_inside(d, p)) {
+            error = name + " holds a trash folder; it can't be deleted.";
+            return false;
+        }
+    const int fd = ::open(parent.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0) {
+        error = "Couldn't open " + parent + ": " + std::strerror(errno);
+        return false;
+    }
+    struct stat pst, cst;
+    if (::fstat(fd, &pst) != 0 || ::fstatat(fd, name.c_str(), &cst, AT_SYMLINK_NOFOLLOW) != 0) {
+        const int e = errno;
+        ::close(fd);
+        if (e == ENOENT)
+            return true;
+        error = "Couldn't access " + name + ": " + std::strerror(e);
+        return false;
+    }
+    if (cst.st_dev != pst.st_dev) {
+        ::close(fd);
+        error = name + " is a mount point; it was left alone.";
+        return false;
+    }
+    const bool ok = remove_entry_at(fd, name.c_str(), cst.st_dev, 0);
+    ::close(fd);
+    if (!ok) {
+        error = "Couldn't delete all of " + name + ".";
+        return false;
+    }
     return true;
 }
 
