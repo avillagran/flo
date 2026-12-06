@@ -19,7 +19,9 @@
 #include "fltk-omarchy/icons.h"
 
 #include <FL/Fl.H>
+#include <FL/platform.H>
 
+#include <fcntl.h>
 #include <malloc.h>
 #include <signal.h>
 #include <sys/socket.h>
@@ -154,6 +156,7 @@ MainWindow *App::open_window(const std::string &folder, const std::string &selec
         win->pane(0)->focus_view();
     if (!polling_)
         start_network_poll();
+    trim_soon();
     return win;
 }
 
@@ -231,7 +234,9 @@ void App::places_changed() {
 
 void App::start_network_poll() {
     polling_ = true;
-    network_tick(this);
+    // Defer the first poll slightly so startup paints the first frame without
+    // spawning background threads and subprocesses on the critical path.
+    Fl::add_timeout(0.5, network_tick, this);
 }
 
 // The tailnet and Dropbox's state (for Share) are refreshed every 15 s
@@ -306,18 +311,73 @@ void App::network_job(int delta) {
     places_changed();
 }
 
+static void set_clipboard_text(const std::string &text) {
+    Fl::copy(text.c_str(), int(text.size()), 1);
+#if FLTK_USE_WAYLAND
+    // FLTK 1.4's Wayland copy() passes keyboard_enter_serial (stale or 0 on
+    // pointer-only clicks like context menus) and only offers
+    // text/plain;charset=utf-8. Hand the bytes to wl-copy when available so
+    // copying works from mouse menus, offers standard MIME types and survives
+    // closing Flo.
+    if (fl_wl_display()) {
+        const std::string bin = xdg::find_program("wl-copy");
+        if (!bin.empty()) {
+            int fds[2];
+            if (::pipe2(fds, O_CLOEXEC) == 0) {
+                pid_t pid = ::fork();
+                if (pid == 0) {
+                    ::signal(SIGPIPE, SIG_DFL);
+                    ::dup2(fds[0], STDIN_FILENO);
+                    int devnull = ::open("/dev/null", O_RDWR);
+                    if (devnull >= 0) {
+                        ::dup2(devnull, STDOUT_FILENO);
+                        ::dup2(devnull, STDERR_FILENO);
+                        if (devnull > STDERR_FILENO)
+                            ::close(devnull);
+                    }
+                    char *argv[] = {const_cast<char *>(bin.c_str()), nullptr};
+                    ::execv(bin.c_str(), argv);
+                    ::_exit(127);
+                }
+                ::close(fds[0]);
+                if (pid > 0) {
+                    const char *ptr = text.data();
+                    size_t left = text.size();
+                    while (left > 0) {
+                        ssize_t n = ::write(fds[1], ptr, left);
+                        if (n > 0) {
+                            ptr += n;
+                            left -= size_t(n);
+                        } else if (n < 0 && errno == EINTR) {
+                            continue;
+                        } else {
+                            break;
+                        }
+                    }
+                    ::close(fds[1]);
+                    int st = 0;
+                    while (::waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+                } else {
+                    ::close(fds[1]);
+                }
+            }
+        }
+    }
+#endif
+}
+
 void App::copy_files(const std::vector<std::string> &paths, bool cut) {
     clip_paths_ = paths;
     clip_cut_ = cut;
     clip_text_ = clipboard::plain_text(paths);
-    Fl::copy(clip_text_.c_str(), int(clip_text_.size()), 1);
+    set_clipboard_text(clip_text_);
 }
 
 void App::copy_text(const std::string &text) {
     clip_paths_.clear();
     clip_cut_ = false;
     clip_text_ = text;
-    Fl::copy(text.c_str(), int(text.size()), 1);
+    set_clipboard_text(text);
 }
 
 std::vector<std::string> App::paths_from_clipboard(const std::string &text, bool &cut) const {
@@ -353,6 +413,10 @@ void tune_malloc() {
     // Fixed at 64 KB they are mapped and unmapped whole: ~0.7 MiB less PSS
     // after scrolling through a folder of photos.
     mallopt(M_MMAP_THRESHOLD, 64 * 1024);
+    mallopt(M_TRIM_THRESHOLD, 64 * 1024);
+    // Cap per-thread glibc malloc arenas so short-lived worker threads do not
+    // accumulate separate dirty arenas.
+    mallopt(M_ARENA_MAX, 2);
 }
 
 FolderViews &App::folder_views() {
