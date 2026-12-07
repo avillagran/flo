@@ -217,6 +217,18 @@ libjpeg-turbo; `bsdtar` for compress and extract. Then Preferences →
 Default applications → "Use Flo for everything" makes it the file manager,
 the file chooser and, on Omarchy, what Super+Shift+F opens.
 
+
+## Plugins
+
+Optional integrations live outside the `flo` binary and are downloaded on demand from GitHub Releases (with SHA-256 verification) via **Preferences → Plugins…** or the CLI:
+
+```sh
+flo plugin list
+flo plugin install timecapsule   # Apple Time Capsule (legacy SMB1/NT1 via FUSE3, no sudo)
+flo plugin install gdrive        # Google Drive mount + scheduled folder sync (via rclone)
+flo plugin remove <id>
+```
+
 ## Building
 
 Requires CMake 3.16+, a C++17 compiler, GLib/GIO, libpng and libjpeg-turbo,

@@ -52,7 +52,8 @@ jobs:
             libcairo2-dev libpango1.0-dev libfontconfig-dev libdbus-1-dev \
             libwayland-dev wayland-protocols libxkbcommon-dev libdecor-0-dev \
             libx11-dev libxext-dev libxft-dev libxinerama-dev libxcursor-dev \
-            libxfixes-dev libxrender-dev libarchive-tools
+            libxfixes-dev libxrender-dev libarchive-tools \
+            libfuse3-dev libsmbclient-dev
 
       - name: Build FLTK ${{ env.FLTK_VERSION }} (static)
         run: |
@@ -75,7 +76,14 @@ jobs:
           cmake --build build -j"$(nproc)"
 
       - name: Test
-        run: ctest --test-dir build --output-on-failure
+        run: |
+          ctest --test-dir build --output-on-failure
+          python3 plugins/gdrive/test_gdrive.py
+
+      - name: Build Time Capsule plugin
+        run: |
+          cmake -S plugins/timecapsule -B build-plugin-tc -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-plugin-tc -j"$(nproc)"
 
       - name: Package
         id: pkg
@@ -95,9 +103,35 @@ jobs:
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
+          tc_name="flo-plugin-timecapsule-$version-linux-${{ matrix.arch }}"
+          tc_root="$RUNNER_TEMP/$tc_name"
+          install -Dm755 build-plugin-tc/flo-plugin-timecapsule "$tc_root/flo-plugin-timecapsule"
+          strip "$tc_root/flo-plugin-timecapsule"
+          sed "s/@PROJECT_VERSION@/$version/g" plugins/timecapsule/manifest.json.in > "$tc_root/manifest.json"
+          tar -C "$RUNNER_TEMP" -czf "$tc_name.tar.gz" "$tc_name"
+          sha256sum "$tc_name.tar.gz" > "$tc_name.tar.gz.sha256"
+          echo "tc_name=$tc_name" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ matrix.arch }}" = "x86_64" ]; then
+            gd_name="flo-plugin-gdrive-$version-linux-any"
+            gd_root="$RUNNER_TEMP/$gd_name"
+            install -Dm755 plugins/gdrive/flo-plugin-gdrive "$gd_root/flo-plugin-gdrive"
+            sed "s/@PROJECT_VERSION@/$version/g" plugins/gdrive/manifest.json.in > "$gd_root/manifest.json"
+            tar -C "$RUNNER_TEMP" -czf "$gd_name.tar.gz" "$gd_name"
+            sha256sum "$gd_name.tar.gz" > "$gd_name.tar.gz.sha256"
+            echo "gd_name=$gd_name" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/attest-build-provenance@v2
         with:
-          subject-path: ${{ steps.pkg.outputs.name }}.tar.gz
+          subject-path: |
+            ${{ steps.pkg.outputs.name }}.tar.gz
+            ${{ steps.pkg.outputs.tc_name }}.tar.gz
+
+      - uses: actions/attest-build-provenance@v2
+        if: matrix.arch == 'x86_64'
+        with:
+          subject-path: ${{ steps.pkg.outputs.gd_name }}.tar.gz
 
       - uses: actions/upload-artifact@v4
         with:
@@ -105,6 +139,10 @@ jobs:
           path: |
             ${{ steps.pkg.outputs.name }}.tar.gz
             ${{ steps.pkg.outputs.name }}.tar.gz.sha256
+            ${{ steps.pkg.outputs.tc_name }}.tar.gz
+            ${{ steps.pkg.outputs.tc_name }}.tar.gz.sha256
+            flo-plugin-gdrive-*.tar.gz
+            flo-plugin-gdrive-*.tar.gz.sha256
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
