@@ -414,9 +414,29 @@ bool init_smb_context(std::string &err) {
 
 int tc_getattr(const char *path, struct stat *st, struct fuse_file_info *) {
     std::memset(st, 0, sizeof(*st));
+    const bool is_root = !path || path[0] == '\0' || std::strcmp(path, "/") == 0;
     const std::string url = smb_url_for(path);
-    if (smbc_stat(url.c_str(), st) != 0)
+    if (smbc_stat(url.c_str(), st) != 0) {
+        if (is_root) {
+            st->st_mode = S_IFDIR | 0755;
+            st->st_nlink = 2;
+            st->st_uid = ::getuid();
+            st->st_gid = ::getgid();
+            return 0;
+        }
         return -errno;
+    }
+    if (is_root || S_ISDIR(st->st_mode)) {
+        const mode_t perms = (st->st_mode & 0777) ? ((st->st_mode & 0777) | 0500) : 0755;
+        st->st_mode = S_IFDIR | perms;
+        if (st->st_nlink < 2)
+            st->st_nlink = 2;
+    } else {
+        const mode_t perms = (st->st_mode & 0777) ? (st->st_mode & 0777) : 0644;
+        st->st_mode = (S_ISLNK(st->st_mode) ? S_IFLNK : S_IFREG) | perms;
+        if (st->st_nlink < 1)
+            st->st_nlink = 1;
+    }
     st->st_uid = ::getuid();
     st->st_gid = ::getgid();
     return 0;
@@ -760,8 +780,14 @@ int cmd_connect(const std::string &payload) {
         if (dn >= 0) {
             ::dup2(dn, 0);
             ::dup2(dn, 1);
-            ::dup2(dn, 2);
             ::close(dn);
+        }
+        const std::string fuse_log = state_dir + "/fuse.err";
+        int errfd = ::open(fuse_log.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+        if (errfd >= 0) {
+            ::dup2(errfd, 2);
+            if (errfd > 2)
+                ::close(errfd);
         }
 
         std::string cerr;
@@ -789,22 +815,37 @@ int cmd_connect(const std::string &payload) {
         ops.utimens = tc_utimens;
         ops.statfs = tc_statfs;
 
+        // fuse_new() only accepts FUSE/mount options (not -f/-s from fuse_main).
+        // Single-threaded foreground loop is driven directly by fuse_loop().
         char arg0[] = "flo-plugin-timecapsule";
-        char arg1[] = "-f";
-        char arg2[] = "-s";
-        char *fargv[] = {arg0, arg1, arg2, nullptr};
-        struct fuse_args args = FUSE_ARGS_INIT(3, fargv);
+        char *fargv[] = {arg0, nullptr};
+        struct fuse_args args = FUSE_ARGS_INIT(1, fargv);
         struct fuse *fuse = fuse_new(&args, &ops, sizeof(ops), nullptr);
         fuse_opt_free_args(&args);
         if (!fuse || fuse_mount(fuse, mountpoint.c_str()) != 0) {
+            const int saved = errno;
             if (fuse)
                 fuse_destroy(fuse);
+            std::string detail = read_file_all(fuse_log);
+            while (!detail.empty() && (detail.back() == '\n' || detail.back() == '\r'))
+                detail.pop_back();
             std::string m = "ERR:FUSE mount failed at " + mountpoint;
+            if (!detail.empty())
+                m += " (" + detail + ")";
+            else if (saved != 0)
+                m += std::string(" (") + std::strerror(saved) + ")";
             ssize_t ignored = ::write(ready_pipe[1], m.data(), m.size());
             (void)ignored;
             ::close(ready_pipe[1]);
             ::_exit(1);
         }
+        int dn2 = ::open("/dev/null", O_RDWR);
+        if (dn2 >= 0) {
+            ::dup2(dn2, 2);
+            if (dn2 > 2)
+                ::close(dn2);
+        }
+        ::unlink(fuse_log.c_str());
 
         const std::string meta = "{\"id\":" + json_quote(slug) + ",\"host\":" + json_quote(host) +
                                  ",\"share\":" + json_quote(share) + ",\"label\":" + json_quote(label) +
