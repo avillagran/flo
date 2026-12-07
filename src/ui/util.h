@@ -24,6 +24,7 @@ struct FolderModel {
     std::string base; // folder, or "recent://"
     std::vector<Entry> entries;
     bool loading = false;
+    bool remote = false;
     std::string error;
     // Folder tiles' picture peeks, by the folder's absolute path (filled
     // with the item counts; names inside are relative to that folder).

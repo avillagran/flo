@@ -5,6 +5,7 @@
 #include "core/name_filter.h"
 #include "core/tree_size.h"
 #include "core/network.h"
+#include "core/path_completion.h"
 #include "core/places.h"
 #include "core/recents.h"
 #include "core/shortcuts.h"
@@ -410,6 +411,7 @@ void Pane::navigate(const std::string &path, const std::string &select, bool his
     model_.peeks.clear();
     model_.error.clear();
     model_.loading = true;
+    model_.remote = !is_virtual_folder(p) && network_location(p);
     const bool recalled = recall_listing();
     files()->reload(true);
     files()->set_current(-1, true);
@@ -715,6 +717,8 @@ bool Pane::recall_listing() {
 }
 
 void Pane::count_folders() {
+    if (model_.remote)
+        return;
     std::vector<std::string> folders;
     for (int i = 0; i < model_.count(); ++i)
         if (model_.entries[size_t(i)].is_dir && model_.entries[size_t(i)].item_count < 0)
@@ -2515,7 +2519,7 @@ void Pane::transfer(bool move, const std::string &folder) {
 }
 
 void Pane::request_sizes() {
-    if (!App::get().settings().auto_sizes || in_recents() || !query_.empty() || in_trash())
+    if (!App::get().settings().auto_sizes || model_.remote || in_recents() || !query_.empty() || in_trash())
         return;
     std::vector<std::string> folders;
     for (int i = 0; i < model_.count() && folders.size() < 200; ++i)

@@ -355,14 +355,15 @@ void FileView::draw_badge(const Entry &e, const std::string &path, int x, int y,
         fo::icon::draw("folder", x + 2, y + 2, size - 4, t.blue());
         return;
     }
-    if (App::get().settings().thumbnails && (e.kind == Kind::Image || e.kind == Kind::Video)) {
+    const bool allow_thumb = App::get().settings().thumbnails && (!model_ || !model_->remote);
+    if (allow_thumb && (e.kind == Kind::Image || e.kind == Kind::Video)) {
         if (Fl_RGB_Image *img = App::get().thumbs().get(path, e, kListPx, size, size, true, this)) {
             img->draw(x + (size - img->w()) / 2, y + (size - img->h()) / 2);
             return;
         }
     }
     // Text and code: their opening lines on a page, in the same slot.
-    if (App::get().settings().thumbnails && TextPreviews::wanted(e))
+    if (allow_thumb && TextPreviews::wanted(e))
         if (const auto *lines = App::get().text_previews().get(path, e, this)) {
             draw_text_page(*lines, x + 2, y + 2, size - 4, size - 4);
             return;
@@ -400,12 +401,13 @@ void FileView::draw_tile_item(int i, int X, int Y, int W, int H, const ItemState
     const std::string path = model_->path(i);
     std::string detail = e.is_dir ? folder_summary(e, path) : si_size(uint64_t(std::max<int64_t>(0, e.size)));
     int ax, ay, aw, ah;
-    bool thumb = !e.is_dir && App::get().settings().thumbnails && (e.kind == Kind::Image || e.kind == Kind::Video);
+    const bool allow_thumb = App::get().settings().thumbnails && (!model_ || !model_->remote);
+    bool thumb = !e.is_dir && allow_thumb && (e.kind == Kind::Image || e.kind == Kind::Video);
     // The icon is drawn here so it scales with the zoom (Files: 36 px x zoom).
     draw_tile(X, Y, W, H, s, "", display_name(e), detail, e.is_dir ? t.blue() : badge_color(e), false, &ax, &ay,
               &aw, &ah);
     const std::vector<std::string> *page =
-        !thumb && App::get().settings().thumbnails && TextPreviews::wanted(e)
+        !thumb && allow_thumb && TextPreviews::wanted(e)
             ? App::get().text_previews().get(path, e, this)
             : nullptr;
     if (page)

@@ -4,6 +4,7 @@
 #include "core/shortcuts.h"
 
 #include "core/fsutil.h"
+#include "core/path_completion.h"
 #include "core/trash.h"
 #include "ui/app.h"
 #include "ui/text_previews.h"
@@ -267,14 +268,15 @@ void DetailsPane::draw() {
     const Facts &f = *facts_;
     // The preview tile.
     fo::paint::round_fill(ix, ty, iw, ph, r, t.card());
+    const bool allow_preview = App::get().settings().thumbnails && !network_location(path_);
     Fl_RGB_Image *img = nullptr;
-    if (!entry_.is_dir && App::get().settings().thumbnails)
+    if (!entry_.is_dir && allow_preview)
         img = App::get().thumbs().get(path_, entry_, 256, iw, ph, false, this);
     if (img) {
         img->draw(ix + (iw - img->w()) / 2, ty + (ph - img->h()) / 2);
     } else if (entry_.is_dir) {
         fo::icon::draw("folder", ix + iw / 2 - 12, ty + ph / 2 - 12, 25, t.blue());
-    } else if (const auto *lines = App::get().settings().thumbnails && TextPreviews::wanted(entry_)
+    } else if (const auto *lines = allow_preview && TextPreviews::wanted(entry_)
                                        ? App::get().text_previews().get(path_, entry_, this)
                                        : nullptr) {
         // Text and code: the opening lines on a page, in the preview tile.

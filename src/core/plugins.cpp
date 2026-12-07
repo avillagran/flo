@@ -528,7 +528,7 @@ bool remove_plugin(const std::string &id, std::string &error) {
     return true;
 }
 
-PluginStatus query_status(const PluginInfo &plugin, int timeout_ms) {
+PluginStatus query_status(const PluginInfo &plugin, int timeout_ms, bool mounts_only) {
     PluginStatus st;
     if (!plugin.installed) {
         st.error = "Plugin is not installed";
@@ -537,7 +537,10 @@ PluginStatus query_status(const PluginInfo &plugin, int timeout_ms) {
     RunOptions opt;
     opt.timeout_ms = timeout_ms;
     opt.cwd = plugin.install_dir;
-    const ProcessResult r = run_process({plugin.entry_path, "status"}, opt);
+    std::vector<std::string> args = {plugin.entry_path, "status"};
+    if (mounts_only)
+        args.push_back("--mounts-only");
+    const ProcessResult r = run_process(args, opt);
     if (!r.started) {
         st.error = "Could not start plugin executable";
         return st;
@@ -616,7 +619,7 @@ std::vector<PluginMount> query_all_mounts() {
     for (const auto &p : list_plugins()) {
         if (!p.installed)
             continue;
-        PluginStatus st = query_status(p, 5000);
+        PluginStatus st = query_status(p, 3000, true);
         for (auto &m : st.mounts)
             out.push_back(std::move(m));
     }

@@ -106,6 +106,8 @@ std::string fs_summary(const std::string &folder) {
             type = fs;
         }
     }
+    if (is_remote_fs(type))
+        return type;
     struct statvfs sv;
     if (statvfs(folder.c_str(), &sv) != 0)
         return type;

@@ -120,7 +120,7 @@ bool install_plugin(const std::string &id_or_archive, const std::string &version
 bool remove_plugin(const std::string &id, std::string &error);
 
 // Runs `<entry> status` and parses the returned JSON.
-PluginStatus query_status(const PluginInfo &plugin, int timeout_ms = 10000);
+PluginStatus query_status(const PluginInfo &plugin, int timeout_ms = 10000, bool mounts_only = false);
 
 // Queries all installed plugins for active mounts (fast no-op if none installed).
 std::vector<PluginMount> query_all_mounts();

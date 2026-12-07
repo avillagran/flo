@@ -383,7 +383,7 @@ bool is_remote_fs(const std::string &t) {
     for (const char *r : remote)
         if (t == r)
             return true;
-    return t.compare(0, 5, "fuse.") == 0 && t != "fuse.fuseblk";
+    return t == "fuse" || (t.compare(0, 5, "fuse.") == 0 && t != "fuse.fuseblk");
 }
 
 } // namespace flo
