@@ -3,6 +3,7 @@
 #include "core/fsutil.h"
 #include "core/plugins.h"
 #include "core/process.h"
+#include "core/settings.h"
 
 #include <cstdlib>
 #include <sys/stat.h>
@@ -107,4 +108,23 @@ TEST(plugins_catalog_install_status_action_remove) {
         ::setenv("XDG_DATA_HOME", old_xdg.c_str(), 1);
     else
         ::unsetenv("XDG_DATA_HOME");
+}
+
+TEST(plugin_mount_look_and_name_round_trip) {
+    const std::string dir = private_dir("plugin-look");
+    const std::string file = path_join(dir, "flo.conf");
+    Settings s;
+    const std::string key = "plugin://gdrive/gdrive-root";
+    s.set_net_look(key, "star", "blue");
+    s.set_net_name(key, "Mi Google Drive");
+    CHECK(s.save(file));
+
+    const Settings loaded = Settings::load(file);
+    const auto *look = loaded.net_look(key);
+    CHECK(look != nullptr);
+    if (look) {
+        CHECK_EQ(look->icon, std::string("star"));
+        CHECK_EQ(look->color, std::string("blue"));
+    }
+    CHECK_EQ(loaded.net_name(key), std::string("Mi Google Drive"));
 }

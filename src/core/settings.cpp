@@ -9,6 +9,46 @@
 
 namespace flo {
 
+namespace {
+std::string pct_encode(const std::string &in) {
+    static const char hex[] = "0123456789ABCDEF";
+    std::string out;
+    for (unsigned char c : in) {
+        if (c == '%' || c == ' ' || c == '=' || c < 0x20 || c == 0x7f) {
+            out += '%';
+            out += hex[c >> 4];
+            out += hex[c & 0x0f];
+        } else {
+            out += static_cast<char>(c);
+        }
+    }
+    return out;
+}
+
+std::string pct_decode(const std::string &in) {
+    auto val = [](char c) -> int {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return 10 + (c - 'a');
+        if (c >= 'A' && c <= 'F') return 10 + (c - 'A');
+        return -1;
+    };
+    std::string out;
+    for (std::size_t i = 0; i < in.size(); ++i) {
+        if (in[i] == '%' && i + 2 < in.size()) {
+            int hi = val(in[i + 1]), lo = val(in[i + 2]);
+            if (hi >= 0 && lo >= 0) {
+                out += static_cast<char>((hi << 4) | lo);
+                i += 2;
+                continue;
+            }
+        }
+        out += in[i];
+    }
+    return out;
+}
+} // namespace
+
+
 static std::string trim(const std::string &s) {
     const auto a = s.find_first_not_of(" \t\r");
     if (a == std::string::npos)
@@ -188,6 +228,42 @@ void Settings::read_from(const Ini &ini) {
             cur.clear();
         }
     }
+    net_names.clear();
+    {
+        std::string all = ini.get("network", "names"), cur;
+        for (char c : all + " ") {
+            if (c != ' ') {
+                cur += c;
+                continue;
+            }
+            const auto eq = cur.find('=');
+            if (eq != std::string::npos && eq > 0 && eq + 1 < cur.size() && net_names.size() < 64) {
+                const std::string uri = pct_decode(cur.substr(0, eq));
+                const std::string name = pct_decode(cur.substr(eq + 1));
+                if (!uri.empty() && !name.empty() && net_name(uri).empty())
+                    net_names.emplace_back(uri, name);
+            }
+            cur.clear();
+        }
+    }
+}
+
+
+std::string Settings::net_name(const std::string &uri) const {
+    for (const auto &kv : net_names)
+        if (kv.first == uri)
+            return kv.second;
+    return {};
+}
+
+void Settings::set_net_name(const std::string &uri, const std::string &name) {
+    if (uri.empty())
+        return;
+    net_names.erase(std::remove_if(net_names.begin(), net_names.end(),
+                                   [&](const auto &kv) { return kv.first == uri; }),
+                    net_names.end());
+    if (!name.empty() && net_names.size() < 64)
+        net_names.emplace_back(uri, name);
 }
 
 const Settings::NetLook *Settings::net_look(const std::string &uri) const {
@@ -231,6 +307,12 @@ void Settings::write_to(Ini &ini) const {
         for (const auto &l : net_looks)
             all += (all.empty() ? "" : " ") + l.icon + "," + l.color + "," + l.uri;
         ini.set("network", "looks", all);
+    }
+    if (!net_names.empty() || ini.has("network", "names")) {
+        std::string all;
+        for (const auto &kv : net_names)
+            all += (all.empty() ? "" : " ") + pct_encode(kv.first) + "=" + pct_encode(kv.second);
+        ini.set("network", "names", all);
     }
     if (!previous_file_manager.empty() || ini.has("defaults", "previous-file-manager"))
         ini.set("defaults", "previous-file-manager", previous_file_manager);

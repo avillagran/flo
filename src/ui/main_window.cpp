@@ -1834,6 +1834,14 @@ static std::string rail_key(const PlacesData &pd, const fo::SidebarRow &r, bool 
     return {};
 }
 
+static std::string plugin_look_key(const plugins::PluginMount &pm) {
+    std::string raw = "plugin://" + pm.plugin_id + "/" + (pm.id.empty() ? path_basename(pm.path) : pm.id);
+    for (char &c : raw)
+        if (c == ' ' || c == ',')
+            c = '_';
+    return raw;
+}
+
 // The Network row of a connected location: "%1 on %2" with a share.
 static std::string share_label(const GvfsShare &s) {
     return s.share.empty() ? s.title : fo::i18n::arg(fo::i18n::arg(fo::tr("%1 on %2"), s.share), s.title);
@@ -1917,7 +1925,15 @@ void MainWindow::rebuild_sidebar() {
         rail_->add_row(r);
     }
     for (const auto &pm : pd.plugin_mounts) {
-        fo::SidebarRow r(pm.label, pm.icon.empty() ? "server" : pm.icon.c_str(), pm.path);
+        const std::string key = plugin_look_key(pm);
+        const std::string custom_name = App::get().settings().net_name(key);
+        const std::string def_icon = pm.icon.empty() ? std::string("server") : pm.icon;
+        fo::SidebarRow r(custom_name.empty() ? pm.label : custom_name, def_icon, pm.path);
+        if (const auto *look = App::get().settings().net_look(key)) {
+            if (!look->icon.empty())
+                r.icon = look->icon;
+            r.tinted = look_rgb(look->color, r.icon_color);
+        }
         r.ejectable = !pm.disconnect_action.empty();
         rail_->add_row(r);
     }
@@ -2211,6 +2227,56 @@ void MainWindow::sidebar_context(const fo::SidebarRow &r, int x, int y) {
                         .with_icon("eject"));
     } else if (pmount) {
         const plugins::PluginMount copy = *pmount;
+        const std::string key = plugin_look_key(copy);
+        const std::string def_icon = copy.icon.empty() ? std::string("server") : copy.icon;
+        const auto *look = App::get().settings().net_look(key);
+        const std::string icon = look ? look->icon : std::string(), color = look ? look->color : std::string();
+        const std::string cur_label = r.label;
+        m.push_back(fo::MenuItem::separator());
+        m.push_back(fo::MenuItem(fo::tr("Rename"), "", [this, key, cur_label] {
+                        fo::Dialog::prompt(this, fo::tr("Rename"), "", cur_label, fo::tr("Rename"),
+                                           [key](bool ok, const std::string &text) {
+                                               if (!ok)
+                                                   return;
+                                               std::string t = text;
+                                               while (!t.empty() && t.front() == ' ')
+                                                   t.erase(t.begin());
+                                               while (!t.empty() && t.back() == ' ')
+                                                   t.pop_back();
+                                               App::get().settings().set_net_name(key, t);
+                                               App::get().save_settings();
+                                               App::get().refresh_places();
+                                           });
+                    }).with_icon("edit"));
+        std::vector<fo::MenuItem> icons, colors;
+        for (const auto &i : kLookIcons) {
+            const std::string name = i.icon;
+            icons.push_back(fo::MenuItem(fo::tr(i.label), "", [key, name, color, def_icon] {
+                                App &app = App::get();
+                                app.settings().set_net_look(key, name == def_icon ? std::string() : name, color);
+                                app.save_settings();
+                                app.refresh_places();
+                            })
+                                .with_icon(name)
+                                .check(icon.empty() ? name == def_icon : icon == name));
+        }
+        colors.push_back(fo::MenuItem(fo::tr("Theme text"), "", [key, icon] {
+                             App &app = App::get();
+                             app.settings().set_net_look(key, icon, "");
+                             app.save_settings();
+                             app.refresh_places();
+                         }).check(color.empty()));
+        for (const auto &c : kLookColors) {
+            const std::string name = c.name;
+            colors.push_back(fo::MenuItem(fo::tr(c.label), "", [key, icon, name] {
+                                 App &app = App::get();
+                                 app.settings().set_net_look(key, icon, name);
+                                 app.save_settings();
+                                 app.refresh_places();
+                             }).check(color == name));
+        }
+        m.push_back(fo::MenuItem(fo::tr("Icon"), "", nullptr, icons));
+        m.push_back(fo::MenuItem(fo::tr("Color"), "", nullptr, colors));
         m.push_back(fo::MenuItem::separator());
         if (!copy.disconnect_action.empty())
             m.push_back(fo::MenuItem(fo::tr("Disconnect"), "", [this, copy] { disconnect_plugin_mount(copy); })

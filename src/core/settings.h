@@ -73,6 +73,10 @@ struct Settings {
     const NetLook *net_look(const std::string &uri) const;
     // Sets or clears (both empty) the look of `uri`.
     void set_net_look(const std::string &uri, const std::string &icon, const std::string &color);
+    // Custom sidebar display names for network/plugin locations ([network] names).
+    std::vector<std::pair<std::string, std::string>> net_names;
+    std::string net_name(const std::string &uri) const;
+    void set_net_name(const std::string &uri, const std::string &name);
 
     static std::string path(); // $XDG_CONFIG_HOME/flo/flo.conf
     // Missing file or keys give the defaults; bad values are ignored.
