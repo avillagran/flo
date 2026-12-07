@@ -97,14 +97,36 @@ Pane::Pane(MainWindow *win, int x, int y, int w, int h, const std::string &folde
     });
     empty_trash_->on_click([this] { empty_trash(); });
     pause_->on_click([this] {
-        if (!ops_ || !progress_on_)
+        if (!ops_)
+            return;
+        if (resumable_shown_ && !progress_on_) {
+            resumable_shown_ = false;
+            resumable_info_ = ResumableOp{};
+            disp_total_ = disp_file_ = disp_folder_ = 0.0;
+            speed_hist_.clear();
+            ops_->resume_last();
+            place_children();
+            redraw();
+            return;
+        }
+        if (!progress_on_)
             return;
         ops_->pause(progress_.op, !ops_->paused(progress_.op));
         relabel_card();
         redraw();
     });
     cancel_job_->on_click([this] {
-        if (ops_ && progress_on_)
+        if (!ops_)
+            return;
+        if (resumable_shown_ && !progress_on_) {
+            ops_->clear_resumable();
+            resumable_shown_ = false;
+            resumable_info_ = ResumableOp{};
+            place_children();
+            redraw();
+            return;
+        }
+        if (progress_on_)
             ops_->cancel(progress_.op);
     });
     clear_pending_->on_click([this] {
@@ -158,6 +180,7 @@ void Pane::relabel() {
 
 Pane::~Pane() {
     Fl::remove_timeout(spin_banner, this);
+    Fl::remove_timeout(tick_card, this);
     remember_listing();
     unwatch();
     if (App::get().preview().owner() == this)
@@ -1853,14 +1876,78 @@ std::vector<fo::MenuItem> Pane::menu_for(int index, FolderModel *where, const st
 
 // --- File operations ---------------------------------------------------------
 
-void Pane::op_progress(const OpProgress &p) {
-    const bool card = copy_card();
-    progress_ = p;
-    if (!progress_on_ || card != copy_card()) {
-        progress_on_ = true;
-        relabel_card();
-        place_children();
+static std::string format_speed(double bps) {
+    if (bps < 1024.0)
+        return std::to_string(int(bps)) + " B/s";
+    return si_size(static_cast<uint64_t>(bps)) + "/s";
+}
+
+static std::string format_eta(double secs) {
+    if (secs < 0.0)
+        return {};
+    const long s = static_cast<long>(secs + 0.5);
+    if (s < 60)
+        return std::to_string(s) + "s";
+    if (s < 3600)
+        return std::to_string(s / 60) + "m " + std::to_string(s % 60) + "s";
+    return std::to_string(s / 3600) + "h " + std::to_string((s % 3600) / 60) + "m";
+}
+
+// Draws a rounded progress bar with an optional animated luminous shimmer sweep
+// (or a smooth indeterminate comet wave when frac < 0).
+static void draw_animated_bar(int x, int y, int w, int h, double frac, double phase, fo::Rgb fill_color,
+                              bool active, bool paused) {
+    const fo::Theme &t = fo::theme();
+    const int r = t.radius() > 0 ? std::min(h / 2, 4) : 0;
+    fo::paint::round_fill(x, y, w, h, r, t.selection());
+    if (w <= 2)
+        return;
+    if (frac < 0.0) {
+        // Indeterminate comet wave (scanning or unknown total)
+        const int cw = std::max(28, w / 3);
+        const double pos = 0.5 - 0.5 * std::cos(phase * 2.2);
+        const int cx = x + int(pos * std::max(0, w - cw));
+        fo::paint::round_fill(cx, y, cw, h, r, paused ? t.dim() : fill_color, paused ? 0.5 : 0.85);
+        return;
     }
+    const double clamped = std::max(0.0, std::min(1.0, frac));
+    const int fw = std::max(clamped > 0.0 ? std::min(w, h) : 0, int(std::lround(w * clamped)));
+    if (fw <= 0)
+        return;
+    const fo::Rgb base = paused ? t.dim() : fill_color;
+    fo::paint::round_fill(x, y, fw, h, r, base);
+    if (active && !paused && fw >= 14 && fo::anim::enabled()) {
+        // Luminous shimmer highlight gliding smoothly across the filled segment
+        fl_push_clip(x, y, fw, h);
+        const int sw = std::max(24, std::min(72, fw / 2));
+        const double sweep = std::fmod(phase * 0.65, 1.45) - 0.25;
+        const int sx = x + int(sweep * (fw + sw)) - sw;
+        fo::paint::round_fill(sx, y, sw, h, r, t.bright_foreground(), 0.24);
+        fo::paint::round_fill(sx + sw / 4, y, std::max(6, sw / 2), h, r, t.bright_foreground(), 0.22);
+        fl_pop_clip();
+    }
+}
+
+void Pane::op_progress(const OpProgress &p) {
+    const bool was_showing = showing_card();
+    const bool new_op = !progress_on_ || progress_.op != p.op;
+    const int old_h = card_h_;
+    progress_ = p;
+    if (new_op) {
+        resumable_shown_ = false;
+        disp_total_ = disp_file_ = disp_folder_ = 0.0;
+        speed_hist_.clear();
+    }
+    if (p.speed_bps > 0.0) {
+        if (speed_hist_.size() >= 36)
+            speed_hist_.erase(speed_hist_.begin());
+        speed_hist_.push_back(p.speed_bps);
+    }
+    progress_on_ = true;
+    relabel_card();
+    if (!was_showing || card_target_height(std::max(10, w() - 2 * (dual_ ? 8 : 16))) != old_h)
+        place_children();
+    start_card_anim();
     redraw();
 }
 
@@ -1877,23 +1964,126 @@ bool Pane::copy_card() const {
     }
 }
 
+bool Pane::showing_card() const {
+    return copy_card() || (resumable_shown_ && !progress_on_ && resumable_info_.valid());
+}
+
+int Pane::card_target_height(int cw) const {
+    if (!showing_card())
+        return 0;
+    const bool narrow = cw < 360;
+    if (resumable_shown_ && !progress_on_)
+        return narrow ? 108 : 82;
+    const int collapsed_h = narrow ? 148 : 104;
+    if (!card_expanded_ && expand_t_ <= 0.001)
+        return collapsed_h;
+    int extra = 54; // Current file bar + section spacing
+    if (!progress_.current_folder.empty() && progress_.folder_items_total > 0)
+        extra += 34; // Current folder bar
+    const int nparts = int(std::min<std::size_t>(4, progress_.parts.size()));
+    if (nparts > 0)
+        extra += 22 + nparts * 26 + (progress_.parts.size() > 4 ? 16 : 0);
+    return collapsed_h + int(std::lround(extra * expand_t_));
+}
+
+void Pane::start_card_anim() {
+    if (card_ticking_)
+        return;
+    const bool want_expand = std::fabs(expand_t_ - (card_expanded_ ? 1.0 : 0.0)) > 0.005;
+    if (!copy_card() && !want_expand)
+        return;
+    if (!fo::anim::enabled()) {
+        expand_t_ = card_expanded_ ? 1.0 : 0.0;
+        return;
+    }
+    card_ticking_ = true;
+    Fl::add_timeout(1.0 / 30, tick_card, this);
+}
+
+void Pane::tick_card(void *data) {
+    auto *p = static_cast<Pane *>(data);
+    const double target_exp = p->card_expanded_ ? 1.0 : 0.0;
+    const bool anim_exp = std::fabs(p->expand_t_ - target_exp) > 0.005;
+    if (!p->copy_card() && !anim_exp) {
+        p->card_ticking_ = false;
+        return;
+    }
+    const bool paused = p->ops_ && p->progress_on_ && p->ops_->paused(p->progress_.op);
+    if (!paused)
+        p->card_phase_ += 0.085;
+    if (p->progress_on_) {
+        const double tf = p->progress_.bytes_total > 0
+                              ? std::min(1.0, double(p->progress_.bytes_done) / double(p->progress_.bytes_total))
+                              : 0.0;
+        const double ff = p->progress_.file_bytes_total > 0
+                              ? std::min(1.0, double(p->progress_.file_bytes_done) / double(p->progress_.file_bytes_total))
+                              : 0.0;
+        const double df = p->progress_.folder_items_total > 0
+                              ? std::min(1.0, double(p->progress_.folder_items_done) / double(p->progress_.folder_items_total))
+                              : 0.0;
+        p->disp_total_ += (tf - p->disp_total_) * 0.24;
+        p->disp_file_ += (ff - p->disp_file_) * 0.30;
+        p->disp_folder_ += (df - p->disp_folder_) * 0.24;
+    }
+    if (anim_exp) {
+        p->expand_t_ += (target_exp - p->expand_t_) * 0.28;
+        if (std::fabs(p->expand_t_ - target_exp) <= 0.008)
+            p->expand_t_ = target_exp;
+        p->place_children();
+    } else if (p->visible_r()) {
+        p->redraw();
+    }
+    Fl::repeat_timeout(1.0 / 30, tick_card, data);
+}
+
 void Pane::relabel_card() {
+    if (resumable_shown_ && !progress_on_) {
+        pause_->copy_label(fo::tr("Resume transfer"));
+        pause_->primary(true);
+        cancel_job_->copy_label(fo::tr("Dismiss"));
+        return;
+    }
     const bool paused = ops_ && progress_on_ && ops_->paused(progress_.op);
+    pause_->primary(paused);
     pause_->copy_label(paused ? fo::tr("Resume") : fo::tr("Pause"));
     cancel_job_->copy_label(card_h_ > 0 && w() < 420 ? fo::tr("Cancel") : fo::tr("Cancel job"));
     clear_pending_->copy_label(fo::tr("Clear pending"));
 }
 
-// Files' copy card (copy_ui.rs): what is copied, bytes and entries so far,
-// the operations waiting, the current item, Pause / Resume, Cancel job and
-// Clear pending.
+// Animated multi-mode copy progress card:
+// - Collapsed ("General"): live spinner, throughput, ETA, smooth shimmering bar,
+//   live speed sparkline, active item, and a chevron button to expand.
+// - Expanded ("Parts"): adds per-file bar, current-folder bar, and per-part
+//   (top-level folder/item) bars.
+// - Cancelled & resumable: offers one-click "Resume transfer".
 void Pane::draw_copy_card() {
     const fo::Theme &t = fo::theme();
     const int mx = dual_ ? 8 : 16, cx = x() + mx, cw = std::max(10, w() - 2 * mx);
-    const bool narrow = cw < 340;
+    const bool narrow = cw < 360;
+    const int rad = t.radius() > 0 ? 8 : 0;
+
+    fo::paint::round_fill(cx, card_y_, cw, card_h_, rad, t.dark_background());
+    fo::paint::round_frame(cx, card_y_, cw, card_h_, rad, 1,
+                           resumable_shown_ && !progress_on_ ? t.yellow() : t.selection());
+
+    // Cancelled-resumable state
+    if (resumable_shown_ && !progress_on_) {
+        expand_w_ = expand_h_ = 0;
+        fo::paint::circle(cx + 18, card_y_ + 18, 4.5, t.yellow());
+        fo::text::draw(fo::tr("Transfer cancelled"), cx + 30, card_y_ + 8, cw - 42, 20, t.bright_foreground(),
+                       fo::text::BOLD, 12);
+        std::string info = si_size(resumable_info_.bytes_done);
+        if (resumable_info_.bytes_total > 0)
+            info += " / " + si_size(resumable_info_.bytes_total);
+        info += " \xC2\xB7 " + fo::trn("%n entries", int(resumable_info_.items_done));
+        info += " \xE2\x86\x92 " + tilde(resumable_info_.folder);
+        fo::text::draw(info, cx + 14, card_y_ + 28, cw - 28, 18, t.dim(), fo::text::REGULAR, 11, FL_ALIGN_LEFT,
+                       fo::text::Elide::Middle);
+        return;
+    }
+
     const bool paused = ops_ && ops_->paused(progress_.op);
     const size_t pending = ops_ ? ops_->pending() : 0;
-    fo::paint::round_fill(cx, card_y_, cw, card_h_, t.radius() > 0 ? 8 : 0, t.dark_background());
     std::string label;
     switch (progress_.kind) {
     case OpKind::Move: label = fo::tr("Moving"); break;
@@ -1904,24 +2094,204 @@ void Pane::draw_copy_card() {
     }
     if (paused)
         label = fo::tr("Paused");
-    const std::string bytes = si_size(progress_.bytes_done);
-    const std::string entries = fo::trn("%n entries", int(progress_.items_done));
-    std::string line = narrow ? label + " \xC2\xB7 " + fo::trn("%n queued", int(pending))
-                              : label + " \xC2\xB7 " + bytes + " \xC2\xB7 " + entries + " \xC2\xB7 " +
-                                    fo::trn("%n pending", int(pending));
-    if (!narrow && progress_.bytes_total > 0) {
-        const int pw = 120, px = cx + cw - 12 - pw, py = card_y_ + 15;
-        double f = std::min(1.0, double(progress_.bytes_done) / double(progress_.bytes_total));
-        fo::paint::fill(px, py, pw, 4, t.selection());
-        fo::paint::fill(px, py, int(pw * f), 4, paused ? t.dim() : t.accent());
+    else if (progress_.scanning)
+        label = fo::tr("Scanning\xE2\x80\xA6");
+
+    // 1. Header row: animated status dot/spinner + summary + speed/ETA + expand toggle
+    const int hy = card_y_ + 8;
+    if (paused) {
+        const double pulse = 0.55 + 0.45 * std::sin(card_phase_ * 1.4);
+        fo::paint::circle(cx + 18, hy + 10, 4.5, t.yellow(), pulse);
+    } else {
+        fo::paint::spinner(cx + 18, hy + 10, 6, t.accent(), t.dark_background());
     }
-    fo::text::draw(line, cx + 12, card_y_ + 4, cw - 24 - (narrow ? 0 : 132), narrow ? 22 : 26, t.bright_foreground(),
-                   fo::text::REGULAR, 11);
-    if (narrow)
-        fo::text::draw(bytes + " \xC2\xB7 " + entries, cx + 12, card_y_ + 26, cw - 24, 20, t.dim(), fo::text::REGULAR, 10);
-    if (!progress_.current.empty())
-        fo::text::draw(progress_.current, cx + 12, card_y_ + (narrow ? 46 : 30), cw - 24, 20, t.dim(),
-                       fo::text::REGULAR, 10, FL_ALIGN_LEFT, fo::text::Elide::Middle);
+
+    // Expand/collapse toggle button (right corner of header)
+    const std::string exp_lbl = card_expanded_ ? (std::string(fo::tr("Compact")) + " \xE2\x96\xB4")
+                                               : (std::string(fo::tr("Details")) + " \xE2\x96\xBE");
+    expand_w_ = std::max(72, int(fo::text::width(exp_lbl, fo::text::REGULAR, 10)) + 16);
+    expand_h_ = 22;
+    expand_x_ = cx + cw - 12 - expand_w_;
+    expand_y_ = hy - 1;
+    fo::paint::round_fill(expand_x_, expand_y_, expand_w_, expand_h_, t.radius() > 0 ? 5 : 0,
+                          expand_hover_ ? t.selection() : t.card());
+    fo::text::draw(exp_lbl, expand_x_, expand_y_, expand_w_, expand_h_,
+                   card_expanded_ ? t.accent() : t.bright_foreground(), fo::text::REGULAR, 10, FL_ALIGN_CENTER);
+
+    // Percentage + speed + ETA to the left of expand pill
+    int right_edge = expand_x_ - 10;
+    if (!narrow) {
+        std::string metrics;
+        if (progress_.speed_bps > 1.0 && !paused && !progress_.scanning)
+            metrics = format_speed(progress_.speed_bps);
+        const std::string eta = !paused && !progress_.scanning ? format_eta(progress_.eta_seconds) : std::string();
+        if (!eta.empty())
+            metrics += (metrics.empty() ? "" : " \xC2\xB7 ") + eta;
+        if (progress_.bytes_total > 0 && !progress_.scanning) {
+            const int pct = std::min(100, int(std::lround(100.0 * double(progress_.bytes_done) / double(progress_.bytes_total))));
+            metrics += (metrics.empty() ? "" : " \xC2\xB7 ") + std::to_string(pct) + "%";
+        }
+        if (!metrics.empty()) {
+            const int mw = int(fo::text::width(metrics, fo::text::BOLD, 11)) + 8;
+            right_edge -= mw;
+            fo::text::draw(metrics, right_edge, hy, mw, 20, paused ? t.yellow() : t.accent(), fo::text::BOLD, 11,
+                           FL_ALIGN_RIGHT);
+            right_edge -= 8;
+        }
+    }
+
+    std::string bytes = si_size(progress_.bytes_done);
+    if (progress_.bytes_total > 0)
+        bytes += " / " + si_size(progress_.bytes_total);
+    std::string entries = progress_.items_total > 0
+                              ? (std::to_string(progress_.items_done) + " / " + std::to_string(progress_.items_total))
+                              : fo::trn("%n entries", int(progress_.items_done));
+    std::string header = label + " \xC2\xB7 " + bytes + " \xC2\xB7 " + entries;
+    if (pending > 0)
+        header += " \xC2\xB7 " + (narrow ? fo::trn("%n queued", int(pending)) : fo::trn("%n pending", int(pending)));
+    fo::text::draw(header, cx + 32, hy, std::max(40, right_edge - (cx + 32)), 20, t.bright_foreground(),
+                   fo::text::BOLD, 11, FL_ALIGN_LEFT, fo::text::Elide::End);
+
+    // 2. General animated progress bar + live speed sparkline
+    const int bar_y = card_y_ + 33;
+    const int spark_w = (!narrow && speed_hist_.size() >= 2) ? 76 : 0;
+    const int bar_w = cw - 24 - (spark_w > 0 ? spark_w + 10 : 0);
+    const double gen_frac = (progress_.scanning || progress_.bytes_total == 0) ? -1.0 : disp_total_;
+    draw_animated_bar(cx + 12, bar_y, bar_w, 8, gen_frac, card_phase_, t.accent(), true, paused);
+
+    if (spark_w > 0) {
+        const int sx = cx + cw - 12 - spark_w, sy = bar_y - 5, sh = 18;
+        double peak = 1.0;
+        for (double v : speed_hist_)
+            peak = std::max(peak, v);
+        fo::paint::round_fill(sx, sy, spark_w, sh, t.radius() > 0 ? 4 : 0, t.card(), 0.7);
+        const size_t n = speed_hist_.size();
+        for (size_t i = 1; i < n; ++i) {
+            const double x1 = sx + 2 + double(i - 1) / double(std::max<size_t>(1, n - 1)) * (spark_w - 4);
+            const double x2 = sx + 2 + double(i) / double(std::max<size_t>(1, n - 1)) * (spark_w - 4);
+            const double y1 = sy + sh - 2 - (speed_hist_[i - 1] / peak) * (sh - 5);
+            const double y2 = sy + sh - 2 - (speed_hist_[i] / peak) * (sh - 5);
+            fo::paint::line(x1, y1, x2, y2, 1.5, paused ? t.dim() : t.accent(), 0.9);
+        }
+        const double lx = sx + spark_w - 2;
+        const double ly = sy + sh - 2 - (speed_hist_.back() / peak) * (sh - 5);
+        fo::paint::circle(lx, ly, 2.2, paused ? t.yellow() : t.bright_foreground());
+    }
+
+    // 3. Current item compact line
+    const int sub_y = card_y_ + 45;
+    std::string sub = progress_.current;
+    if (!progress_.current_folder.empty() && progress_.current_folder != progress_.current)
+        sub = progress_.current_folder + "/" + progress_.current;
+    if (progress_.file_bytes_total > 0 && !progress_.scanning)
+        sub += " \xC2\xB7 " + si_size(progress_.file_bytes_done) + " / " + si_size(progress_.file_bytes_total);
+    if (sub.empty())
+        sub = progress_.scanning ? fo::tr("Scanning\xE2\x80\xA6") : std::string();
+    fo::text::draw(sub, cx + 12, sub_y, cw - 24, 18, t.dim(), fo::text::REGULAR, 10, FL_ALIGN_LEFT,
+                   fo::text::Elide::Middle);
+
+    // 4. Expanded section (Current file bar + Current folder bar + Per-part bars)
+    const int btn_top = card_y_ + card_h_ - (narrow ? 72 : 38);
+    const int det_top = sub_y + 22;
+    const int det_h = btn_top - det_top - 6;
+    if (expand_t_ > 0.05 && det_h > 10) {
+        fl_push_clip(cx + 8, det_top, cw - 16, det_h);
+        fo::paint::hline(cx + 12, det_top, cw - 24, t.selection());
+        int dy = det_top + 8;
+
+        // 4a. Current file dedicated bar
+        {
+            const std::string flbl = std::string(fo::tr("Current file")) + ": " +
+                                     (progress_.current.empty() ? "-" : progress_.current);
+            std::string fstat;
+            if (progress_.file_bytes_total > 0) {
+                const int fpct = std::min(100, int(std::lround(100.0 * double(progress_.file_bytes_done) /
+                                                               double(progress_.file_bytes_total))));
+                fstat = si_size(progress_.file_bytes_done) + " / " + si_size(progress_.file_bytes_total) +
+                        " \xC2\xB7 " + std::to_string(fpct) + "%";
+            }
+            const int fw = fstat.empty() ? 0 : int(fo::text::width(fstat, fo::text::REGULAR, 10)) + 8;
+            fo::text::draw(flbl, cx + 12, dy, std::max(40, cw - 24 - fw), 16, t.foreground(), fo::text::REGULAR, 10,
+                           FL_ALIGN_LEFT, fo::text::Elide::Middle);
+            if (fw > 0)
+                fo::text::draw(fstat, cx + cw - 12 - fw, dy, fw, 16, t.dim(), fo::text::REGULAR, 10, FL_ALIGN_RIGHT);
+            dy += 18;
+            const double ffrac = progress_.file_bytes_total > 0 ? disp_file_ : -1.0;
+            draw_animated_bar(cx + 12, dy, cw - 24, 6, ffrac, card_phase_ + 0.4, t.cyan(), true, paused);
+            dy += 14;
+        }
+
+        // 4b. Current folder dedicated bar (when inside a directory)
+        if (!progress_.current_folder.empty() && progress_.folder_items_total > 0) {
+            const std::string dlbl = std::string(fo::tr("Current folder")) + ": " + progress_.current_folder;
+            const std::string dstat = std::to_string(progress_.folder_items_done) + " / " +
+                                      std::to_string(progress_.folder_items_total);
+            const int dw = int(fo::text::width(dstat, fo::text::REGULAR, 10)) + 8;
+            fo::text::draw(dlbl, cx + 12, dy, std::max(40, cw - 24 - dw), 16, t.foreground(), fo::text::REGULAR, 10,
+                           FL_ALIGN_LEFT, fo::text::Elide::Middle);
+            fo::text::draw(dstat, cx + cw - 12 - dw, dy, dw, 16, t.dim(), fo::text::REGULAR, 10, FL_ALIGN_RIGHT);
+            dy += 18;
+            draw_animated_bar(cx + 12, dy, cw - 24, 5, disp_folder_, card_phase_ + 0.8, t.blue(), true, paused);
+            dy += 14;
+        }
+
+        // 4c. Per-part (top-level folder/item) bars
+        if (!progress_.parts.empty()) {
+            fo::text::draw(fo::text::upper(fo::tr("Parts")), cx + 12, dy, cw - 24, 16, t.dim(), fo::text::BOLD, 9);
+            dy += 18;
+            int active_idx = 0;
+            for (int i = 0; i < int(progress_.parts.size()); ++i)
+                if (progress_.parts[size_t(i)].state == 1)
+                    active_idx = i;
+            const int total_p = int(progress_.parts.size());
+            const int show_n = std::min(4, total_p);
+            int start_i = std::max(0, std::min(active_idx - 1, total_p - show_n));
+            for (int k = 0; k < show_n; ++k) {
+                const auto &pt = progress_.parts[size_t(start_i + k)];
+                const bool is_act = pt.state == 1;
+                const bool is_done = pt.state == 2;
+                const bool is_err = pt.state == 3;
+                const fo::Rgb dot_c = is_done ? t.green() : is_err ? t.red() : is_act ? t.accent() : t.muted();
+                const double dot_a = is_act && !paused ? (0.55 + 0.45 * std::sin(card_phase_ * 2.0)) : 1.0;
+                fo::paint::circle(cx + 18, dy + 8, is_act ? 3.5 : 3.0, dot_c, dot_a);
+
+                const int p_bar_w = std::min(140, std::max(60, cw / 4));
+                const int p_stat_w = 88;
+                const int name_w = std::max(40, cw - 36 - p_bar_w - p_stat_w - 16);
+                fo::text::draw(pt.name, cx + 28, dy, name_w, 16,
+                               is_act ? t.bright_foreground() : (is_done ? t.dim() : t.muted()),
+                               is_act ? fo::text::BOLD : fo::text::REGULAR, 10, FL_ALIGN_LEFT, fo::text::Elide::End);
+
+                double pfrac = is_done ? 1.0 : 0.0;
+                if (!is_done) {
+                    if (pt.bytes_total > 0)
+                        pfrac = std::min(1.0, double(pt.bytes_done) / double(pt.bytes_total));
+                    else if (pt.items_total > 0)
+                        pfrac = std::min(1.0, double(pt.items_done) / double(pt.items_total));
+                    else if (is_act)
+                        pfrac = -1.0;
+                }
+                const int pbx = cx + cw - 12 - p_stat_w - 8 - p_bar_w;
+                draw_animated_bar(pbx, dy + 5, p_bar_w, 6, pfrac, card_phase_ + 0.25 * k,
+                                  is_done ? t.green() : (is_err ? t.red() : t.accent()), is_act, paused);
+
+                std::string ps = si_size(pt.bytes_done);
+                if (is_done)
+                    ps = "100%";
+                else if (pt.bytes_total > 0)
+                    ps = std::to_string(std::min(100, int(std::lround(100.0 * double(pt.bytes_done) / double(pt.bytes_total))))) + "%";
+                fo::text::draw(ps, cx + cw - 12 - p_stat_w, dy, p_stat_w, 16,
+                               is_done ? t.green() : (is_act ? t.accent() : t.dim()), fo::text::REGULAR, 10,
+                               FL_ALIGN_RIGHT);
+                dy += 24;
+            }
+            if (total_p > show_n) {
+                fo::text::draw("+" + std::to_string(total_p - show_n), cx + 28, dy - 2, cw - 40, 14, t.muted(),
+                               fo::text::REGULAR, 9);
+            }
+        }
+        fl_pop_clip();
+    }
 }
 
 void Pane::op_conflict(const OpConflict &c) {
@@ -1948,11 +2318,20 @@ void Pane::op_conflict(const OpConflict &c) {
 
 void Pane::op_done(const OpResult &r) {
     bool was = progress_on_;
-    if (ops_ && ops_->busy() && r.op != progress_.op)
+    if (ops_ && ops_->busy() && r.op != progress_.op) {
         was = false; // a cleared pending operation: the running one goes on
-    else
+    } else {
         progress_on_ = false;
-    if (was)
+        if (r.cancelled && r.resumable && ops_) {
+            resumable_info_ = ops_->last_resumable();
+            resumable_shown_ = resumable_info_.valid();
+            relabel_card();
+        } else if (!r.cancelled && r.kind == OpKind::Copy) {
+            resumable_shown_ = false;
+            resumable_info_ = ResumableOp{};
+        }
+    }
+    if (was || resumable_shown_)
         place_children();
     if (r.kind == OpKind::Trash && !r.no_trash.empty() && !r.cancelled) {
         if (!r.created.empty())
@@ -2128,19 +2507,30 @@ void Pane::place_children() {
         ty += kGridHeader;
     int vh = std::max(10, y() + h() - 8 - ty - (dual_ ? kDualFooter : 0));
     card_h_ = 0;
-    if (copy_card() && message_.empty() && model_.error.empty()) {
-        // Files: the card sits at the bottom of the list, 88 px (138 narrow).
-        const bool narrow = cw < 340;
-        card_h_ = narrow ? 138 : 88;
+    if (showing_card() && message_.empty() && model_.error.empty()) {
+        const bool narrow = cw < 360;
+        card_h_ = std::min(std::max(82, vh - 80), card_target_height(cw));
         vh = std::max(10, vh - card_h_ - 12);
         card_y_ = ty + vh + 12;
-        const int by = card_y_ + (narrow ? 70 : 54), clear_y = card_y_ + (narrow ? 104 : 54);
-        pause_->resize(cx + 12, by, 80, 27);
-        cancel_job_->resize(cx + 100, by, narrow ? std::max(60, cw - 112) : 120, 27);
-        clear_pending_->resize(narrow ? cx + 12 : cx + cw - 150, clear_y, narrow ? cw - 24 : 138, 27);
-        pause_->show();
-        cancel_job_->show();
-        clear_pending_->show();
+        if (resumable_shown_ && !progress_on_) {
+            const int by = card_y_ + card_h_ - 36;
+            const int rw = std::max(128, pause_->preferred_width());
+            const int dw = std::max(80, cancel_job_->preferred_width());
+            pause_->resize(cx + 12, by, rw, 27);
+            cancel_job_->resize(cx + 12 + rw + 8, by, dw, 27);
+            pause_->show();
+            cancel_job_->show();
+            clear_pending_->hide();
+        } else {
+            const int by = card_y_ + card_h_ - (narrow ? 68 : 35);
+            const int clear_y = card_y_ + card_h_ - 35;
+            pause_->resize(cx + 12, by, 86, 27);
+            cancel_job_->resize(cx + 106, by, narrow ? std::max(60, cw - 118) : 120, 27);
+            clear_pending_->resize(narrow ? cx + 12 : cx + cw - 150, clear_y, narrow ? cw - 24 : 138, 27);
+            pause_->show();
+            cancel_job_->show();
+            clear_pending_->show();
+        }
     } else {
         pause_->hide();
         cancel_job_->hide();
@@ -2284,8 +2674,34 @@ int Pane::handle(int event) {
             return 1;
         }
         break;
+    case FL_MOVE:
+        if (card_h_ > 0 && expand_w_ > 0) {
+            const int ex = Fl::event_x(), ey = Fl::event_y();
+            const bool hov = ex >= expand_x_ && ex < expand_x_ + expand_w_ &&
+                             ey >= expand_y_ && ey < expand_y_ + expand_h_;
+            if (hov != expand_hover_) {
+                expand_hover_ = hov;
+                redraw();
+            }
+        }
+        break;
     case FL_PUSH:
         win_->set_active(this);
+        if (card_h_ > 0 && expand_w_ > 0 && Fl::event_button() == FL_LEFT_MOUSE) {
+            const int ex = Fl::event_x(), ey = Fl::event_y();
+            if (ex >= expand_x_ && ex < expand_x_ + expand_w_ &&
+                ey >= expand_y_ && ey < expand_y_ + expand_h_) {
+                card_expanded_ = !card_expanded_;
+                if (!fo::anim::enabled()) {
+                    expand_t_ = card_expanded_ ? 1.0 : 0.0;
+                    place_children();
+                } else {
+                    start_card_anim();
+                }
+                redraw();
+                return 1;
+            }
+        }
         if (grid_header() && Fl::event_button() == FL_LEFT_MOUSE) {
             int mx, px, zy;
             zoom_rects(mx, px, zy);

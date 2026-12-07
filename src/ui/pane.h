@@ -250,9 +250,25 @@ private:
     // Files' copy card: Pause / Resume, Cancel job, Clear pending.
     fo::Button *pause_ = nullptr, *cancel_job_ = nullptr, *clear_pending_ = nullptr;
     int card_y_ = 0, card_h_ = 0;
+    int expand_x_ = 0, expand_y_ = 0, expand_w_ = 0, expand_h_ = 0;
+    bool card_expanded_ = false;
+    bool expand_hover_ = false;
+    bool resumable_shown_ = false;
+    ResumableOp resumable_info_;
+    double expand_t_ = 0.0;        // 0 = General (collapsed), 1 = Expanded (parts)
+    double card_phase_ = 0.0;      // shimmer / pulse phase
+    double disp_total_ = 0.0;      // smoothed overall bar fraction
+    double disp_file_ = 0.0;       // smoothed current-file bar fraction
+    double disp_folder_ = 0.0;     // smoothed current-folder bar fraction
+    std::vector<double> speed_hist_; // rolling throughput samples for sparkline
+    bool card_ticking_ = false;
     bool copy_card() const;
+    bool showing_card() const;
+    int card_target_height(int cw) const;
     void draw_copy_card();
     void relabel_card();
+    void start_card_anim();
+    static void tick_card(void *data);
 
     std::string folder_;
     FolderModel model_;

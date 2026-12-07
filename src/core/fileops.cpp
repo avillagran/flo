@@ -1,5 +1,6 @@
 #include "core/fileops.h"
 #include "core/fsutil.h"
+#include "core/path_completion.h"
 #include "core/process.h"
 #include "core/trash.h"
 #include "core/undo.h"
@@ -124,6 +125,7 @@ struct FileOps::Impl {
     Executor exec;
     std::mutex mutex;
     std::map<uint64_t, std::shared_ptr<OpState>> ops;
+    ResumableOp resumable;
     uint64_t next_id = 1;
     std::atomic<int> active{0};
     std::atomic<uint64_t> running{0}; // the operation the worker is on
@@ -152,21 +154,71 @@ struct Ctx {
     UndoEntry entry;
     OpProgress progress;
     std::chrono::steady_clock::time_point last_progress{};
+    std::chrono::steady_clock::time_point last_speed_t{};
+    uint64_t last_speed_bytes = 0;
+    double ema_speed = 0.0;
+    int active_part = -1;
+    bool resume_mode = false;
 
     // Waits here while the operation is paused; true once it is cancelled.
-    bool cancelled() const {
+    bool cancelled() {
         if (state->paused.load()) {
             std::unique_lock<std::mutex> lock(state->pm);
             state->pcv.wait(lock, [this] { return !state->paused.load() || state->cancel.cancelled(); });
+            // Reset speed baseline after pause so speed doesn't dip artificially.
+            last_speed_t = std::chrono::steady_clock::now();
+            last_speed_bytes = progress.bytes_done;
         }
         return state->cancel.cancelled();
     }
 
+    void add_bytes(uint64_t n) {
+        progress.bytes_done += n;
+        progress.file_bytes_done += n;
+        if (active_part >= 0 && static_cast<std::size_t>(active_part) < progress.parts.size()) {
+            auto &pt = progress.parts[static_cast<std::size_t>(active_part)];
+            pt.bytes_done += n;
+            if (pt.bytes_total > 0 && pt.bytes_done > pt.bytes_total)
+                pt.bytes_total = pt.bytes_done;
+        }
+        if (progress.bytes_total > 0 && progress.bytes_done > progress.bytes_total)
+            progress.bytes_total = progress.bytes_done;
+    }
+
+    void add_item() {
+        ++progress.items_done;
+        if (active_part >= 0 && static_cast<std::size_t>(active_part) < progress.parts.size()) {
+            auto &pt = progress.parts[static_cast<std::size_t>(active_part)];
+            ++pt.items_done;
+            if (pt.items_total > 0 && pt.items_done > pt.items_total)
+                pt.items_total = pt.items_done;
+        }
+    }
+
     void report_progress(bool force = false) {
         const auto now = std::chrono::steady_clock::now();
-        if (!force && now - last_progress < std::chrono::milliseconds(100))
+        if (!force && now - last_progress < std::chrono::milliseconds(80))
             return;
         last_progress = now;
+        if (last_speed_t.time_since_epoch().count() == 0) {
+            last_speed_t = now;
+            last_speed_bytes = progress.bytes_done;
+        } else {
+            const double dt = std::chrono::duration<double>(now - last_speed_t).count();
+            if (dt >= 0.25) {
+                const uint64_t delta = progress.bytes_done >= last_speed_bytes ? progress.bytes_done - last_speed_bytes : 0;
+                const double inst = static_cast<double>(delta) / dt;
+                ema_speed = ema_speed <= 0.0 ? inst : (0.35 * inst + 0.65 * ema_speed);
+                progress.speed_bps = ema_speed;
+                last_speed_t = now;
+                last_speed_bytes = progress.bytes_done;
+            }
+        }
+        if (progress.bytes_total > progress.bytes_done && progress.speed_bps > 1.0)
+            progress.eta_seconds = static_cast<double>(progress.bytes_total - progress.bytes_done) / progress.speed_bps;
+        else
+            progress.eta_seconds = -1.0;
+
         auto f = impl->cb.on_progress;
         if (f) {
             OpProgress p = progress;
@@ -245,9 +297,14 @@ Resolve resolve_name(Ctx &ctx, const std::string &source, const std::string &fol
     }
 }
 
-void scan_size(const std::string &path, uint64_t &bytes, std::size_t &items, std::size_t &budget) {
-    if (budget == 0)
+void scan_size(Ctx &ctx, const std::string &path, uint64_t &bytes, std::size_t &items, std::size_t &budget,
+               std::chrono::steady_clock::time_point deadline) {
+    if (budget == 0 || ctx.state->cancel.cancelled())
         return;
+    if (deadline.time_since_epoch().count() != 0 && std::chrono::steady_clock::now() >= deadline) {
+        budget = 0;
+        return;
+    }
     --budget;
     struct stat st;
     if (::lstat(path.c_str(), &st) != 0)
@@ -264,11 +321,27 @@ void scan_size(const std::string &path, uint64_t &bytes, std::size_t &items, std
         const char *n = e->d_name;
         if (n[0] == '.' && (n[1] == '\0' || (n[1] == '.' && n[2] == '\0')))
             continue;
-        scan_size(path_join(path, n), bytes, items, budget);
-        if (budget == 0)
+        scan_size(ctx, path_join(path, n), bytes, items, budget, deadline);
+        if (budget == 0 || ctx.state->cancel.cancelled())
             break;
     }
     ::closedir(d);
+}
+
+uint64_t fnv1a64(const std::string &s) {
+    uint64_t h = 14695981039346656037ULL;
+    for (unsigned char c : s) {
+        h ^= c;
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
+std::string resume_part_path(const std::string &folder, const std::string &src, const struct stat &st) {
+    const std::string key = src + "|" + std::to_string(st.st_size) + "|" + std::to_string(st.st_mtim.tv_sec);
+    char hex[24];
+    std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(fnv1a64(key)));
+    return path_join(folder, std::string(".flo-resume-") + hex);
 }
 
 std::atomic<unsigned> g_part_counter{0};
@@ -279,30 +352,76 @@ std::atomic<unsigned> g_part_counter{0};
 // free one.
 std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, const std::string &folder,
                       const std::string &name) {
+    const uint64_t file_total = static_cast<uint64_t>(std::max<off_t>(0, st.st_size));
+    ctx.progress.file_bytes_done = 0;
+    ctx.progress.file_bytes_total = file_total;
+
+    // In resume mode, skip already-finished files matching size and mtime (2 s tolerance for SMB/Drive).
+    if (ctx.resume_mode) {
+        struct stat existing{};
+        const std::string dest_path = path_join(folder, name);
+        if (::lstat(dest_path.c_str(), &existing) == 0 && S_ISREG(existing.st_mode) &&
+            existing.st_size == st.st_size &&
+            std::llabs(static_cast<long long>(existing.st_mtim.tv_sec) - static_cast<long long>(st.st_mtim.tv_sec)) <= 2) {
+            ctx.add_bytes(file_total);
+            ctx.report_progress();
+            return name;
+        }
+    }
+
     const int in = ::open(src.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NOCTTY);
     if (in < 0) {
         ctx.error("Couldn't read " + quoted(src) + ": " + std::strerror(errno));
         return {};
     }
-    const std::string part = path_join(folder, ".flo-part-" + std::to_string(::getpid()) + "-" +
-                                                   std::to_string(g_part_counter++));
-    const int out = ::open(part.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+
+    const bool keep_for_resume = ctx.kind == OpKind::Copy || ctx.kind == OpKind::Move;
+    const std::string part =
+        keep_for_resume ? resume_part_path(folder, src, st)
+                        : path_join(folder, ".flo-part-" + std::to_string(::getpid()) + "-" +
+                                                std::to_string(g_part_counter++));
+    int out = -1;
+    uint64_t resume_offset = 0;
+    if (ctx.resume_mode && keep_for_resume) {
+        struct stat pst{};
+        if (::lstat(part.c_str(), &pst) == 0 && S_ISREG(pst.st_mode) && pst.st_size > 0 && pst.st_size < st.st_size) {
+            int fd = ::open(part.c_str(), O_WRONLY | O_APPEND | O_NOFOLLOW | O_CLOEXEC);
+            if (fd >= 0 && ::lseek(in, pst.st_size, SEEK_SET) == pst.st_size) {
+                out = fd;
+                resume_offset = static_cast<uint64_t>(pst.st_size);
+                ctx.add_bytes(resume_offset);
+                ctx.report_progress();
+            } else {
+                if (fd >= 0)
+                    ::close(fd);
+                ::lseek(in, 0, SEEK_SET);
+                ::unlink(part.c_str());
+            }
+        }
+    }
+    if (out < 0) {
+        if (keep_for_resume)
+            ::unlink(part.c_str());
+        out = ::open(part.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    }
     if (out < 0) {
         ctx.error("Couldn't write in " + folder + ": " + std::strerror(errno));
         ::close(in);
         return {};
     }
     bool ok = true;
-    bool use_cfr = true;
+    bool was_cancelled = false;
+    bool use_cfr = (resume_offset == 0);
     std::vector<char> buf;
     for (;;) {
         if (ctx.cancelled()) {
             ok = false;
+            was_cancelled = true;
             break;
         }
         ssize_t n = -1;
         if (use_cfr) {
-            n = ::copy_file_range(in, nullptr, out, nullptr, 4u << 20, 0);
+            n = ::copy_file_range(in, nullptr, out, nullptr, 1u << 20, 0);
             if (n < 0 && (errno == EXDEV || errno == EINVAL || errno == ENOSYS || errno == EOPNOTSUPP ||
                           errno == EBADF)) {
                 use_cfr = false;
@@ -310,7 +429,7 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
             }
         } else {
             if (buf.empty())
-                buf.resize(1u << 20);
+                buf.resize(256u << 10);
             n = ::read(in, buf.data(), buf.size());
             if (n > 0) {
                 ssize_t done = 0;
@@ -335,7 +454,7 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
         }
         if (n == 0)
             break;
-        ctx.progress.bytes_done += static_cast<uint64_t>(n);
+        ctx.add_bytes(static_cast<uint64_t>(n));
         ctx.report_progress();
     }
     if (ok) {
@@ -361,7 +480,9 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
             final_name = free_name(folder, name);
         }
     }
-    ::unlink(part.c_str()); // only the partial file this call created
+    // Keep partial file on cancel so Resume can continue mid-file; delete on error.
+    if (!was_cancelled || !keep_for_resume)
+        ::unlink(part.c_str());
     return {};
 }
 
@@ -369,7 +490,7 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
 // created name ("" when nothing was created). `ok` turns false on any error
 // or cancel inside.
 std::string copy_entry(Ctx &ctx, const std::string &src, const std::string &folder, const std::string &name,
-                       bool &ok, int depth = 0) {
+                       bool &ok, int depth = 0, const std::string &rel_folder = {}) {
     struct stat st;
     if (::lstat(src.c_str(), &st) != 0) {
         ctx.error(quoted(src) + " is no longer there.");
@@ -377,13 +498,14 @@ std::string copy_entry(Ctx &ctx, const std::string &src, const std::string &fold
         return {};
     }
     ctx.progress.current = path_basename(src);
+    if (!rel_folder.empty())
+        ctx.progress.current_folder = rel_folder;
     if (depth > 200) {
         ctx.error(quoted(src) + " is nested too deeply.");
         ok = false;
         return {};
     }
     if (S_ISLNK(st.st_mode)) {
-        // Links are copied as links, as written.
         char target[4096];
         const ssize_t n = ::readlink(src.c_str(), target, sizeof target - 1);
         if (n < 0) {
@@ -392,10 +514,14 @@ std::string copy_entry(Ctx &ctx, const std::string &src, const std::string &fold
             return {};
         }
         target[n] = '\0';
+        if (ctx.resume_mode && exists_nofollow(path_join(folder, name))) {
+            ctx.add_item();
+            return name;
+        }
         std::string final_name = name;
         for (int attempt = 0; attempt < 100; ++attempt) {
             if (::symlink(target, path_join(folder, final_name).c_str()) == 0) {
-                ++ctx.progress.items_done;
+                ctx.add_item();
                 return final_name;
             }
             if (errno != EEXIST)
@@ -411,7 +537,7 @@ std::string copy_entry(Ctx &ctx, const std::string &src, const std::string &fold
         if (made.empty())
             ok = false;
         else
-            ++ctx.progress.items_done;
+            ctx.add_item();
         return made;
     }
     if (!S_ISDIR(st.st_mode)) {
@@ -419,7 +545,6 @@ std::string copy_entry(Ctx &ctx, const std::string &src, const std::string &fold
         ok = false;
         return {};
     }
-    // A folder that can't be read would be copied empty.
     DIR *d = ::opendir(src.c_str());
     if (!d) {
         ctx.error("Couldn't read " + quoted(src) + ": " + std::strerror(errno));
@@ -434,36 +559,58 @@ std::string copy_entry(Ctx &ctx, const std::string &src, const std::string &fold
         names.emplace_back(n);
     }
     ::closedir(d);
-    // Made with its permissions plus the owner's, so a private folder is
-    // never open to others even when the copy stops partway.
+
     std::string final_name = name;
     bool made = false;
-    for (int attempt = 0; attempt < 100; ++attempt) {
-        if (::mkdir(path_join(folder, final_name).c_str(), (st.st_mode & 07777) | 0700) == 0) {
-            made = true;
-            break;
+    bool reused_dir = false;
+    if (ctx.resume_mode && is_dir_nofollow(path_join(folder, name))) {
+        made = true;
+        reused_dir = true;
+    } else {
+        for (int attempt = 0; attempt < 100; ++attempt) {
+            if (::mkdir(path_join(folder, final_name).c_str(), (st.st_mode & 07777) | 0700) == 0) {
+                made = true;
+                break;
+            }
+            if (errno != EEXIST)
+                break;
+            final_name = free_name(folder, name);
         }
-        if (errno != EEXIST)
-            break;
-        final_name = free_name(folder, name);
     }
     if (!made) {
         ctx.error("Couldn't create " + quoted(path_join(folder, name)) + ": " + std::strerror(errno));
         ok = false;
         return {};
     }
-    ++ctx.progress.items_done;
+    ctx.add_item();
     const std::string dest = path_join(folder, final_name);
+    const std::string sub_rel = rel_folder.empty() ? final_name : (rel_folder + "/" + final_name);
+    const std::string prev_folder = ctx.progress.current_folder;
+    const std::size_t prev_fd = ctx.progress.folder_items_done;
+    const std::size_t prev_ft = ctx.progress.folder_items_total;
+    ctx.progress.current_folder = sub_rel;
+    ctx.progress.folder_items_done = 0;
+    ctx.progress.folder_items_total = names.size();
+    ctx.report_progress();
+
     for (const auto &n : names) {
         if (ctx.cancelled()) {
             ok = false;
             break;
         }
-        copy_entry(ctx, path_join(src, n), dest, n, ok, depth + 1);
+        copy_entry(ctx, path_join(src, n), dest, n, ok, depth + 1, sub_rel);
+        ++ctx.progress.folder_items_done;
+        ctx.progress.current_folder = sub_rel;
+        ctx.report_progress();
     }
-    ::chmod(dest.c_str(), st.st_mode & 07777);
-    const timespec times[2] = {st.st_atim, st.st_mtim};
-    ::utimensat(AT_FDCWD, dest.c_str(), times, AT_SYMLINK_NOFOLLOW);
+    ctx.progress.current_folder = prev_folder;
+    ctx.progress.folder_items_done = prev_fd;
+    ctx.progress.folder_items_total = prev_ft;
+    if (!reused_dir) {
+        ::chmod(dest.c_str(), st.st_mode & 07777);
+        const timespec times[2] = {st.st_atim, st.st_mtim};
+        ::utimensat(AT_FDCWD, dest.c_str(), times, AT_SYMLINK_NOFOLLOW);
+    }
     return final_name;
 }
 
@@ -491,60 +638,101 @@ bool folder_ok(Ctx &ctx, const std::string &folder) {
 }
 
 void transfer(Ctx &ctx, const std::vector<std::string> &input, const std::string &folder_in, int mode /*0 copy,1 move,2 drop*/,
-              bool same_folder_copies = false) {
+              bool same_folder_copies = false, bool resume_mode = false) {
     const std::string folder = clean_path(absolute_path(folder_in));
     if (!folder_ok(ctx, folder))
         return;
+    ctx.resume_mode = resume_mode;
     const auto paths = outermost_paths(input);
-    std::size_t budget = 100000;
+    const bool any_remote = !paths.empty() && network_location(paths[0]);
+    std::size_t budget = any_remote ? 2500 : 100000;
+    const auto deadline = any_remote ? (std::chrono::steady_clock::now() + std::chrono::milliseconds(3000))
+                                     : std::chrono::steady_clock::time_point{};
+    ctx.progress.scanning = true;
     ctx.progress.items_total = 0;
-    for (const auto &p : paths)
-        scan_size(p, ctx.progress.bytes_total, ctx.progress.items_total, budget);
-    if (budget == 0)
-        ctx.progress.bytes_total = 0; // too big to know
+    ctx.progress.bytes_total = 0;
+    ctx.progress.parts.clear();
     ctx.report_progress(true);
+
+    for (const auto &p : paths) {
+        PartProgress pp;
+        pp.name = path_basename(p);
+        if (!ctx.state->cancel.cancelled())
+            scan_size(ctx, p, pp.bytes_total, pp.items_total, budget, deadline);
+        ctx.progress.bytes_total += pp.bytes_total;
+        ctx.progress.items_total += pp.items_total;
+        ctx.progress.parts.push_back(std::move(pp));
+    }
+    if (budget == 0) {
+        // Remote/huge tree exceeded scan budget: start copying immediately without blocking.
+        ctx.progress.bytes_total = 0;
+    }
+    ctx.progress.scanning = false;
+    ctx.report_progress(true);
+
     struct stat fst;
     ::stat(folder.c_str(), &fst);
     ctx.result.folder = folder;
-    for (const auto &src : paths) {
+    for (std::size_t idx = 0; idx < paths.size(); ++idx) {
+        const std::string &src = paths[idx];
         if (ctx.cancelled())
             break;
+        ctx.active_part = static_cast<int>(idx);
+        if (idx < ctx.progress.parts.size())
+            ctx.progress.parts[idx].state = 1;
+        ctx.progress.current_folder = path_basename(src);
+        ctx.report_progress(true);
+
         struct stat st;
         if (::lstat(src.c_str(), &st) != 0) {
             ctx.error(quoted(src) + " is no longer there.");
+            if (idx < ctx.progress.parts.size())
+                ctx.progress.parts[idx].state = 3;
             continue;
         }
-        bool move = mode == 1 || (mode == 2 && st.st_dev == fst.st_dev);
-        // Moving something into the folder it's already in does nothing.
-        if (move && clean_path(path_dirname(src)) == folder && !same_folder_copies)
+        bool move = !resume_mode && (mode == 1 || (mode == 2 && st.st_dev == fst.st_dev));
+        if (move && clean_path(path_dirname(src)) == folder && !same_folder_copies) {
+            if (idx < ctx.progress.parts.size())
+                ctx.progress.parts[idx].state = 2;
             continue;
+        }
         if (folder_inside(folder, src)) {
             ctx.error("Can't put " + quoted(src) + " inside itself.");
+            if (idx < ctx.progress.parts.size())
+                ctx.progress.parts[idx].state = 3;
             continue;
         }
         std::string name = path_basename(src);
-        const Resolve r = resolve_name(ctx, src, folder, name);
-        if (r == Resolve::Cancel)
-            break;
-        if (r == Resolve::Skip)
-            continue;
+        if (!resume_mode) {
+            const Resolve r = resolve_name(ctx, src, folder, name);
+            if (r == Resolve::Cancel)
+                break;
+            if (r == Resolve::Skip) {
+                if (idx < ctx.progress.parts.size())
+                    ctx.progress.parts[idx].state = 2;
+                continue;
+            }
+        }
         const std::string dest = path_join(folder, name);
         const FileId src_id{st.st_dev, st.st_ino, st.st_mode};
         if (move) {
             if (rename_noreplace(src, dest) == 0) {
                 ctx.entry.moved.push_back({src, dest, src_id});
                 ctx.result.created.push_back(dest);
-                ctx.progress.items_done += 1;
+                ctx.add_item();
                 if (S_ISREG(st.st_mode))
-                    ctx.progress.bytes_done += static_cast<uint64_t>(st.st_size);
+                    ctx.add_bytes(static_cast<uint64_t>(st.st_size));
+                if (idx < ctx.progress.parts.size())
+                    ctx.progress.parts[idx].state = 2;
                 ctx.report_progress();
                 continue;
             }
             if (errno != EXDEV) {
                 ctx.error("Couldn't move " + quoted(src) + ": " + std::strerror(errno));
+                if (idx < ctx.progress.parts.size())
+                    ctx.progress.parts[idx].state = 3;
                 continue;
             }
-            // Across drives: copy, then the original goes to its own trash.
         }
         bool ok = true;
         const std::string made = copy_entry(ctx, src, folder, name, ok);
@@ -555,6 +743,8 @@ void transfer(Ctx &ctx, const std::vector<std::string> &input, const std::string
                 ctx.entry.created.push_back(rec);
             ctx.result.created.push_back(made_path);
         }
+        if (idx < ctx.progress.parts.size())
+            ctx.progress.parts[idx].state = (ok && !made.empty()) ? 2 : 3;
         if (!ok || made.empty()) {
             if (move && !made.empty())
                 ctx.error("Copied only part of " + quoted(src) + "; the original was left where it was.");
@@ -568,6 +758,17 @@ void transfer(Ctx &ctx, const std::vector<std::string> &input, const std::string
             else
                 ctx.error("Copied " + quoted(src) + ", but couldn't move the original to the trash: " + error);
         }
+    }
+    ctx.active_part = -1;
+    // Remember cancelled copy so the user can click Resume later.
+    if (ctx.state->cancel.cancelled() && (mode == 0 || resume_mode) && !paths.empty()) {
+        std::lock_guard<std::mutex> lock(ctx.impl->mutex);
+        ctx.impl->resumable = ResumableOp{OpKind::Copy, paths, folder, ctx.progress.bytes_done,
+                                          ctx.progress.bytes_total, ctx.progress.items_done, ctx.progress.items_total};
+        ctx.result.resumable = true;
+    } else if (resume_mode && !ctx.state->cancel.cancelled() && ctx.result.errors.empty()) {
+        std::lock_guard<std::mutex> lock(ctx.impl->mutex);
+        ctx.impl->resumable = ResumableOp{};
     }
     ctx.report_progress(true);
 }
@@ -872,6 +1073,35 @@ uint64_t FileOps::copy(std::vector<std::string> paths, std::string folder, Confl
         ctx.entry.label = items_label("Copy", paths);
         transfer(ctx, paths, folder, 0);
     });
+}
+
+uint64_t FileOps::copy_resume(std::vector<std::string> paths, std::string folder) {
+    return enqueue(impl_, OpKind::Copy, ConflictPolicy::Skip, [paths, folder](Ctx &ctx) {
+        ctx.entry.label = items_label("Copy", paths);
+        transfer(ctx, paths, folder, 0, false, true);
+    });
+}
+
+ResumableOp FileOps::last_resumable() const {
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    return impl_->resumable;
+}
+
+uint64_t FileOps::resume_last() {
+    ResumableOp r;
+    {
+        std::lock_guard<std::mutex> lock(impl_->mutex);
+        r = impl_->resumable;
+        impl_->resumable = ResumableOp{};
+    }
+    if (!r.valid())
+        return 0;
+    return copy_resume(std::move(r.paths), std::move(r.folder));
+}
+
+void FileOps::clear_resumable() {
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    impl_->resumable = ResumableOp{};
 }
 
 uint64_t FileOps::move(std::vector<std::string> paths, std::string folder, ConflictPolicy policy) {

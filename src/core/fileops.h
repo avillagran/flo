@@ -48,12 +48,35 @@ struct OpConflict {
     bool source_is_dir = false, destination_is_dir = false;
 };
 
+struct PartProgress {
+    std::string name;
+    uint64_t bytes_done = 0, bytes_total = 0;
+    std::size_t items_done = 0, items_total = 0;
+    int state = 0; // 0 = queued, 1 = active, 2 = done, 3 = error
+};
+
 struct OpProgress {
     uint64_t op = 0;
     OpKind kind = OpKind::Copy;
     uint64_t bytes_done = 0, bytes_total = 0; // total 0 = unknown
     std::size_t items_done = 0, items_total = 0;
-    std::string current; // name being worked on
+    std::string current;        // name being worked on
+    std::string current_folder; // relative folder currently being copied
+    uint64_t file_bytes_done = 0, file_bytes_total = 0;
+    std::size_t folder_items_done = 0, folder_items_total = 0;
+    double speed_bps = 0.0;    // smoothed bytes/sec
+    double eta_seconds = -1.0; // < 0 when unknown
+    bool scanning = false;
+    std::vector<PartProgress> parts;
+};
+
+struct ResumableOp {
+    OpKind kind = OpKind::Copy;
+    std::vector<std::string> paths;
+    std::string folder;
+    uint64_t bytes_done = 0, bytes_total = 0;
+    std::size_t items_done = 0, items_total = 0;
+    bool valid() const { return !paths.empty() && !folder.empty(); }
 };
 
 struct OpResult {
@@ -61,6 +84,7 @@ struct OpResult {
     OpKind kind = OpKind::Copy;
     bool ok = false;
     bool cancelled = false;
+    bool resumable = false;
     std::string folder;               // where results landed (select them there)
     std::vector<std::string> created;  // absolute paths of what was made, moved or restored
     std::vector<std::string> no_trash; // items left alone because their drive has no usable trash
@@ -85,6 +109,10 @@ public:
 
     // Each call queues an operation and returns its id.
     uint64_t copy(std::vector<std::string> paths, std::string folder, ConflictPolicy policy = ConflictPolicy::KeepBoth);
+    // Resumes a previously cancelled copy: merges existing directories,
+    // skips already-completed files of matching size/mtime, and continues
+    // partial big files where possible.
+    uint64_t copy_resume(std::vector<std::string> paths, std::string folder);
     uint64_t move(std::vector<std::string> paths, std::string folder, ConflictPolicy policy = ConflictPolicy::KeepBoth);
     // Clipboard paste: cut moves, copy copies. Refused into a trash.
     uint64_t paste(std::vector<std::string> paths, std::string folder, bool cut,
@@ -132,6 +160,9 @@ public:
     void resolve_conflict(uint64_t op, ConflictChoice choice, bool apply_to_all);
 
     bool busy() const;
+    ResumableOp last_resumable() const;
+    uint64_t resume_last();
+    void clear_resumable();
 
     struct Impl;
 

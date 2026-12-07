@@ -436,6 +436,10 @@
   "plural": false
  },
  {
+  "source": "Compact",
+  "plural": false
+ },
+ {
   "source": "Compress",
   "plural": false
  },
@@ -588,6 +592,14 @@
   "plural": false
  },
  {
+  "source": "Current file",
+  "plural": false
+ },
+ {
+  "source": "Current folder",
+  "plural": false
+ },
+ {
   "source": "Current path unavailable",
   "plural": false
  },
@@ -645,6 +657,10 @@
  },
  {
   "source": "Desktop",
+  "plural": false
+ },
+ {
+  "source": "Details",
   "plural": false
  },
  {
@@ -1496,6 +1512,10 @@
   "plural": false
  },
  {
+  "source": "Parts",
+  "plural": false
+ },
+ {
   "source": "Password",
   "plural": false
  },
@@ -1804,6 +1824,10 @@
   "plural": false
  },
  {
+  "source": "Resume transfer",
+  "plural": false
+ },
+ {
   "source": "Run",
   "plural": false
  },
@@ -1837,6 +1861,10 @@
  },
  {
   "source": "Saved location updated",
+  "plural": false
+ },
+ {
+  "source": "Scanning…",
   "plural": false
  },
  {
@@ -2281,6 +2309,10 @@
  },
  {
   "source": "Total: %1",
+  "plural": false
+ },
+ {
+  "source": "Transfer cancelled",
   "plural": false
  },
  {

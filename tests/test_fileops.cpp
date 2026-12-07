@@ -1,3 +1,4 @@
+#include <fcntl.h>
 // Trash, undo/redo and the operation queue, inside private fixtures. The
 // home trash is $XDG_DATA_HOME/Trash, which the runner points inside the run.
 #include "harness.h"
@@ -482,4 +483,65 @@ TEST(delete_direct_safety_and_removal) {
     CHECK(!exists(d + "/a.txt"));
     CHECK(!exists(d + "/sub"));
     CHECK(exists(d + "/keep.txt") && read_file(d + "/keep.txt") == "untouched");
+}
+
+TEST(file_ops_multipart_progress_and_resume) {
+    const std::string dir = private_dir("copy-resume");
+    const std::string src_root = path_join(dir, "src");
+    const std::string dst_root = path_join(dir, "dst");
+    CHECK(make_dirs(path_join(src_root, "FolderA"), 0755));
+    CHECK(make_dirs(path_join(src_root, "FolderB"), 0755));
+    CHECK(make_dirs(dst_root, 0755));
+
+    const std::string big(150000, 'A');
+    write_file(path_join(src_root, "FolderA/one.bin"), big);
+    write_file(path_join(src_root, "FolderA/two.bin"), big);
+    write_file(path_join(src_root, "FolderB/three.bin"), big);
+
+    EventQueue q;
+    std::vector<OpProgress> progs;
+    OpResult res;
+    bool done = false;
+    FileOps ops(q, {
+        [&](const OpProgress &p) { progs.push_back(p); },
+        {},
+        [&](const OpResult &r) { res = r; done = true; },
+        {},
+    });
+
+    // 1. Full copy populates per-part telemetry
+    ops.copy({path_join(src_root, "FolderA"), path_join(src_root, "FolderB")}, dst_root);
+    for (int i = 0; i < 200 && !done; ++i) { q.wait(25); q.dispatch(); }
+    CHECK(done);
+    CHECK(res.ok);
+    CHECK(!progs.empty());
+    CHECK_EQ(progs.back().parts.size(), std::size_t(2));
+    CHECK_EQ(progs.back().parts[0].state, 2);
+    CHECK_EQ(progs.back().parts[1].state, 2);
+    CHECK(progs.back().bytes_done >= 450000);
+
+    // 2. Simulated interrupted copy (FolderA/one.bin already present, FolderA/two.bin missing)
+    const std::string dst2 = path_join(dir, "dst2");
+    CHECK(make_dirs(path_join(dst2, "FolderA"), 0755));
+    // Copy FolderA/one.bin with matching mtime so resume skips it without creating "(copy)"
+    const std::string src_one = path_join(src_root, "FolderA/one.bin");
+    const std::string dst_one = path_join(dst2, "FolderA/one.bin");
+    write_file(dst_one, big);
+    struct stat st{};
+    CHECK(::lstat(src_one.c_str(), &st) == 0);
+    const timespec times[2] = {st.st_atim, st.st_mtim};
+    ::utimensat(AT_FDCWD, dst_one.c_str(), times, 0);
+
+    done = false;
+    progs.clear();
+    ops.copy_resume({path_join(src_root, "FolderA"), path_join(src_root, "FolderB")}, dst2);
+    for (int i = 0; i < 200 && !done; ++i) { q.wait(25); q.dispatch(); }
+    CHECK(done);
+    CHECK(res.ok);
+    CHECK(exists_nofollow(path_join(dst2, "FolderA/one.bin")));
+    CHECK(exists_nofollow(path_join(dst2, "FolderA/two.bin")));
+    CHECK(exists_nofollow(path_join(dst2, "FolderB/three.bin")));
+    CHECK(!exists_nofollow(path_join(dst2, "FolderA (copy)")));
+    CHECK(!exists_nofollow(path_join(dst2, "FolderA/one (copy).bin")));
+    CHECK_EQ(read_file(path_join(dst2, "FolderA/two.bin")).size(), big.size());
 }
