@@ -1,0 +1,8 @@
+{
+  "id": "gdrive",
+  "name": "Google Drive",
+  "description": "Mount Google Drive and configure automatic folder sync via rclone.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-gdrive",
+  "icon": "globe"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "timecapsule",
+  "name": "Apple Time Capsule",
+  "description": "Connect to Apple Time Capsule shares over legacy SMB1/NT1.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-timecapsule",
+  "icon": "server"
+}

@@ -1,0 +1,538 @@
+#!/usr/bin/env python3
+"""Flo external plugin: Google Drive (mount + configurable sync via rclone).
+
+Keeps Google Drive OAuth2 tokens isolated inside $XDG_CONFIG_HOME/flo/plugins/gdrive/rclone.conf
+(mode 0600) and mounts Drive at $XDG_CACHE_HOME/flo/mounts/gdrive/Google Drive.
+Zero bytes added to the flo binary; uses system rclone (MIT).
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+from datetime import datetime
+from pathlib import Path
+
+REMOTE_NAME = "flo-gdrive"
+INTERVAL_MAP = {
+    "manual": None,
+    "5m": "5min",
+    "15m": "15min",
+    "30m": "30min",
+    "1h": "1h",
+    "6h": "6h",
+    "daily": "24h",
+}
+
+
+def config_dir() -> Path:
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(xdg) if xdg else Path.home() / ".config"
+    return base / "flo" / "plugins" / "gdrive"
+
+
+def cache_dir() -> Path:
+    xdg = os.environ.get("XDG_CACHE_HOME")
+    base = Path(xdg) if xdg else Path.home() / ".cache"
+    return base / "flo" / "mounts" / "gdrive"
+
+
+def systemd_user_dir() -> Path:
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(xdg) if xdg else Path.home() / ".config"
+    return base / "systemd" / "user"
+
+
+def rclone_conf() -> Path:
+    return config_dir() / "rclone.conf"
+
+
+def state_path() -> Path:
+    return config_dir() / "state.json"
+
+
+def mount_path() -> Path:
+    return cache_dir() / "Google Drive"
+
+
+def load_state() -> dict:
+    p = state_path()
+    if not p.exists():
+        return {"syncs": []}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("syncs"), list):
+            return data
+    except Exception:
+        pass
+    return {"syncs": []}
+
+
+def save_state(state: dict) -> None:
+    d = config_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    os.chmod(d, 0o700)
+    tmp = state_path().with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    tmp.replace(state_path())
+
+
+def find_rclone() -> str:
+    return shutil.which("rclone") or ""
+
+
+def is_signed_in() -> bool:
+    conf = rclone_conf()
+    if not conf.exists():
+        return False
+    try:
+        text = conf.read_text(encoding="utf-8", errors="ignore")
+        return f"[{REMOTE_NAME}]" in text
+    except Exception:
+        return False
+
+
+def is_mounted(mp: Path) -> bool:
+    target = str(mp)
+    try:
+        with open("/proc/mounts", "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) >= 2:
+                    unesc = parts[1].replace("\\040", " ")
+                    if unesc == target:
+                        return True
+    except Exception:
+        pass
+    # Test hook: allow tests without real FUSE to mark a mount via marker file
+    if os.environ.get("FLO_GDRIVE_TEST_FAKE_MOUNT") == "1":
+        return (mp / ".flo-fake-mounted").exists()
+    return False
+
+
+def tilde(p: str) -> str:
+    h = str(Path.home())
+    if p == h:
+        return "~"
+    if p.startswith(h + "/"):
+        return "~" + p[len(h):]
+    return p
+
+
+def unit_base(sync_id: str) -> str:
+    safe = re.sub(r"[^a-zA-Z0-9_-]", "", sync_id)
+    return f"flo-plugin-gdrive-sync-{safe}"
+
+
+def install_timer(sync_rule: dict) -> str:
+    interval = sync_rule.get("interval", "manual")
+    systemd_span = INTERVAL_MAP.get(interval)
+    remove_timer(sync_rule["id"])
+    if not systemd_span:
+        return ""
+    sdir = systemd_user_dir()
+    sdir.mkdir(parents=True, exist_ok=True)
+    base = unit_base(sync_rule["id"])
+    script_path = str(Path(__file__).resolve())
+    service = (
+        "[Unit]\n"
+        f"Description=Flo Google Drive sync ({sync_rule['id']})\n\n"
+        "[Service]\n"
+        "Type=oneshot\n"
+        f"ExecStart={script_path} run-sync {sync_rule['id']}\n"
+    )
+    timer = (
+        "[Unit]\n"
+        f"Description=Flo Google Drive periodic sync ({sync_rule['id']})\n\n"
+        "[Timer]\n"
+        "OnBootSec=2min\n"
+        f"OnUnitActiveSec={systemd_span}\n"
+        "Persistent=true\n\n"
+        "[Install]\n"
+        "WantedBy=timers.target\n"
+    )
+    (sdir / f"{base}.service").write_text(service, encoding="utf-8")
+    (sdir / f"{base}.timer").write_text(timer, encoding="utf-8")
+    if shutil.which("systemctl") and os.environ.get("FLO_GDRIVE_SKIP_SYSTEMCTL") != "1":
+        subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
+        r = subprocess.run(["systemctl", "--user", "enable", "--now", f"{base}.timer"], capture_output=True, text=True)
+        if r.returncode != 0:
+            return r.stderr.strip() or "Could not enable systemd user timer"
+    return ""
+
+
+def remove_timer(sync_id: str) -> None:
+    base = unit_base(sync_id)
+    if shutil.which("systemctl") and os.environ.get("FLO_GDRIVE_SKIP_SYSTEMCTL") != "1":
+        subprocess.run(["systemctl", "--user", "disable", "--now", f"{base}.timer"], capture_output=True)
+    sdir = systemd_user_dir()
+    for ext in (".timer", ".service"):
+        p = sdir / f"{base}{ext}"
+        if p.exists():
+            p.unlink(missing_ok=True)
+    if shutil.which("systemctl") and os.environ.get("FLO_GDRIVE_SKIP_SYSTEMCTL") != "1":
+        subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
+
+
+def do_unmount(mp: Path) -> tuple[bool, str]:
+    if not is_mounted(mp):
+        return True, ""
+    if os.environ.get("FLO_GDRIVE_TEST_FAKE_MOUNT") == "1":
+        (mp / ".flo-fake-mounted").unlink(missing_ok=True)
+        return True, ""
+    for tool in ("fusermount3", "fusermount"):
+        if shutil.which(tool):
+            r = subprocess.run([tool, "-u", str(mp)], capture_output=True, text=True)
+            if r.returncode == 0 or not is_mounted(mp):
+                return True, ""
+            err = r.stderr.strip()
+            if err:
+                return False, err
+    return False, "Could not unmount Google Drive (close open files first)"
+
+
+def do_mount(rclone_bin: str) -> tuple[bool, str, str]:
+    mp = mount_path()
+    mp.mkdir(parents=True, exist_ok=True)
+    if is_mounted(mp):
+        return True, "Google Drive is already mounted", str(mp)
+    cmd = [
+        rclone_bin,
+        "--config", str(rclone_conf()),
+        "mount", f"{REMOTE_NAME}:", str(mp),
+        "--vfs-cache-mode", "writes",
+        "--vfs-cache-max-age", "10m",
+        "--dir-cache-time", "60s",
+        "--daemon",
+    ]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        return False, (r.stderr.strip() or r.stdout.strip() or "rclone mount failed"), ""
+    # Wait briefly for FUSE mount to appear
+    for _ in range(30):
+        if is_mounted(mp):
+            return True, "Mounted Google Drive", str(mp)
+        time.sleep(0.15)
+    return True, "Mounted Google Drive", str(mp)
+
+
+def run_sync_rule(sync_id: str) -> tuple[bool, str]:
+    rclone_bin = find_rclone()
+    if not rclone_bin:
+        return False, "rclone is not installed (sudo pacman -S rclone)"
+    if not is_signed_in():
+        return False, "Not signed in to Google Drive"
+    state = load_state()
+    rule = next((s for s in state["syncs"] if s.get("id") == sync_id), None)
+    if not rule:
+        return False, f"Sync rule not found: {sync_id}"
+
+    local_path = os.path.expanduser(rule["local_path"])
+    Path(local_path).mkdir(parents=True, exist_ok=True)
+    remote_rel = rule.get("remote_path", "").strip("/")
+    remote = f"{REMOTE_NAME}:{remote_rel}"
+    mode = rule.get("mode", "bisync")
+    conf = str(rclone_conf())
+
+    if mode == "upload":
+        cmd = [rclone_bin, "--config", conf, "sync", local_path, remote]
+    elif mode == "download":
+        cmd = [rclone_bin, "--config", conf, "sync", remote, local_path]
+    else:
+        cmd = [rclone_bin, "--config", conf, "bisync", local_path, remote, "--create-empty-src-dirs"]
+        if not rule.get("initialized"):
+            cmd.append("--resync")
+
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    now = datetime.now().strftime("%H:%M")
+    if r.returncode == 0:
+        rule["initialized"] = True
+        rule["last_sync"] = now
+        rule["last_status"] = "ok"
+        save_state(state)
+        return True, f"Synced {tilde(local_path)} ({mode})"
+
+    err = (r.stderr.strip() or r.stdout.strip() or f"rclone exited with {r.returncode}").splitlines()[-1]
+    rule["last_sync"] = now
+    rule["last_status"] = f"error: {err[:60]}"
+    save_state(state)
+    return False, err
+
+
+def cmd_status() -> int:
+    rclone_bin = find_rclone()
+    signed = is_signed_in()
+    mp = mount_path()
+    mounted = is_mounted(mp)
+    state = load_state()
+
+    dep_missing = ""
+    if not rclone_bin:
+        dep_missing = "Requires rclone. Install it with: sudo pacman -S rclone"
+
+    mounts = []
+    if mounted:
+        mounts.append({
+            "id": "gdrive-root",
+            "label": "Google Drive",
+            "path": str(mp),
+            "icon": "globe",
+            "disconnect_action": "unmount",
+            "disconnect_payload": {},
+        })
+
+    items = []
+    for s in state.get("syncs", []):
+        loc = tilde(s.get("local_path", ""))
+        rem = "/" + s.get("remote_path", "").strip("/")
+        mode = s.get("mode", "bisync")
+        interval = s.get("interval", "manual")
+        iv_txt = "manual" if interval == "manual" else f"every {interval}"
+        last = s.get("last_sync", "")
+        st_txt = s.get("last_status", "")
+        detail = f"{mode} \u00b7 {iv_txt}"
+        if last:
+            detail += f" \u00b7 {st_txt} ({last})"
+        items.append({
+            "title": f"{loc} \u2194 Drive:{rem}",
+            "detail": detail,
+            "open_path": os.path.expanduser(s.get("local_path", "")),
+            "actions": [
+                {
+                    "id": "sync_now",
+                    "label": "Sync now",
+                    "timeout_ms": 300000,
+                    "payload": {"sync_id": s["id"]},
+                },
+                {
+                    "id": "remove_sync",
+                    "label": "Remove",
+                    "title": "Remove sync folder?",
+                    "message": f"Local and Google Drive files stay intact; only automatic syncing for {loc} stops.",
+                    "submit": "Remove",
+                    "danger": True,
+                    "payload": {"sync_id": s["id"]},
+                },
+            ],
+        })
+
+    actions = []
+    if rclone_bin and not signed:
+        actions.append({
+            "id": "sign_in",
+            "label": "Sign in\u2026",
+            "primary": True,
+            "title": "Sign in to Google Drive",
+            "message": "Your browser will open to authorize Google Drive via rclone OAuth2.",
+            "submit": "Sign in",
+            "timeout_ms": 180000,
+        })
+    elif rclone_bin and signed:
+        if not mounted:
+            actions.append({
+                "id": "mount",
+                "label": "Mount Drive",
+                "primary": True,
+                "timeout_ms": 30000,
+            })
+        actions.append({
+            "id": "add_sync",
+            "label": "Add sync\u2026",
+            "primary": mounted,
+            "title": "Configure folder sync",
+            "message": "Sync a local folder with Google Drive (mode: bisync, upload, or download; interval: manual, 5m, 15m, 30m, 1h).",
+            "submit": "Add sync",
+            "timeout_ms": 30000,
+            "fields": [
+                {"name": "local_path", "label": "Local folder", "initial": str(Path.home() / "GoogleDrive")},
+                {"name": "remote_path", "label": "Drive folder (empty = root)", "initial": ""},
+                {"name": "mode", "label": "Mode (bisync, upload, download)", "initial": "bisync"},
+                {"name": "interval", "label": "Auto-sync (manual, 5m, 15m, 1h)", "initial": "15m"},
+            ],
+        })
+        actions.append({
+            "id": "sign_out",
+            "label": "Sign out",
+            "title": "Sign out of Google Drive?",
+            "message": "Unmounts Google Drive, stops scheduled sync timers, and removes the saved OAuth token.",
+            "submit": "Sign out",
+            "danger": True,
+        })
+
+    if dep_missing:
+        summary = "rclone is required"
+    elif not signed:
+        summary = "Not signed in"
+    else:
+        n_syncs = len(items)
+        parts = ["Mounted" if mounted else "Signed in"]
+        if n_syncs:
+            parts.append(f"{n_syncs} sync rule" + ("" if n_syncs == 1 else "s"))
+        summary = " \u00b7 ".join(parts)
+
+    print(json.dumps({
+        "summary": summary,
+        "dependency_missing": dep_missing,
+        "mounts": mounts,
+        "items": items,
+        "actions": actions,
+    }))
+    return 0
+
+
+def cmd_action(act: str, payload: dict) -> int:
+    rclone_bin = find_rclone()
+    if act == "sign_in":
+        if not rclone_bin:
+            print(json.dumps({"ok": False, "error": "Install rclone first: sudo pacman -S rclone"}))
+            return 1
+        d = config_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        os.chmod(d, 0o700)
+        conf = rclone_conf()
+        r = subprocess.run(
+            [rclone_bin, "--config", str(conf), "config", "create", REMOTE_NAME, "drive"],
+            capture_output=True, text=True,
+        )
+        if conf.exists():
+            os.chmod(conf, 0o600)
+        if r.returncode != 0 or not is_signed_in():
+            err = r.stderr.strip() or r.stdout.strip() or "Google Drive OAuth sign-in failed"
+            print(json.dumps({"ok": False, "error": err}))
+            return 1
+        ok, msg, open_path = do_mount(rclone_bin)
+        print(json.dumps({"ok": True, "message": msg if ok else "Signed in to Google Drive", "open_path": open_path}))
+        return 0
+
+    if act == "mount":
+        if not rclone_bin:
+            print(json.dumps({"ok": False, "error": "Install rclone first: sudo pacman -S rclone"}))
+            return 1
+        if not is_signed_in():
+            print(json.dumps({"ok": False, "error": "Sign in to Google Drive first"}))
+            return 1
+        ok, msg, open_path = do_mount(rclone_bin)
+        if ok:
+            print(json.dumps({"ok": True, "message": msg, "open_path": open_path}))
+            return 0
+        print(json.dumps({"ok": False, "error": msg}))
+        return 1
+
+    if act == "unmount":
+        ok, err = do_unmount(mount_path())
+        if ok:
+            print(json.dumps({"ok": True, "message": "Google Drive disconnected"}))
+            return 0
+        print(json.dumps({"ok": False, "error": err}))
+        return 1
+
+    if act == "add_sync":
+        local_raw = str(payload.get("local_path", "")).strip()
+        remote_raw = str(payload.get("remote_path", "")).strip().strip("/")
+        mode = str(payload.get("mode", "bisync")).strip().lower()
+        interval = str(payload.get("interval", "15m")).strip().lower()
+        if not local_raw:
+            print(json.dumps({"ok": False, "error": "Enter a local folder path"}))
+            return 1
+        if mode not in ("bisync", "upload", "download"):
+            print(json.dumps({"ok": False, "error": "Mode must be bisync, upload, or download"}))
+            return 1
+        if interval not in INTERVAL_MAP:
+            print(json.dumps({"ok": False, "error": "Interval must be manual, 5m, 15m, 30m, 1h, 6h, or daily"}))
+            return 1
+        local_abs = os.path.abspath(os.path.expanduser(local_raw))
+        Path(local_abs).mkdir(parents=True, exist_ok=True)
+        state = load_state()
+        rule = {
+            "id": uuid.uuid4().hex[:8],
+            "local_path": local_abs,
+            "remote_path": remote_raw,
+            "mode": mode,
+            "interval": interval,
+            "initialized": False,
+            "last_sync": "",
+            "last_status": "pending",
+        }
+        state["syncs"].append(rule)
+        save_state(state)
+        timer_err = install_timer(rule)
+        msg = f"Sync added for {tilde(local_abs)}"
+        if timer_err:
+            msg += f" (timer warning: {timer_err})"
+        print(json.dumps({"ok": True, "message": msg}))
+        return 0
+
+    if act == "sync_now":
+        sync_id = str(payload.get("sync_id", ""))
+        ok, msg = run_sync_rule(sync_id)
+        if ok:
+            print(json.dumps({"ok": True, "message": msg}))
+            return 0
+        print(json.dumps({"ok": False, "error": msg}))
+        return 1
+
+    if act == "remove_sync":
+        sync_id = str(payload.get("sync_id", ""))
+        remove_timer(sync_id)
+        state = load_state()
+        state["syncs"] = [s for s in state["syncs"] if s.get("id") != sync_id]
+        save_state(state)
+        print(json.dumps({"ok": True, "message": "Sync rule removed"}))
+        return 0
+
+    if act == "sign_out":
+        do_unmount(mount_path())
+        state = load_state()
+        for s in state.get("syncs", []):
+            remove_timer(s.get("id", ""))
+        state["syncs"] = []
+        save_state(state)
+        rclone_conf().unlink(missing_ok=True)
+        print(json.dumps({"ok": True, "message": "Signed out of Google Drive"}))
+        return 0
+
+    print(json.dumps({"ok": False, "error": f"Unknown action: {act}"}))
+    return 1
+
+
+def cmd_cleanup() -> int:
+    do_unmount(mount_path())
+    state = load_state()
+    for s in state.get("syncs", []):
+        remove_timer(s.get("id", ""))
+    return 0
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        sys.stderr.write("usage: flo-plugin-gdrive status|action <id>|run-sync <id>|cleanup\n")
+        return 2
+    cmd = sys.argv[1]
+    if cmd == "status":
+        return cmd_status()
+    if cmd == "cleanup":
+        return cmd_cleanup()
+    if cmd == "run-sync" and len(sys.argv) >= 3:
+        ok, msg = run_sync_rule(sys.argv[2])
+        if not ok:
+            sys.stderr.write(msg + "\n")
+            return 1
+        return 0
+    if cmd == "action" and len(sys.argv) >= 3:
+        raw = sys.stdin.read().strip()
+        try:
+            payload = json.loads(raw) if raw else {}
+        except Exception:
+            payload = {}
+        return cmd_action(sys.argv[2], payload if isinstance(payload, dict) else {})
+    sys.stderr.write("flo-plugin-gdrive: unknown command\n")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
