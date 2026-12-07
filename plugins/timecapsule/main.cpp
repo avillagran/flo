@@ -442,19 +442,47 @@ int tc_getattr(const char *path, struct stat *st, struct fuse_file_info *) {
     return 0;
 }
 
+void normalize_smb_stat(struct stat *st, bool is_root) {
+    if (is_root || S_ISDIR(st->st_mode)) {
+        const mode_t perms = (st->st_mode & 0777) ? ((st->st_mode & 0777) | 0500) : 0755;
+        st->st_mode = S_IFDIR | perms;
+        if (st->st_nlink < 2)
+            st->st_nlink = 2;
+    } else {
+        const mode_t perms = (st->st_mode & 0777) ? (st->st_mode & 0777) : 0644;
+        st->st_mode = (S_ISLNK(st->st_mode) ? S_IFLNK : S_IFREG) | perms;
+        if (st->st_nlink < 1)
+            st->st_nlink = 1;
+    }
+    st->st_uid = ::getuid();
+    st->st_gid = ::getgid();
+}
+
 int tc_readdir(const char *path, void *buf, fuse_fill_dir_t filler, off_t,
-               struct fuse_file_info *, enum fuse_readdir_flags) {
+               struct fuse_file_info *, enum fuse_readdir_flags flags) {
     const std::string url = smb_url_for(path);
     int dh = smbc_opendir(url.c_str());
     if (dh < 0)
         return -errno;
+    const bool plus = (flags & FUSE_READDIR_PLUS) != 0;
+    const enum fuse_fill_dir_flags fill_flag = plus ? FUSE_FILL_DIR_PLUS : static_cast<fuse_fill_dir_flags>(0);
     filler(buf, ".", nullptr, 0, static_cast<fuse_fill_dir_flags>(0));
     filler(buf, "..", nullptr, 0, static_cast<fuse_fill_dir_flags>(0));
-    while (struct smbc_dirent *de = smbc_readdir(dh)) {
-        if (de->name[0] == '\0' || std::strcmp(de->name, ".") == 0 || std::strcmp(de->name, "..") == 0)
+    while (true) {
+        struct stat st{};
+        const struct libsmb_file_info *fi = smbc_readdirplus2(static_cast<unsigned int>(dh), &st);
+        if (!fi)
+            break;
+        if (!fi->name || fi->name[0] == '\0' || std::strcmp(fi->name, ".") == 0 || std::strcmp(fi->name, "..") == 0)
             continue;
-        if (de->smbc_type == SMBC_DIR || de->smbc_type == SMBC_FILE || de->smbc_type == SMBC_LINK)
-            filler(buf, de->name, nullptr, 0, static_cast<fuse_fill_dir_flags>(0));
+        if (plus) {
+            normalize_smb_stat(&st, false);
+            if (filler(buf, fi->name, &st, 0, fill_flag) != 0)
+                break;
+        } else {
+            if (filler(buf, fi->name, nullptr, 0, static_cast<fuse_fill_dir_flags>(0)) != 0)
+                break;
+        }
     }
     smbc_closedir(dh);
     return 0;
@@ -601,9 +629,9 @@ bool unmount_record(const MountRecord &r, std::string &err) {
 
 // --- Plugin commands --------------------------------------------------------
 
-int cmd_status() {
+int cmd_status(bool mounts_only) {
     const auto mounts = list_active_mounts();
-    const auto found = discover_capsules();
+    const std::vector<DiscoveredCapsule> found = mounts_only ? std::vector<DiscoveredCapsule>{} : discover_capsules();
 
     std::string summary;
     if (!mounts.empty()) {
@@ -818,8 +846,10 @@ int cmd_connect(const std::string &payload) {
         // fuse_new() only accepts FUSE/mount options (not -f/-s from fuse_main).
         // Single-threaded foreground loop is driven directly by fuse_loop().
         char arg0[] = "flo-plugin-timecapsule";
-        char *fargv[] = {arg0, nullptr};
-        struct fuse_args args = FUSE_ARGS_INIT(1, fargv);
+        char arg1[] = "-o";
+        char arg2[] = "subtype=timecapsule,attr_timeout=30,entry_timeout=30,negative_timeout=15";
+        char *fargv[] = {arg0, arg1, arg2, nullptr};
+        struct fuse_args args = FUSE_ARGS_INIT(3, fargv);
         struct fuse *fuse = fuse_new(&args, &ops, sizeof(ops), nullptr);
         fuse_opt_free_args(&args);
         if (!fuse || fuse_mount(fuse, mountpoint.c_str()) != 0) {
@@ -916,8 +946,10 @@ int main(int argc, char **argv) {
         return 2;
     }
     const std::string cmd = argv[1];
-    if (cmd == "status")
-        return cmd_status();
+    if (cmd == "status") {
+        bool mounts_only = (argc >= 3 && std::strcmp(argv[2], "--mounts-only") == 0);
+        return cmd_status(mounts_only);
+    }
     if (cmd == "cleanup")
         return cmd_cleanup();
     if (cmd == "action" && argc >= 3) {

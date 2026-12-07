@@ -206,8 +206,11 @@ def do_mount(rclone_bin: str) -> tuple[bool, str, str]:
         "--config", str(rclone_conf()),
         "mount", f"{REMOTE_NAME}:", str(mp),
         "--vfs-cache-mode", "writes",
-        "--vfs-cache-max-age", "10m",
-        "--dir-cache-time", "60s",
+        "--vfs-cache-max-age", "30m",
+        "--vfs-read-chunk-size", "16M",
+        "--dir-cache-time", "15m",
+        "--poll-interval", "1m",
+        "--attr-timeout", "5m",
         "--daemon",
     ]
     r = subprocess.run(cmd, capture_output=True, text=True)
