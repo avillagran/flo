@@ -19,6 +19,57 @@ add_compile_definitions(_GNU_SOURCE FLO_VERSION="${PROJECT_VERSION}")
 
 find_package(PkgConfig REQUIRED)
 find_package(Threads REQUIRED)
+
+# Homebrew's libffi.pc can reference an older/newer CommandLineTools SDK path
+# that is not installed on the machine. Generate a build-local libffi.pc
+# pointing at the active macOS SDK so pkg-config resolves glib/gio cleanly
+# without modifying /opt/homebrew.
+if(APPLE AND PKG_CONFIG_EXECUTABLE)
+  execute_process(
+    COMMAND ${PKG_CONFIG_EXECUTABLE} --cflags-only-I libffi
+    OUTPUT_VARIABLE _flo_ffi_cflags
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET)
+  set(_flo_ffi_broken FALSE)
+  if(_flo_ffi_cflags)
+    separate_arguments(_flo_ffi_flags UNIX_COMMAND "${_flo_ffi_cflags}")
+    foreach(_f ${_flo_ffi_flags})
+      if(_f MATCHES "^-I(.+)")
+        if(NOT EXISTS "${CMAKE_MATCH_1}")
+          set(_flo_ffi_broken TRUE)
+        endif()
+      endif()
+    endforeach()
+  endif()
+  if(_flo_ffi_broken)
+    execute_process(
+      COMMAND xcrun --show-sdk-path
+      OUTPUT_VARIABLE _flo_macos_sdk
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      ERROR_QUIET)
+    if(_flo_macos_sdk AND EXISTS "${_flo_macos_sdk}/usr/include/ffi")
+      file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/pkgconfig")
+      file(WRITE "${CMAKE_BINARY_DIR}/pkgconfig/libffi.pc"
+        "prefix=${_flo_macos_sdk}/usr\n"
+        "exec_prefix=/usr\n"
+        "libdir=\${exec_prefix}/lib\n"
+        "includedir=\${prefix}/include/ffi\n"
+        "\n"
+        "Name: libffi\n"
+        "Description: Library supporting Foreign Function Interfaces\n"
+        "Version: 3.4-rc1\n"
+        "Libs: -L\${libdir} -lffi\n"
+        "Cflags: -I\${includedir}\n")
+      if(DEFINED ENV{PKG_CONFIG_PATH} AND NOT "$ENV{PKG_CONFIG_PATH}" STREQUAL "")
+        set(ENV{PKG_CONFIG_PATH} "${CMAKE_BINARY_DIR}/pkgconfig:$ENV{PKG_CONFIG_PATH}")
+      else()
+        set(ENV{PKG_CONFIG_PATH} "${CMAKE_BINARY_DIR}/pkgconfig")
+      endif()
+      message(STATUS "Using build-local libffi.pc shim for macOS SDK: ${_flo_macos_sdk}")
+    endif()
+  endif()
+endif()
+
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0 gio-unix-2.0)
 # Decoders only go into the thumbnail worker process, never into `flo`.
 pkg_check_modules(PNG REQUIRED IMPORTED_TARGET libpng)
@@ -121,6 +172,88 @@ option(FLO_BUILD_GUI "Build the FLTK GUI (src/ui/ and the toolkit submodule)" ON
 # third_party/). flo-core keeps building without any of this.
 # ===========================================================================
 if(FLO_BUILD_GUI)
+  find_package(FLTK 1.4 CONFIG QUIET)
+  if(NOT FLTK_FOUND AND APPLE)
+    # Homebrew's fltk 1.4 bottle ships fltk-config rather than FLTKConfig.cmake.
+    # Synthesize a build-local FLTKConfig.cmake so both flo and the toolkit
+    # submodule resolve FLTK 1.4 CONFIG targets cleanly.
+    find_program(FLTK_CONFIG_EXECUTABLE NAMES fltk-config
+      HINTS /opt/homebrew/opt/fltk/bin /usr/local/opt/fltk/bin)
+    if(FLTK_CONFIG_EXECUTABLE)
+      execute_process(COMMAND ${FLTK_CONFIG_EXECUTABLE} --version
+        OUTPUT_VARIABLE _fltk_ver OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+      execute_process(COMMAND ${FLTK_CONFIG_EXECUTABLE} --includedir
+        OUTPUT_VARIABLE _fltk_inc OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+      execute_process(COMMAND ${FLTK_CONFIG_EXECUTABLE} --ldflags
+        OUTPUT_VARIABLE _fltk_ldflags OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+      if(_fltk_ver VERSION_GREATER_EQUAL "1.4" AND EXISTS "${_fltk_inc}")
+        set(_fltk_libdir "")
+        set(_fltk_link_opts "")
+        separate_arguments(_fltk_flag_list UNIX_COMMAND "${_fltk_ldflags}")
+        set(_expect_fw "")
+        foreach(_tok ${_fltk_flag_list})
+          if(_expect_fw)
+            list(APPEND _fltk_link_opts "SHELL:${_expect_fw} ${_tok}")
+            set(_expect_fw "")
+          elseif(_tok STREQUAL "-framework" OR _tok STREQUAL "-weak_framework")
+            set(_expect_fw "${_tok}")
+          elseif(_tok MATCHES "^-L(.+)" AND NOT _fltk_libdir)
+            set(_fltk_libdir "${CMAKE_MATCH_1}")
+          endif()
+        endforeach()
+        if(EXISTS "${_fltk_libdir}/libfltk.a" AND EXISTS "${_fltk_libdir}/libfltk_images.a")
+          file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/cmake")
+          file(WRITE "${CMAKE_BINARY_DIR}/cmake/FLTKConfigVersion.cmake"
+            "set(PACKAGE_VERSION \"${_fltk_ver}\")\n"
+            "if(PACKAGE_VERSION VERSION_LESS PACKAGE_FIND_VERSION)\n"
+            "  set(PACKAGE_VERSION_COMPATIBLE FALSE)\n"
+            "else()\n"
+            "  set(PACKAGE_VERSION_COMPATIBLE TRUE)\n"
+            "  if(PACKAGE_FIND_VERSION STREQUAL PACKAGE_VERSION)\n"
+            "    set(PACKAGE_VERSION_EXACT TRUE)\n"
+            "  endif()\n"
+            "endif()\n")
+          string(CONCAT _fltk_cfg
+            "if(NOT TARGET fltk::fltk)\n"
+            "  add_library(fltk::fltk STATIC IMPORTED GLOBAL)\n"
+            "  set_target_properties(fltk::fltk PROPERTIES\n"
+            "    IMPORTED_LOCATION \"${_fltk_libdir}/libfltk.a\"\n"
+            "    INTERFACE_INCLUDE_DIRECTORIES \"${_fltk_inc}\"\n"
+            "    INTERFACE_LINK_LIBRARIES \"Threads::Threads\"\n"
+            "    INTERFACE_LINK_OPTIONS \"${_fltk_link_opts}\")\n"
+            "endif()\n"
+            "if(NOT TARGET fltk::images)\n"
+            "  add_library(fltk::images STATIC IMPORTED GLOBAL)\n"
+            "  set_target_properties(fltk::images PROPERTIES\n"
+            "    IMPORTED_LOCATION \"${_fltk_libdir}/libfltk_images.a\"\n"
+            "    INTERFACE_INCLUDE_DIRECTORIES \"${_fltk_inc}\"\n"
+            "    INTERFACE_LINK_LIBRARIES \"fltk::fltk;PkgConfig::PNG;PkgConfig::JPEG;z\")\n"
+            "endif()\n")
+          if(EXISTS "${_fltk_libdir}/libfltk.dylib" AND EXISTS "${_fltk_libdir}/libfltk_images.dylib")
+            string(APPEND _fltk_cfg
+              "if(NOT TARGET fltk::fltk-shared)\n"
+              "  add_library(fltk::fltk-shared SHARED IMPORTED GLOBAL)\n"
+              "  set_target_properties(fltk::fltk-shared PROPERTIES\n"
+              "    IMPORTED_LOCATION \"${_fltk_libdir}/libfltk.dylib\"\n"
+              "    INTERFACE_INCLUDE_DIRECTORIES \"${_fltk_inc}\"\n"
+              "    INTERFACE_LINK_LIBRARIES \"Threads::Threads\"\n"
+              "    INTERFACE_LINK_OPTIONS \"${_fltk_link_opts}\")\n"
+              "endif()\n"
+              "if(NOT TARGET fltk::images-shared)\n"
+              "  add_library(fltk::images-shared SHARED IMPORTED GLOBAL)\n"
+              "  set_target_properties(fltk::images-shared PROPERTIES\n"
+              "    IMPORTED_LOCATION \"${_fltk_libdir}/libfltk_images.dylib\"\n"
+              "    INTERFACE_INCLUDE_DIRECTORIES \"${_fltk_inc}\"\n"
+              "    INTERFACE_LINK_LIBRARIES \"fltk::fltk-shared;PkgConfig::PNG;PkgConfig::JPEG;z\")\n"
+              "endif()\n")
+          endif()
+          file(WRITE "${CMAKE_BINARY_DIR}/cmake/FLTKConfig.cmake" "${_fltk_cfg}")
+          set(FLTK_DIR "${CMAKE_BINARY_DIR}/cmake" CACHE PATH "Generated FLTK config dir" FORCE)
+          message(STATUS "Using fltk-config (${_fltk_ver}) via build-local FLTKConfig.cmake")
+        endif()
+      endif()
+    endif()
+  endif()
   find_package(FLTK 1.4 CONFIG REQUIRED)
   if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/third_party/lib-fltk-omarchy/CMakeLists.txt)
     message(FATAL_ERROR "The toolkit submodule is missing: git submodule update --init")

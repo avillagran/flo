@@ -23,7 +23,9 @@
 #include <FL/platform.H>
 
 #include <fcntl.h>
+#if defined(__GLIBC__)
 #include <malloc.h>
+#endif
 #include <signal.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
@@ -50,16 +52,10 @@ void PreviewClient::toggle(const std::string &path, bool show_hidden, const std:
     }
     if (path.empty())
         return;
-    std::vector<std::string> argv = {"/proc/self/exe", "preview", path, "--sort", sort};
+    const std::string exe = executable_path();
+    std::vector<std::string> argv = {exe.empty() ? std::string("flo") : exe, "preview", path, "--sort", sort};
     if (show_hidden)
         argv.push_back("--hidden");
-    // The real path of our executable, so the child is this same build.
-    char exe[4096];
-    ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
-    if (n > 0) {
-        exe[n] = '\0';
-        argv[0] = exe;
-    }
     ProcessLimits limits; // inherit, except no core dumps
     if (!spawn_pipe_child(argv, limits, child_))
         return;
@@ -203,9 +199,11 @@ void App::shortcuts_changed() {
 void App::save_settings() { settings_.save(); }
 
 void App::trim_soon() {
+#if defined(__GLIBC__)
     static auto trim = [](void *) { malloc_trim(0); };
     Fl::remove_timeout(trim, nullptr);
     Fl::add_timeout(1.5, trim, nullptr);
+#endif
 }
 
 std::vector<std::string> App::place_paths() const {
@@ -432,6 +430,7 @@ void App::clipboard_used_for_move() {
 }
 
 void tune_malloc() {
+#if defined(__GLIBC__)
     // A fixed mmap threshold: glibc raises it each time a large block is
     // freed, after which every decoded thumbnail (a 256 px PNG is ~150 KB)
     // comes from the heap and leaves holes malloc_trim can't give back.
@@ -442,6 +441,7 @@ void tune_malloc() {
     // Cap per-thread glibc malloc arenas so short-lived worker threads do not
     // accumulate separate dirty arenas.
     mallopt(M_ARENA_MAX, 2);
+#endif
 }
 
 FolderViews &App::folder_views() {

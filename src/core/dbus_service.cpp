@@ -2,6 +2,7 @@
 #include "core/gmain_thread.h"
 #include "core/uri.h"
 
+#include <cstdlib>
 #include <gio/gio.h>
 
 namespace flo {
@@ -114,6 +115,16 @@ DBusService::~DBusService() {
 }
 
 void DBusService::start(bool own_filemanager1, std::function<void(bool)> on_ready) {
+#if defined(__APPLE__)
+    // macOS has no D-Bus session daemon by default; skip unless explicitly
+    // configured so GLib never blocks trying to launch dbus-launch.
+    const char *addr = std::getenv("DBUS_SESSION_BUS_ADDRESS");
+    if (!addr || !*addr) {
+        if (on_ready)
+            impl_->post([on_ready] { on_ready(false); });
+        return;
+    }
+#endif
     auto impl = impl_;
     GMainThread::instance().invoke([impl, own_filemanager1, on_ready] {
         impl->on_ready = on_ready;
@@ -155,6 +166,11 @@ void DBusService::start(bool own_filemanager1, std::function<void(bool)> on_read
 }
 
 bool forward_open_to_running_flo(const std::string &folder, const std::string &select, int timeout_ms) {
+#if defined(__APPLE__)
+    const char *addr = std::getenv("DBUS_SESSION_BUS_ADDRESS");
+    if (!addr || !*addr)
+        return false;
+#endif
     GError *error = nullptr;
     GDBusConnection *conn = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &error);
     if (!conn) {

@@ -2,6 +2,7 @@
 #include "thumbnailer/decode.h"
 #include "thumbnailer/png_write.h"
 
+#include "core/compat.h"
 #include "core/entry.h"
 #include "core/fsutil.h"
 #include "core/uri.h"
@@ -78,7 +79,7 @@ bool Generator::store(const std::string &target, const Image &image, const std::
         return false;
     TextChunks text = {
         {"Thumb::URI", path_to_uri(path)},
-        {"Thumb::MTime", std::to_string(static_cast<long long>(st.st_mtim.tv_sec))},
+        {"Thumb::MTime", std::to_string(static_cast<long long>(stat_mtim(st).tv_sec))},
         {"Thumb::Size", std::to_string(static_cast<long long>(st.st_size))},
         {"Software", "flo"},
     };
@@ -204,7 +205,7 @@ Outcome Generator::make(const std::string &path_in, const std::string &mime_hint
     // The file may have changed while it was read; the thumbnail is
     // labelled with the revision it was made from only if it didn't.
     struct stat after;
-    if (::stat(path.c_str(), &after) != 0 || after.st_mtim.tv_sec != st.st_mtim.tv_sec ||
+    if (::stat(path.c_str(), &after) != 0 || stat_mtim(after).tv_sec != stat_mtim(st).tv_sec ||
         after.st_size != st.st_size) {
         error = "changed while thumbnailing";
         return Outcome::Skipped;

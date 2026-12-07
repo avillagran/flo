@@ -60,7 +60,9 @@ void kill_pipe_child(PipeChild &child);
 // Applies limits to the calling process (used by the worker on itself).
 void apply_limits(const ProcessLimits &limits);
 
-// The directory holding the running executable (/proc/self/exe).
+// The full path of the running executable, or "" if unknown.
+std::string executable_path();
+// The directory holding the running executable.
 std::string executable_dir();
 
 } // namespace flo

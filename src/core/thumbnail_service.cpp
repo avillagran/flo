@@ -1,4 +1,5 @@
 #include "core/thumbnail_service.h"
+#include "core/compat.h"
 #include "core/entry.h"
 #include "core/fsutil.h"
 #include "core/process.h"
@@ -16,7 +17,6 @@
 #include <vector>
 
 #include <poll.h>
-#include <sys/eventfd.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -57,17 +57,13 @@ struct ThumbnailService::Impl {
     std::map<uint64_t, Callback> callbacks;
     uint64_t next_id = 1;
     bool stop = false;
-    int wake_fd = -1;
+    WakeFd wake_fd;
     std::thread thread;
     std::vector<Worker> workers;
     ThumbnailerRegistry registry;
     bool registry_loaded = false;
 
-    void wake() {
-        const uint64_t one = 1;
-        ssize_t ignored = ::write(wake_fd, &one, sizeof one);
-        (void)ignored;
-    }
+    void wake() { wake_fd.signal(); }
 
     void deliver(uint64_t id, ThumbnailResult r) {
         Callback cb;
@@ -269,7 +265,7 @@ struct ThumbnailService::Impl {
             }
 
             std::vector<pollfd> fds;
-            fds.push_back({wake_fd, POLLIN, 0});
+            fds.push_back({wake_fd.read_fd(), POLLIN, 0});
             for (auto &w : workers)
                 fds.push_back({w.child.from_child, POLLIN, 0});
             int timeout = -1;
@@ -284,11 +280,8 @@ struct ThumbnailService::Impl {
             const int r = ::poll(fds.data(), fds.size(), timeout);
             if (r < 0 && errno != EINTR)
                 break;
-            if (fds[0].revents & POLLIN) {
-                uint64_t v;
-                ssize_t ignored = ::read(wake_fd, &v, sizeof v);
-                (void)ignored;
-            }
+            if (fds[0].revents & POLLIN)
+                wake_fd.drain();
             for (std::size_t k = 0; k < workers.size(); ++k) {
                 Worker &w = workers[k];
                 const short rev = fds[k + 1].revents;
@@ -340,7 +333,7 @@ ThumbnailService::ThumbnailService(EventQueue &queue, ThumbnailServiceOptions op
     impl_->opt = options;
     impl_->cache = cache_;
     impl_->poster = queue.poster();
-    impl_->wake_fd = ::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+    impl_->wake_fd.open();
 }
 
 ThumbnailService::~ThumbnailService() {
@@ -354,8 +347,7 @@ ThumbnailService::~ThumbnailService() {
         impl_->wake();
         impl_->thread.join();
     }
-    if (impl_->wake_fd >= 0)
-        ::close(impl_->wake_fd);
+    impl_->wake_fd.close();
 }
 
 uint64_t ThumbnailService::request(const std::string &path, int pixels, Callback callback, const std::string &mime) {

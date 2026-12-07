@@ -1,5 +1,6 @@
 #include "core/properties.h"
 
+#include "core/compat.h"
 #include "core/entry.h"
 #include "core/fsutil.h"
 
@@ -9,7 +10,9 @@
 #include <pwd.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#if defined(__linux__)
 #include <sys/syscall.h>
+#endif
 #include <unistd.h>
 
 #include <cerrno>
@@ -18,7 +21,7 @@
 #include <ctime>
 #include <vector>
 
-#ifndef SYS_fchmodat2
+#if defined(__linux__) && !defined(SYS_fchmodat2)
 #define SYS_fchmodat2 452 // the same number on every Linux architecture
 #endif
 
@@ -61,9 +64,9 @@ void fill_from_stat(const struct stat &st, Info &out) {
     out.mode = uint32_t(st.st_mode) & 07777;
     out.device = uint64_t(st.st_dev);
     out.inode = uint64_t(st.st_ino);
-    out.modified = stamp(st.st_mtim);
-    out.accessed = stamp(st.st_atim);
-    out.changed = stamp(st.st_ctim);
+    out.modified = stamp(stat_mtim(st));
+    out.accessed = stamp(stat_atim(st));
+    out.changed = stamp(stat_ctim(st));
 }
 
 std::string errno_text(int e) { return std::strerror(e); }
@@ -82,10 +85,15 @@ std::string read(const std::string &path_in, Info &out) {
     fill_from_stat(st, out);
     out.owner = user_name(st.st_uid);
     out.group = group_name(st.st_gid);
+#if defined(__APPLE__)
+    if (st.st_birthtimespec.tv_sec > 0 || st.st_birthtimespec.tv_nsec > 0)
+        out.birth = stamp(st.st_birthtimespec);
+#elif defined(__linux__)
     struct statx sx;
     if (::statx(AT_FDCWD, path.c_str(), AT_SYMLINK_NOFOLLOW | AT_NO_AUTOMOUNT, STATX_BTIME, &sx) == 0 &&
         (sx.stx_mask & STATX_BTIME))
         out.birth = {int64_t(sx.stx_btime.tv_sec), int64_t(sx.stx_btime.tv_nsec), true};
+#endif
     if (out.kind == Kind::Symlink) {
         char buf[4096];
         ssize_t n = ::readlink(path.c_str(), buf, sizeof buf);
@@ -127,16 +135,20 @@ std::string apply_mode(const Info &observed, uint32_t mode, Info &after) {
     if (!editable(observed))
         return "Only your own files and folders without special bits can change here.";
     mode &= 0777;
+    auto matches_observed = [&](const struct stat &st) {
+        return uint64_t(st.st_dev) == observed.device && uint64_t(st.st_ino) == observed.inode &&
+               st.st_uid == observed.uid && (uint32_t(st.st_mode) & 07777) == observed.mode &&
+               (S_ISREG(st.st_mode) || S_ISDIR(st.st_mode));
+    };
+    std::string why;
+#if defined(__linux__)
     int fd = ::open(observed.path.c_str(), O_PATH | O_NOFOLLOW | O_CLOEXEC);
     if (fd < 0)
         return errno_text(errno);
     struct stat st;
-    std::string why;
     if (::fstat(fd, &st) != 0) {
         why = errno_text(errno);
-    } else if (uint64_t(st.st_dev) != observed.device || uint64_t(st.st_ino) != observed.inode ||
-               st.st_uid != observed.uid || (uint32_t(st.st_mode) & 07777) != observed.mode ||
-               !(S_ISREG(st.st_mode) || S_ISDIR(st.st_mode))) {
+    } else if (!matches_observed(st)) {
         why = "The object changed since it was read; reload before applying.";
     } else {
         int r = int(::syscall(SYS_fchmodat2, fd, "", mode, AT_EMPTY_PATH));
@@ -150,6 +162,38 @@ std::string apply_mode(const Info &observed, uint32_t mode, Info &after) {
             why = errno_text(errno);
     }
     ::close(fd);
+#else
+    int fd = ::open(observed.path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd >= 0) {
+        struct stat st;
+        if (::fstat(fd, &st) != 0) {
+            why = errno_text(errno);
+        } else if (!matches_observed(st)) {
+            why = "The object changed since it was read; reload before applying.";
+        } else if (::fchmod(fd, mode) != 0) {
+            why = errno_text(errno);
+        }
+        ::close(fd);
+    } else if (errno == EACCES) {
+        // An owned file with mode 0000 cannot be opened O_RDONLY: verify via
+        // lstat and update without following symlinks.
+        struct stat st;
+        if (::lstat(observed.path.c_str(), &st) != 0) {
+            why = errno_text(errno);
+        } else if (!matches_observed(st)) {
+            why = "The object changed since it was read; reload before applying.";
+        } else if (::fchmodat(AT_FDCWD, observed.path.c_str(), mode, AT_SYMLINK_NOFOLLOW) != 0) {
+            if (errno == ENOTSUP || errno == EOPNOTSUPP) {
+                if (::chmod(observed.path.c_str(), mode) != 0)
+                    why = errno_text(errno);
+            } else {
+                why = errno_text(errno);
+            }
+        }
+    } else {
+        return errno_text(errno);
+    }
+#endif
     if (!why.empty())
         return why;
     if (!read(observed.path, after).empty() || after.inode != observed.inode || after.device != observed.device)

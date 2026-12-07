@@ -1,4 +1,5 @@
 #include "core/thumbnail_cache.h"
+#include "core/compat.h"
 #include "core/fsutil.h"
 #include "core/uri.h"
 #include "core/xdg.h"
@@ -175,7 +176,7 @@ bool thumbnail_matches(const PngMeta &meta, const std::string &uri, const struct
     if (it == meta.text.end() || it->second != uri)
         return false;
     it = meta.text.find("Thumb::MTime");
-    if (it == meta.text.end() || it->second != std::to_string(static_cast<long long>(st.st_mtim.tv_sec)))
+    if (it == meta.text.end() || it->second != std::to_string(static_cast<long long>(stat_mtim(st).tv_sec)))
         return false;
     it = meta.text.find("Thumb::Size");
     if (it != meta.text.end() && it->second != std::to_string(static_cast<long long>(st.st_size)))

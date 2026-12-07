@@ -1,4 +1,5 @@
 #include "core/entry.h"
+#include "core/compat.h"
 #include "core/fsutil.h"
 #include "core/natural_sort.h"
 
@@ -97,10 +98,44 @@ std::string Entry::extension() const {
     return ext;
 }
 
+namespace {
+const char *intern_mime_from_content_type(const char *type, const char *fallback) {
+    if (!type || !*type)
+        return g_intern_string(fallback);
+#if defined(__APPLE__)
+    // On macOS GIO returns Apple UTIs (e.g. "public.plain-text", "com.adobe.pdf")
+    // rather than freedesktop MIME strings; convert to standard MIME types.
+    if (std::strchr(type, '/'))
+        return g_intern_string(type);
+    gchar *mime = g_content_type_get_mime_type(type);
+    if (mime && *mime && std::strchr(mime, '/') && !std::strchr(mime, '*')) {
+        const char *interned = g_intern_string(mime);
+        g_free(mime);
+        return interned;
+    }
+    if (mime && std::strcmp(mime, "text/*") == 0) {
+        g_free(mime);
+        return g_intern_static_string("text/plain");
+    }
+    g_free(mime);
+    if (std::strcmp(type, "public.text") == 0 || std::strcmp(type, "public.plain-text") == 0 ||
+        std::strcmp(type, "public.utf8-plain-text") == 0)
+        return g_intern_static_string("text/plain");
+    if (std::strcmp(type, "public.data") == 0 || std::strcmp(type, "public.item") == 0 ||
+        std::strcmp(type, "public.content") == 0)
+        return g_intern_static_string("application/octet-stream");
+    return g_intern_string(fallback);
+#else
+    (void)fallback;
+    return g_intern_string(type);
+#endif
+}
+} // namespace
+
 const char *mime_for_name(const std::string &name, bool *uncertain) {
     gboolean unsure = FALSE;
     gchar *type = g_content_type_guess(name.c_str(), nullptr, 0, &unsure);
-    const char *interned = g_intern_string(type ? type : "application/octet-stream");
+    const char *interned = intern_mime_from_content_type(type, "application/octet-stream");
     g_free(type);
     if (uncertain)
         *uncertain = unsure;
@@ -139,7 +174,7 @@ const char *mime_for_file(int dirfd, const std::string &name, const struct stat 
         return by_name;
     gboolean unsure = FALSE;
     gchar *type = g_content_type_guess(name.c_str(), buf, static_cast<gsize>(n), &unsure);
-    const char *interned = g_intern_string(type ? type : by_name);
+    const char *interned = intern_mime_from_content_type(type, by_name);
     g_free(type);
     return interned;
 }
@@ -165,7 +200,7 @@ bool stat_entry(int dirfd, const std::string &name, Entry &e, const EntryOptions
     }
     e.is_dir = S_ISDIR(target.st_mode);
     e.size = e.is_dir ? 0 : static_cast<int64_t>(target.st_size);
-    e.mtime_ns = timespec_ns(target.st_mtim);
+    e.mtime_ns = timespec_ns(stat_mtim(target));
     if (e.broken_link)
         e.mime = g_intern_static_string("inode/symlink");
     else

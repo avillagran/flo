@@ -1,4 +1,5 @@
 #include "core/undo.h"
+#include "core/compat.h"
 
 #include <cerrno>
 #include <cstring>
@@ -19,7 +20,12 @@ static int64_t clock_ns(clockid_t id) {
 
 int64_t take_fence() {
     const int64_t t = clock_ns(CLOCK_REALTIME);
-    for (int i = 0; i < 200 && clock_ns(CLOCK_REALTIME_COARSE) <= t; ++i)
+#ifdef CLOCK_REALTIME_COARSE
+    constexpr clockid_t kFenceClock = CLOCK_REALTIME_COARSE;
+#else
+    constexpr clockid_t kFenceClock = CLOCK_REALTIME;
+#endif
+    for (int i = 0; i < 200 && clock_ns(kFenceClock) <= t; ++i)
         ::usleep(1000);
     return t;
 }
@@ -31,7 +37,7 @@ bool record_created(const std::string &path, CreatedRecord &out, bool must_be_em
     out.path = path;
     out.id = FileId{st.st_dev, st.st_ino, st.st_mode};
     out.size = static_cast<int64_t>(st.st_size);
-    out.mtime_ns = timespec_ns(st.st_mtim);
+    out.mtime_ns = timespec_ns(stat_mtim(st));
     out.is_dir = S_ISDIR(st.st_mode);
     out.must_be_empty = must_be_empty;
     return true;
@@ -70,7 +76,7 @@ std::string scan_tree(int fd, dev_t dev, int64_t fence, std::size_t &budget, int
             why = "holds another filesystem";
             break;
         }
-        if (timespec_ns(st.st_ctim) > fence) {
+        if (timespec_ns(stat_ctim(st)) > fence) {
             why = "modified afterwards";
             break;
         }
@@ -97,10 +103,10 @@ std::string verify_created(const CreatedRecord &c, int64_t fence_ns) {
         return "is no longer there";
     if (st.st_dev != c.id.dev || st.st_ino != c.id.ino)
         return "was replaced by another item";
-    if (timespec_ns(st.st_ctim) > fence_ns)
+    if (timespec_ns(stat_ctim(st)) > fence_ns)
         return "was modified afterwards";
     if (!S_ISDIR(st.st_mode)) {
-        if (static_cast<int64_t>(st.st_size) != c.size || timespec_ns(st.st_mtim) != c.mtime_ns)
+        if (static_cast<int64_t>(st.st_size) != c.size || timespec_ns(stat_mtim(st)) != c.mtime_ns)
             return "was modified afterwards";
         return {};
     }

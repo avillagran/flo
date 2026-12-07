@@ -402,6 +402,14 @@ int PortalService::pending() const {
 }
 
 void PortalService::start(std::function<void(bool)> on_ready) {
+#if defined(__APPLE__)
+    const char *addr = std::getenv("DBUS_SESSION_BUS_ADDRESS");
+    if (!addr || !*addr) {
+        if (on_ready)
+            impl_->post([on_ready] { on_ready(false); });
+        return;
+    }
+#endif
     auto impl = impl_;
     GMainThread::instance().invoke([impl, on_ready] {
         impl->on_ready = on_ready;

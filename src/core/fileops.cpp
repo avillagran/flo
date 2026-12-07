@@ -1,4 +1,5 @@
 #include "core/fileops.h"
+#include "core/compat.h"
 #include "core/fsutil.h"
 #include "core/path_completion.h"
 #include "core/process.h"
@@ -338,7 +339,7 @@ uint64_t fnv1a64(const std::string &s) {
 }
 
 std::string resume_part_path(const std::string &folder, const std::string &src, const struct stat &st) {
-    const std::string key = src + "|" + std::to_string(st.st_size) + "|" + std::to_string(st.st_mtim.tv_sec);
+    const std::string key = src + "|" + std::to_string(st.st_size) + "|" + std::to_string(stat_mtim(st).tv_sec);
     char hex[24];
     std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(fnv1a64(key)));
     return path_join(folder, std::string(".flo-resume-") + hex);
@@ -362,7 +363,7 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
         const std::string dest_path = path_join(folder, name);
         if (::lstat(dest_path.c_str(), &existing) == 0 && S_ISREG(existing.st_mode) &&
             existing.st_size == st.st_size &&
-            std::llabs(static_cast<long long>(existing.st_mtim.tv_sec) - static_cast<long long>(st.st_mtim.tv_sec)) <= 2) {
+            std::llabs(static_cast<long long>(stat_mtim(existing).tv_sec) - static_cast<long long>(stat_mtim(st).tv_sec)) <= 2) {
             ctx.add_bytes(file_total);
             ctx.report_progress();
             return name;
@@ -411,7 +412,12 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
     }
     bool ok = true;
     bool was_cancelled = false;
+#if defined(__linux__)
     bool use_cfr = (resume_offset == 0);
+#else
+    (void)resume_offset;
+    bool use_cfr = false;
+#endif
     std::vector<char> buf;
     for (;;) {
         if (ctx.cancelled()) {
@@ -421,12 +427,14 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
         }
         ssize_t n = -1;
         if (use_cfr) {
+#if defined(__linux__)
             n = ::copy_file_range(in, nullptr, out, nullptr, 1u << 20, 0);
             if (n < 0 && (errno == EXDEV || errno == EINVAL || errno == ENOSYS || errno == EOPNOTSUPP ||
                           errno == EBADF)) {
                 use_cfr = false;
                 continue;
             }
+#endif
         } else {
             if (buf.empty())
                 buf.resize(256u << 10);
@@ -460,7 +468,7 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
     if (ok) {
         // Folio keeps permissions; the modification time is kept too.
         ::fchmod(out, st.st_mode & 07777);
-        const timespec times[2] = {st.st_atim, st.st_mtim};
+        const timespec times[2] = {stat_atim(st), stat_mtim(st)};
         ::futimens(out, times);
     }
     if (::close(out) != 0 && ok) {
@@ -608,7 +616,7 @@ std::string copy_entry(Ctx &ctx, const std::string &src, const std::string &fold
     ctx.progress.folder_items_total = prev_ft;
     if (!reused_dir) {
         ::chmod(dest.c_str(), st.st_mode & 07777);
-        const timespec times[2] = {st.st_atim, st.st_mtim};
+        const timespec times[2] = {stat_atim(st), stat_mtim(st)};
         ::utimensat(AT_FDCWD, dest.c_str(), times, AT_SYMLINK_NOFOLLOW);
     }
     return final_name;
@@ -1226,7 +1234,7 @@ uint64_t FileOps::new_file(std::string folder, std::string name) {
             rec.path = path;
             rec.id = FileId{st.st_dev, st.st_ino, st.st_mode};
             rec.size = static_cast<int64_t>(st.st_size);
-            rec.mtime_ns = timespec_ns(st.st_mtim);
+            rec.mtime_ns = timespec_ns(stat_mtim(st));
             ctx.entry.created.push_back(rec);
             ctx.entry.label = "New file " + quoted(path);
         }

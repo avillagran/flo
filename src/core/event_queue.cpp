@@ -1,4 +1,5 @@
 #include "core/event_queue.h"
+#include "core/compat.h"
 
 #include <condition_variable>
 #include <deque>
@@ -7,7 +8,6 @@
 #include <chrono>
 
 #include <poll.h>
-#include <sys/eventfd.h>
 #include <unistd.h>
 #include <cerrno>
 #include <cstdint>
@@ -17,37 +17,32 @@ namespace flo {
 struct EventQueue::Poster::State {
     std::mutex mutex;
     std::deque<std::function<void()>> pending;
-    int fd = -1;
+    WakeFd wake;
     bool closed = false;
 
     void post(std::function<void()> fn) {
         std::lock_guard<std::mutex> lock(mutex);
-        if (closed || fd < 0)
+        if (closed || !wake.valid())
             return;
         const bool was_empty = pending.empty();
         pending.push_back(std::move(fn));
-        if (was_empty) {
-            const uint64_t one = 1;
-            ssize_t ignored = ::write(fd, &one, sizeof one);
-            (void)ignored;
-        }
+        if (was_empty)
+            wake.signal();
     }
 };
 
 EventQueue::EventQueue() : state_(std::make_shared<Poster::State>()) {
-    state_->fd = ::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+    state_->wake.open();
 }
 
 EventQueue::~EventQueue() {
     std::lock_guard<std::mutex> lock(state_->mutex);
     state_->closed = true;
     state_->pending.clear();
-    if (state_->fd >= 0)
-        ::close(state_->fd);
-    state_->fd = -1;
+    state_->wake.close();
 }
 
-int EventQueue::fd() const { return state_->fd; }
+int EventQueue::fd() const { return state_->wake.read_fd(); }
 
 void EventQueue::post(std::function<void()> fn) const { state_->post(std::move(fn)); }
 
@@ -69,9 +64,7 @@ std::size_t EventQueue::dispatch(std::size_t max) {
         {
             std::lock_guard<std::mutex> lock(state_->mutex);
             if (state_->pending.empty()) {
-                uint64_t value;
-                ssize_t ignored = ::read(state_->fd, &value, sizeof value);
-                (void)ignored;
+                state_->wake.drain();
                 break;
             }
             fn = std::move(state_->pending.front());
@@ -90,7 +83,7 @@ bool EventQueue::wait(int timeout_ms) const {
         if (!state_->pending.empty())
             return true;
     }
-    pollfd p{state_->fd, POLLIN, 0};
+    pollfd p{state_->wake.read_fd(), POLLIN, 0};
     int r;
     do {
         r = ::poll(&p, 1, timeout_ms);

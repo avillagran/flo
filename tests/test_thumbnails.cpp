@@ -1,6 +1,7 @@
 // Shared thumbnail cache, thumbnailer entries, generation in the worker.
 #include "harness.h"
 
+#include "core/compat.h"
 #include "core/event_queue.h"
 #include "core/fsutil.h"
 #include "core/thumbnail_cache.h"
@@ -79,7 +80,7 @@ static thumb::TextChunks meta_for(const std::string &file) {
     struct stat st;
     ::stat(file.c_str(), &st);
     return {{"Thumb::URI", path_to_uri(file)},
-            {"Thumb::MTime", std::to_string(static_cast<long long>(st.st_mtim.tv_sec))},
+            {"Thumb::MTime", std::to_string(static_cast<long long>(stat_mtim(st).tv_sec))},
             {"Thumb::Size", std::to_string(static_cast<long long>(st.st_size))}};
 }
 

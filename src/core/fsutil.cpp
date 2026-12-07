@@ -13,8 +13,14 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#if defined(__linux__)
 #include <linux/fs.h>
 #include <sys/syscall.h>
+#elif defined(__APPLE__)
+#include <sys/mount.h>
+#include <sys/param.h>
+#include <sys/ucred.h>
+#endif
 
 namespace flo {
 
@@ -172,7 +178,12 @@ std::string free_name(const std::string &folder, const std::string &name) {
 }
 
 int rename_noreplace_at(int from_dir, const char *from, int to_dir, const char *to) {
-#ifdef SYS_renameat2
+#if defined(__APPLE__)
+    if (::renameatx_np(from_dir, from, to_dir, to, RENAME_EXCL) == 0)
+        return 0;
+    if (errno != ENOTSUP && errno != EINVAL && errno != ENOSYS)
+        return -1;
+#elif defined(SYS_renameat2)
     long r = ::syscall(SYS_renameat2, from_dir, from, to_dir, to, RENAME_NOREPLACE);
     if (r == 0)
         return 0;
@@ -274,7 +285,7 @@ bool read_file_capped(const std::string &path, std::size_t max_bytes, std::strin
 }
 
 mode_t current_umask() {
-    std::string status;
+#if defined(__linux__)
     FILE *f = std::fopen("/proc/self/status", "re");
     if (f) {
         char line[256];
@@ -285,6 +296,7 @@ mode_t current_umask() {
             }
         std::fclose(f);
     }
+#endif
     return 022;
 }
 
@@ -353,6 +365,29 @@ std::vector<MountInfo> read_mountinfo() {
         read_file_capped(fixture, 1u << 20, text);
         return parse_mountinfo(text);
     }
+#if defined(__APPLE__)
+    const int count = ::getfsstat(nullptr, 0, MNT_NOWAIT);
+    if (count <= 0)
+        return {};
+    std::vector<struct statfs> buf(static_cast<std::size_t>(count) + 8);
+    const int got = ::getfsstat(buf.data(), static_cast<int>(buf.size() * sizeof(struct statfs)), MNT_NOWAIT);
+    if (got <= 0)
+        return {};
+    std::vector<MountInfo> rows;
+    rows.reserve(static_cast<std::size_t>(got));
+    for (int i = 0; i < got; ++i) {
+        const struct statfs &s = buf[static_cast<std::size_t>(i)];
+        MountInfo m;
+        m.root_path = s.f_mntonname;
+        m.fs_type = s.f_fstypename;
+        m.source = s.f_mntfromname;
+        m.options = (s.f_flags & MNT_RDONLY) ? "ro" : "rw";
+        if (s.f_flags & MNT_DONTBROWSE)
+            m.options += ",nobrowse";
+        rows.push_back(std::move(m));
+    }
+    return rows;
+#else
     // /proc files report size 0; read in a loop instead of read_file_capped.
     FILE *f = std::fopen("/proc/self/mountinfo", "re");
     if (!f)
@@ -363,6 +398,7 @@ std::vector<MountInfo> read_mountinfo() {
         text.append(buf, n);
     std::fclose(f);
     return parse_mountinfo(text);
+#endif
 }
 
 bool is_pseudo_fs(const std::string &t) {

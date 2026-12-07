@@ -10,7 +10,12 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#if defined(__APPLE__)
+#include <sys/mount.h>
+#include <sys/param.h>
+#else
 #include <sys/statfs.h>
+#endif
 #include <unistd.h>
 
 namespace flo {
@@ -38,6 +43,13 @@ static bool remote_fd(int fd) {
     struct statfs sf;
     if (::fstatfs(fd, &sf) != 0)
         return false;
+#if defined(__APPLE__)
+    if (!(sf.f_flags & MNT_LOCAL))
+        return true;
+    const std::string t = sf.f_fstypename;
+    return is_remote_fs(t) || t == "webdav" || t == "afpfs" || t == "macfuse" || t == "osxfuse" ||
+           t.compare(0, 4, "fuse") == 0;
+#else
     switch (static_cast<unsigned long>(sf.f_type)) {
     case 0x65735546UL: // FUSE
     case 0x6969UL:     // NFS
@@ -52,6 +64,7 @@ static bool remote_fd(int fd) {
     default:
         return false;
     }
+#endif
 }
 
 Listing list_folder(const std::string &folder, const ListOptions &opt, const CancelToken *cancel,

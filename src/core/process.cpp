@@ -1,4 +1,5 @@
 #include "core/process.h"
+#include "core/compat.h"
 #include "core/fsutil.h"
 #include "core/xdg.h"
 
@@ -12,7 +13,11 @@
 #include <poll.h>
 #include <sys/resource.h>
 #include <sys/socket.h>
+#if defined(__linux__)
 #include <sys/syscall.h>
+#elif defined(__APPLE__)
+#include <mach-o/dyld.h>
+#endif
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -135,14 +140,14 @@ ProcessResult run_process(const std::vector<std::string> &argv, const RunOptions
         return result;
 
     int out_pipe[2], err_pipe[2], status_pipe[2];
-    if (::pipe2(out_pipe, O_CLOEXEC) != 0)
+    if (make_pipe_cloexec(out_pipe) != 0)
         return result;
-    if (::pipe2(err_pipe, O_CLOEXEC) != 0) {
+    if (make_pipe_cloexec(err_pipe) != 0) {
         ::close(out_pipe[0]);
         ::close(out_pipe[1]);
         return result;
     }
-    if (::pipe2(status_pipe, O_CLOEXEC) != 0) {
+    if (make_pipe_cloexec(status_pipe) != 0) {
         for (int fd : {out_pipe[0], out_pipe[1], err_pipe[0], err_pipe[1]})
             ::close(fd);
         return result;
@@ -150,12 +155,12 @@ ProcessResult run_process(const std::vector<std::string> &argv, const RunOptions
     int in_sv[2] = {-1, -1};
     int child_in = -1;
     if (!opt.stdin_data.empty()) {
-        if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, in_sv) != 0) {
+        if (make_socketpair_cloexec(in_sv) != 0) {
             for (int fd : {out_pipe[0], out_pipe[1], err_pipe[0], err_pipe[1], status_pipe[0], status_pipe[1]})
                 ::close(fd);
             return result;
         }
-        ::fcntl(in_sv[0], F_SETFL, O_NONBLOCK);
+        set_nonblock(in_sv[0]);
         child_in = in_sv[1];
     } else {
         child_in = ::open("/dev/null", O_RDONLY | O_CLOEXEC);
@@ -217,7 +222,7 @@ ProcessResult run_process(const std::vector<std::string> &argv, const RunOptions
             break;
         if (fds[2].fd >= 0 && (fds[2].revents & (POLLOUT | POLLHUP | POLLERR))) {
             const ssize_t n = ::send(fds[2].fd, opt.stdin_data.data() + in_pos,
-                                     opt.stdin_data.size() - in_pos, MSG_NOSIGNAL);
+                                     opt.stdin_data.size() - in_pos, kSendNoSignal);
             if (n > 0) {
                 in_pos += static_cast<std::size_t>(n);
                 if (in_pos >= opt.stdin_data.size()) {
@@ -291,7 +296,7 @@ bool spawn_pipe_child(const std::vector<std::string> &argv, const ProcessLimits 
     // A socket pair rather than pipes: the parent writes with MSG_NOSIGNAL,
     // so a worker that died never raises SIGPIPE in the UI process.
     int sv[2];
-    if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv) != 0)
+    if (make_socketpair_cloexec(sv) != 0)
         return false;
     const pid_t pid = ::fork();
     if (pid == 0)
@@ -311,7 +316,7 @@ bool spawn_pipe_child(const std::vector<std::string> &argv, const ProcessLimits 
 bool write_to_child(const PipeChild &child, const std::string &data) {
     std::size_t done = 0;
     while (done < data.size()) {
-        const ssize_t n = ::send(child.to_child, data.data() + done, data.size() - done, MSG_NOSIGNAL);
+        const ssize_t n = ::send(child.to_child, data.data() + done, data.size() - done, kSendNoSignal);
         if (n < 0 && errno == EINTR)
             continue;
         if (n <= 0)
@@ -336,13 +341,30 @@ void kill_pipe_child(PipeChild &child) {
     child = PipeChild{};
 }
 
-std::string executable_dir() {
+std::string executable_path() {
+#if defined(__APPLE__)
+    uint32_t size = 0;
+    ::_NSGetExecutablePath(nullptr, &size);
+    if (size == 0)
+        return {};
+    std::string raw(size, '\0');
+    if (::_NSGetExecutablePath(&raw[0], &size) != 0)
+        return {};
+    raw.resize(std::strlen(raw.c_str()));
+    const std::string resolved = real_path(raw);
+    return resolved.empty() ? clean_path(raw) : resolved;
+#else
     char buf[PATH_MAX];
     const ssize_t n = ::readlink("/proc/self/exe", buf, sizeof buf - 1);
     if (n <= 0)
         return {};
-    buf[n] = '\0';
-    return path_dirname(buf);
+    return std::string(buf, static_cast<std::size_t>(n));
+#endif
+}
+
+std::string executable_dir() {
+    const std::string exe = executable_path();
+    return exe.empty() ? std::string() : path_dirname(exe);
 }
 
 } // namespace flo

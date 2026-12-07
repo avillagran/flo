@@ -43,6 +43,10 @@
 
 #include <sys/statvfs.h>
 #include <unistd.h>
+#if defined(__APPLE__)
+#include <libproc.h>
+#include <sys/resource.h>
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -85,25 +89,10 @@ std::string fs_summary(const std::string &folder) {
     if (folder.empty() || folder[0] != '/')
         return {};
     std::string type, best;
-    std::ifstream in("/proc/self/mountinfo");
-    std::string line;
-    while (std::getline(in, line)) {
-        // id parent major:minor root mountpoint options ... - fstype source
-        size_t p = 0;
-        for (int k = 0; k < 4 && p != std::string::npos; ++k)
-            p = line.find(' ', p + 1);
-        if (p == std::string::npos)
-            continue;
-        size_t e = line.find(' ', p + 1);
-        std::string mp = line.substr(p + 1, e - p - 1);
-        size_t dash = line.find(" - ");
-        if (dash == std::string::npos)
-            continue;
-        size_t te = line.find(' ', dash + 3);
-        std::string fs = line.substr(dash + 3, te - dash - 3);
-        if (path_inside(folder, mp) && mp.size() >= best.size()) {
-            best = mp;
-            type = fs;
+    for (const auto &m : read_mountinfo()) {
+        if (path_inside(folder, m.root_path) && m.root_path.size() >= best.size()) {
+            best = m.root_path;
+            type = m.fs_type;
         }
     }
     if (is_remote_fs(type))
@@ -116,8 +105,9 @@ std::string fs_summary(const std::string &folder) {
            fo::i18n::arg(fo::tr("%1 free"), si_size(free_b));
 }
 
-// The process's PSS, Files' live footer.
+// The process's PSS (physical footprint on macOS), Files' live footer.
 std::string pss_text() {
+#if defined(__linux__)
     std::ifstream in("/proc/self/smaps_rollup");
     std::string key;
     long kib = -1;
@@ -134,6 +124,17 @@ std::string pss_text() {
     char buf[32];
     std::snprintf(buf, sizeof buf, "PSS %.1f MiB", kib / 1024.0);
     return buf;
+#elif defined(__APPLE__)
+    rusage_info_v4 info{};
+    if (::proc_pid_rusage(::getpid(), RUSAGE_INFO_V4, reinterpret_cast<rusage_info_t *>(&info)) != 0 ||
+        info.ri_phys_footprint == 0)
+        return {};
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "MEM %.1f MiB", info.ri_phys_footprint / (1024.0 * 1024.0));
+    return buf;
+#else
+    return {};
+#endif
 }
 
 // Files' status tips (status_tips.rs): each names its keys through the
@@ -1486,11 +1487,7 @@ std::string backend_label(const std::string &backend) {
     return b;
 }
 
-std::string self_exe() {
-    char buf[4096];
-    ssize_t n = readlink("/proc/self/exe", buf, sizeof buf - 1);
-    return n > 0 ? std::string(buf, size_t(n)) : std::string();
-}
+std::string self_exe() { return executable_path(); }
 
 // What the shortcut runs: "flo" when that is on the PATH, else this binary.
 std::string flo_command() {

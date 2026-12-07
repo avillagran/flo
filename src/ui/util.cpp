@@ -11,7 +11,9 @@
 
 #include <FL/Fl.H>
 
+#if !defined(__APPLE__)
 #include <gio/gdesktopappinfo.h>
+#endif
 #include <gio/gio.h>
 
 #include <dirent.h>
@@ -183,10 +185,20 @@ std::string type_description(const std::string &mime) {
     if (it != cache.end())
         return it->second;
     std::string out;
+#if defined(__APPLE__)
+    gchar *ct = g_content_type_from_mime_type(mime.c_str());
+    gchar *d = g_content_type_get_description(ct ? ct : mime.c_str());
+    if (d) {
+        out = d;
+        g_free(d);
+    }
+    g_free(ct);
+#else
     if (gchar *d = g_content_type_get_description(mime.c_str())) {
         out = d;
         g_free(d);
     }
+#endif
     if (!out.empty())
         out[0] = char(std::toupper(static_cast<unsigned char>(out[0])));
     cache[mime] = out;
@@ -230,13 +242,22 @@ bool spawn_detached(const std::vector<std::string> &argv, const std::string &cwd
 }
 
 void open_default(const std::string &path) {
+#if defined(__APPLE__)
+    spawn_detached({"/usr/bin/open", path}, path_dirname(path));
+#else
     if (!xdg::find_program("xdg-open").empty())
         spawn_detached({"xdg-open", path}, path_dirname(path));
     else
         spawn_detached({"gio", "open", path}, path_dirname(path));
+#endif
 }
 
 bool open_terminal(const std::string &folder) {
+#if defined(__APPLE__)
+    if (const char *t = std::getenv("TERMINAL"); t && *t && !xdg::find_program(t).empty())
+        return spawn_detached({t}, folder);
+    return spawn_detached({"/usr/bin/open", "-a", "Terminal", folder}, folder);
+#else
     std::vector<std::vector<std::string>> tries = {{"xdg-terminal-exec"}};
     if (const char *t = std::getenv("TERMINAL"); t && *t)
         tries.push_back({t});
@@ -246,12 +267,16 @@ bool open_terminal(const std::string &folder) {
         if (!xdg::find_program(argv[0]).empty())
             return spawn_detached(argv, folder);
     return false;
+#endif
 }
 
 std::vector<AppChoice> apps_for(const std::string &mime) {
     std::vector<AppChoice> out;
     if (mime.empty())
         return out;
+#if defined(__APPLE__)
+    return out;
+#else
     GAppInfo *def = g_app_info_get_default_for_type(mime.c_str(), FALSE);
     std::string def_id = def && g_app_info_get_id(def) ? g_app_info_get_id(def) : "";
     GList *all = g_app_info_get_all_for_type(mime.c_str());
@@ -274,9 +299,18 @@ std::vector<AppChoice> apps_for(const std::string &mime) {
     if (def)
         g_object_unref(def);
     return out;
+#endif
 }
 
 bool launch_app(const std::string &id, const std::vector<std::string> &paths) {
+#if defined(__APPLE__)
+    if (id.empty() || paths.empty())
+        return false;
+    std::vector<std::string> argv = {"/usr/bin/open", "-a", id};
+    for (const auto &p : paths)
+        argv.push_back(p);
+    return spawn_detached(argv, path_dirname(paths.front()));
+#else
     GDesktopAppInfo *info = g_desktop_app_info_new(id.c_str());
     if (!info)
         return false;
@@ -290,11 +324,15 @@ bool launch_app(const std::string &id, const std::vector<std::string> &paths) {
     g_list_free_full(files, g_object_unref);
     g_object_unref(info);
     return ok;
+#endif
 }
 
 std::string set_default_app(const std::string &mime, const std::string &id) {
     if (mime.empty() || id.empty())
         return "No type to set a default for.";
+#if defined(__APPLE__)
+    return "Changing default applications is not supported on macOS.";
+#else
     if (!xdg::find_program("xdg-mime").empty()) {
         RunOptions o;
         o.timeout_ms = 10000;
@@ -316,11 +354,15 @@ std::string set_default_app(const std::string &mime, const std::string &id) {
         g_error_free(err);
     g_object_unref(info);
     return ok ? std::string() : (why.empty() ? std::string("The default couldn't be changed.") : why);
+#endif
 }
 
 std::string app_display_name(const std::string &id) {
     if (id.empty())
         return {};
+#if defined(__APPLE__)
+    return id;
+#else
     GDesktopAppInfo *info = g_desktop_app_info_new(id.c_str());
     if (!info)
         return {};
@@ -328,14 +370,20 @@ std::string app_display_name(const std::string &id) {
     std::string name = n ? n : "";
     g_object_unref(info);
     return name;
+#endif
 }
 
 std::string default_app_id(const std::string &mime) {
+#if defined(__APPLE__)
+    (void)mime;
+    return {};
+#else
     GAppInfo *def = g_app_info_get_default_for_type(mime.c_str(), FALSE);
     std::string id = def && g_app_info_get_id(def) ? g_app_info_get_id(def) : "";
     if (def)
         g_object_unref(def);
     return id;
+#endif
 }
 
 } // namespace flo::ui
