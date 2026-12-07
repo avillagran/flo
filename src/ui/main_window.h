@@ -6,6 +6,8 @@
 // rail and the inspector follow the pane used last.
 #pragma once
 
+#include "core/plugins.h"
+
 #include "core/path_completion.h"
 #include "core/places.h"
 #include "core/shortcuts.h"
@@ -135,6 +137,7 @@ public:
     // Files' "Connect to server…": the location field with "smb://", ready
     // for a server; Enter connects through GVfs.
     void connect_server();
+    void open_plugins(const std::string &select_id = {});
     void begin_filter(const std::string &text = {});
     void begin_search();
     void end_field(bool refocus = true);
@@ -197,6 +200,7 @@ private:
     // The rows of the section `row` is in that reorder, in rail order.
     std::vector<fo::SidebarRow> reorder_siblings(const fo::SidebarRow &row) const;
     void disconnect_share(const std::string &path);
+    void disconnect_plugin_mount(const plugins::PluginMount &m);
     void network_menu(const fo::SidebarRow &row, const GvfsShare *share, std::vector<fo::MenuItem> &m);
     void edit_location(const std::string &old_uri, const std::string &uri, const std::string &label);
     // The address saved ("" when refused, with a toast).

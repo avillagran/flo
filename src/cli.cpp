@@ -6,6 +6,7 @@
 #include "core/fsutil.h"
 #include "core/json.h"
 #include "core/lister.h"
+#include "core/plugins.h"
 #include "core/thumbnail_service.h"
 #include "core/trash.h"
 #include "core/uri.h"
@@ -25,6 +26,7 @@ struct Args {
     SortMode sort = SortMode::Name;
     int size = 256;
     bool list_trash = false;
+    std::string version;
     std::vector<std::string> paths;
     std::string error;
 };
@@ -43,6 +45,8 @@ Args parse(int argc, char **argv) {
             a.size = std::atoi(argv[++i]);
             if (a.size < 1 || a.size > 1024)
                 a.error = "size must be 1..1024";
+        } else if (s == "--version" && i + 1 < argc) {
+            a.version = argv[++i];
         } else if (s == "--") {
             for (++i; i < argc; ++i)
                 a.paths.push_back(argv[i]);
@@ -277,6 +281,93 @@ int cmd_restore(const Args &a) {
     return status;
 }
 
+
+int cmd_plugin(const Args &a) {
+    const std::string sub = a.paths.empty() ? std::string("list") : a.paths[0];
+    if (sub == "list") {
+        const auto list = plugins::list_plugins();
+        if (a.json) {
+            std::string out = "[";
+            for (std::size_t i = 0; i < list.size(); ++i) {
+                const auto &pl = list[i];
+                if (i)
+                    out += ',';
+                out += "{\"id\":" + json::quote(pl.id) + ",\"name\":" + json::quote(pl.name) +
+                       ",\"description\":" + json::quote(pl.description) +
+                       ",\"installed\":" + (pl.installed ? "true" : "false") +
+                       ",\"official\":" + (pl.official ? "true" : "false") +
+                       ",\"version\":" + json::quote(pl.version) + "}";
+            }
+            out += "]\n";
+            std::fwrite(out.data(), 1, out.size(), stdout);
+        } else {
+            for (const auto &pl : list) {
+                std::printf("%-14s %-12s %s\n", pl.id.c_str(),
+                            pl.installed ? (pl.version.empty() ? "installed" : ("v" + pl.version).c_str())
+                                         : "available",
+                            pl.name.c_str());
+            }
+        }
+        return 0;
+    }
+    if (sub == "install") {
+        if (a.paths.size() < 2)
+            return fail("plugin install needs a plugin id or .tar.gz path");
+        std::string err, id;
+        if (!plugins::install_plugin(a.paths[1], a.version, err, &id))
+            return fail(err);
+        if (a.json)
+            std::printf("{\"ok\":true,\"id\":%s}\n", json::quote(id).c_str());
+        else
+            std::printf("Installed plugin %s\n", id.c_str());
+        return 0;
+    }
+    if (sub == "remove") {
+        if (a.paths.size() < 2)
+            return fail("plugin remove needs a plugin id");
+        std::string err;
+        if (!plugins::remove_plugin(a.paths[1], err))
+            return fail(err);
+        if (a.json)
+            std::printf("{\"ok\":true,\"id\":%s}\n", json::quote(a.paths[1]).c_str());
+        else
+            std::printf("Removed plugin %s\n", a.paths[1].c_str());
+        return 0;
+    }
+    if (sub == "status") {
+        if (a.paths.size() < 2)
+            return fail("plugin status needs a plugin id");
+        plugins::PluginInfo info;
+        if (!plugins::find_plugin(a.paths[1], info) || !info.installed)
+            return fail("plugin is not installed: " + a.paths[1]);
+        const plugins::PluginStatus st = plugins::query_status(info);
+        if (!st.ok && !st.error.empty())
+            return fail(st.error);
+        if (a.json) {
+            std::string out = "{\"id\":" + json::quote(info.id) + ",\"summary\":" + json::quote(st.summary) +
+                              ",\"dependency_missing\":" + json::quote(st.dependency_missing) + ",\"mounts\":[";
+            for (std::size_t i = 0; i < st.mounts.size(); ++i) {
+                if (i)
+                    out += ',';
+                out += "{\"id\":" + json::quote(st.mounts[i].id) + ",\"label\":" + json::quote(st.mounts[i].label) +
+                       ",\"path\":" + json::quote(st.mounts[i].path) + "}";
+            }
+            out += "]}\n";
+            std::fwrite(out.data(), 1, out.size(), stdout);
+        } else {
+            std::printf("%s: %s\n", info.name.c_str(), st.summary.empty() ? "ready" : st.summary.c_str());
+            if (!st.dependency_missing.empty())
+                std::printf("missing dependency: %s\n", st.dependency_missing.c_str());
+            for (const auto &m : st.mounts)
+                std::printf("  mount: %s -> %s\n", m.label.c_str(), m.path.c_str());
+            for (const auto &it : st.items)
+                std::printf("  item: %s (%s)\n", it.title.c_str(), it.detail.c_str());
+        }
+        return 0;
+    }
+    return fail("unknown plugin command: " + sub + " (use list, install, remove, status)");
+}
+
 void usage(FILE *f) {
     std::fprintf(f,
                  "usage: flo [PATH]                  open a window (a file: its folder, selected)\n"
@@ -284,7 +375,8 @@ void usage(FILE *f) {
                  "       flo info [--json] PATH...\n"
                  "       flo thumbnail [--json] [--size N] PATH...\n"
                  "       flo trash [--json] PATH...   |   flo trash --list [--json]\n"
-                 "       flo restore [--json] PATH... (a trashed item, or the original path)\n");
+                 "       flo restore [--json] PATH... (a trashed item, or the original path)\n"
+                 "       flo plugin list|install|remove|status [--json] [--version V] [ID|TARBALL]\n");
 }
 
 } // namespace
@@ -293,7 +385,7 @@ bool is_command(int argc, char **argv) {
     if (argc < 2)
         return false;
     const std::string c = argv[1];
-    return c == "list" || c == "info" || c == "thumbnail" || c == "trash" || c == "restore" || c == "help" ||
+    return c == "list" || c == "info" || c == "thumbnail" || c == "trash" || c == "restore" || c == "plugin" || c == "help" ||
            c == "--help" || c == "-h" || c == "version" || c == "--version";
 }
 
@@ -318,6 +410,7 @@ int run(int argc, char **argv) {
     if (c == "thumbnail") return cmd_thumbnail(a);
     if (c == "trash") return cmd_trash(a);
     if (c == "restore") return cmd_restore(a);
+    if (c == "plugin") return cmd_plugin(a);
     usage(stderr);
     return 2;
 }

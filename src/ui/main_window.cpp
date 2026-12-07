@@ -16,6 +16,7 @@
 #include "ui/app.h"
 #include "ui/commands.h"
 #include "ui/connect_dialog.h"
+#include "ui/plugins_dialog.h"
 #include "ui/location_dialog.h"
 #include "ui/details.h"
 #include "ui/favorites.h"
@@ -28,6 +29,7 @@
 #include "fltk-omarchy/app.h"
 #include "fltk-omarchy/dialog.h"
 #include "fltk-omarchy/i18n.h"
+#include "fltk-omarchy/process.h"
 #include "fltk-omarchy/menu.h"
 #include "fltk-omarchy/paint.h"
 #include "fltk-omarchy/shell.h"
@@ -231,6 +233,12 @@ MainWindow::MainWindow(int W, int H, const std::string &folder, const std::strin
         if (const GvfsShare *s = share_of_row(path)) {
             disconnect_share(s->path);
             return;
+        }
+        for (const auto &pm : App::get().places().plugin_mounts) {
+            if (pm.path == path && !pm.disconnect_action.empty()) {
+                disconnect_plugin_mount(pm);
+                return;
+            }
         }
         auto done = [this, path](bool ok, const std::string &, const std::string &error) {
             fo::Toast::show(this, ok ? fo::i18n::arg(fo::tr("You can remove %1 now"), path_basename(path))
@@ -940,6 +948,13 @@ void MainWindow::connect_server() {
     ConnectDialog::open(this, [this](const std::string &uri) { active_pane()->go_typed(uri); });
 }
 
+void MainWindow::open_plugins(const std::string &select_id) {
+    if (field_mode_ != Field::None)
+        end_field(false);
+    PluginsDialog::open(
+        this, [this](const std::string &path) { active_pane()->navigate(path); }, select_id);
+}
+
 // --- Files' Tab completion in the location field (path_edit.rs) -------------------
 
 bool MainWindow::path_key(int k) {
@@ -1324,6 +1339,8 @@ std::vector<fo::MenuItem> MainWindow::preferences_items() {
         MenuItem(fo::tr("Appearance"), "", nullptr, look).with_icon("tag"),
         MenuItem(fo::tr("Session and help"), "", nullptr, help).with_icon("save"),
         MenuItem(fo::tr("Default applications"), "", nullptr, defaults_items()).with_icon("external-link"),
+        MenuItem::separator(),
+        MenuItem(fo::tr("Plugins\xE2\x80\xA6"), "", [this] { open_plugins(); }).with_icon("server"),
     };
 }
 
@@ -1899,6 +1916,11 @@ void MainWindow::rebuild_sidebar() {
         r.ejectable = true;
         rail_->add_row(r);
     }
+    for (const auto &pm : pd.plugin_mounts) {
+        fo::SidebarRow r(pm.label, pm.icon.empty() ? "server" : pm.icon.c_str(), pm.path);
+        r.ejectable = !pm.disconnect_action.empty();
+        rail_->add_row(r);
+    }
     fo::SidebarRow connect(fo::tr("Connect\xE2\x80\xA6"), "plus", kConnectRow);
     connect.busy = App::get().network_busy();
     rail_->add_row(connect);
@@ -2091,6 +2113,40 @@ void MainWindow::disconnect_share(const std::string &path) {
     });
 }
 
+void MainWindow::disconnect_plugin_mount(const plugins::PluginMount &m) {
+    App &app = App::get();
+    plugins::PluginInfo info;
+    if (!plugins::find_plugin(m.plugin_id, info) || !info.installed)
+        return;
+    for (MainWindow *w : app.windows()) {
+        for (Pane *p : w->tabs_)
+            if (path_inside(p->folder(), m.path))
+                p->go_home();
+        if (w->dual_ && path_inside(w->dual_->folder(), m.path))
+            w->dual_->go_home();
+    }
+    app.network_job(+1);
+    auto res = std::make_shared<plugins::ActionResult>();
+    const std::string label = m.label;
+    fo::tasks::run(
+        [info, m, res] { *res = plugins::run_action(info, m.disconnect_action, m.disconnect_payload, 20000); },
+        [this, label, res] {
+            App &a = App::get();
+            a.network_job(-1);
+            a.refresh_plugin_mounts();
+            bool open = false;
+            for (MainWindow *w : a.windows())
+                open = open || w == this;
+            if (!open)
+                return;
+            if (res->ok)
+                fo::Toast::show(this, fo::i18n::arg(fo::tr("%1 disconnected"), label), 3);
+            else
+                fo::Toast::show(this, label + ": " + (res->error.empty() ? fo::tr("Plugin action failed") : res->error),
+                                4, fo::Toast::Error);
+        });
+}
+
 void MainWindow::activate_row(const fo::SidebarRow &r) {
     Pane *p = active_pane();
     const std::string &id = r.id;
@@ -2122,6 +2178,8 @@ void MainWindow::sidebar_context(const fo::SidebarRow &r, int x, int y) {
         // Files: "Conectar a servidor…".
         m.push_back(fo::MenuItem(fo::tr("Connect to server\xE2\x80\xA6"), "", [this] { connect_server(); })
                         .with_icon("plus"));
+        m.push_back(fo::MenuItem(fo::tr("Plugins\xE2\x80\xA6"), "", [this] { open_plugins(); })
+                        .with_icon("server"));
         fo::PopupMenu::open_at(this, x, y, m);
         return;
     }
@@ -2142,11 +2200,24 @@ void MainWindow::sidebar_context(const fo::SidebarRow &r, int x, int y) {
     }
     if (saved || share)
         network_menu(r, share, m);
+    const plugins::PluginMount *pmount = nullptr;
+    for (const auto &pm : App::get().places().plugin_mounts)
+        if (pm.path == r.id)
+            pmount = &pm;
     if (share) {
         std::string path = share->path;
         m.push_back(fo::MenuItem::separator());
         m.push_back(fo::MenuItem(fo::tr("Disconnect"), "", [this, path] { disconnect_share(path); })
                         .with_icon("eject"));
+    } else if (pmount) {
+        const plugins::PluginMount copy = *pmount;
+        m.push_back(fo::MenuItem::separator());
+        if (!copy.disconnect_action.empty())
+            m.push_back(fo::MenuItem(fo::tr("Disconnect"), "", [this, copy] { disconnect_plugin_mount(copy); })
+                            .with_icon("eject"));
+        m.push_back(fo::MenuItem(fo::tr("Plugins\xE2\x80\xA6"), "", [this, pid = copy.plugin_id] {
+                        open_plugins(pid);
+                    }).with_icon("server"));
     } else if (r.ejectable) {
         m.push_back(fo::MenuItem::separator());
         m.push_back(fo::MenuItem(fo::tr("Eject"), "", [this, row] {

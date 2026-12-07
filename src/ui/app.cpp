@@ -16,6 +16,7 @@
 #include "fltk-omarchy/app.h"
 #include "fltk-omarchy/dialog.h"
 #include "fltk-omarchy/i18n.h"
+#include "fltk-omarchy/process.h"
 #include "fltk-omarchy/icons.h"
 
 #include <FL/Fl.H>
@@ -258,6 +259,7 @@ void App::network_tick(void *data) {
     });
     app->network_->refresh_dropbox([app](std::string status) { app->places_.dropbox = std::move(status); });
     app->refresh_shares();
+    app->refresh_plugin_mounts();
     if (app->network_ticks_++ % 4 == 0) // when a window opens, then every minute
         app->check_gvfs_fuse();
     Fl::add_timeout(15.0, network_tick, app);
@@ -304,6 +306,29 @@ void App::refresh_shares() {
         places_.shares = std::move(shares);
         places_changed();
     });
+}
+
+void App::refresh_plugin_mounts() {
+    if (plugin_refreshing_)
+        return;
+    if (!plugins::has_installed_plugins()) {
+        if (!places_.plugin_mounts.empty()) {
+            places_.plugin_mounts.clear();
+            places_changed();
+        }
+        return;
+    }
+    plugin_refreshing_ = true;
+    auto out = std::make_shared<std::vector<plugins::PluginMount>>();
+    fo::tasks::run(
+        [out] { *out = plugins::query_all_mounts(); },
+        [this, out] {
+            plugin_refreshing_ = false;
+            if (*out == places_.plugin_mounts)
+                return;
+            places_.plugin_mounts = std::move(*out);
+            places_changed();
+        });
 }
 
 void App::network_job(int delta) {

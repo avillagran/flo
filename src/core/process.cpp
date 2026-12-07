@@ -147,16 +147,30 @@ ProcessResult run_process(const std::vector<std::string> &argv, const RunOptions
             ::close(fd);
         return result;
     }
-    const int devnull = ::open("/dev/null", O_RDONLY | O_CLOEXEC);
+    int in_sv[2] = {-1, -1};
+    int child_in = -1;
+    if (!opt.stdin_data.empty()) {
+        if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, in_sv) != 0) {
+            for (int fd : {out_pipe[0], out_pipe[1], err_pipe[0], err_pipe[1], status_pipe[0], status_pipe[1]})
+                ::close(fd);
+            return result;
+        }
+        ::fcntl(in_sv[0], F_SETFL, O_NONBLOCK);
+        child_in = in_sv[1];
+    } else {
+        child_in = ::open("/dev/null", O_RDONLY | O_CLOEXEC);
+    }
     const pid_t pid = ::fork();
     if (pid == 0)
-        child_exec(p, opt.limits, devnull, out_pipe[1], err_pipe[1], opt.cwd.c_str(), status_pipe[1]);
-    if (devnull >= 0)
-        ::close(devnull);
+        child_exec(p, opt.limits, child_in, out_pipe[1], err_pipe[1], opt.cwd.c_str(), status_pipe[1]);
+    if (child_in >= 0)
+        ::close(child_in);
     ::close(out_pipe[1]);
     ::close(err_pipe[1]);
     ::close(status_pipe[1]);
     if (pid < 0) {
+        if (in_sv[0] >= 0)
+            ::close(in_sv[0]);
         ::close(out_pipe[0]);
         ::close(err_pipe[0]);
         ::close(status_pipe[0]);
@@ -177,8 +191,9 @@ ProcessResult run_process(const std::vector<std::string> &argv, const RunOptions
     result.started = exec_errno == 0;
 
     const auto start = std::chrono::steady_clock::now();
-    pollfd fds[2] = {{out_pipe[0], POLLIN, 0}, {err_pipe[0], POLLIN, 0}};
+    pollfd fds[3] = {{out_pipe[0], POLLIN, 0}, {err_pipe[0], POLLIN, 0}, {in_sv[0], POLLOUT, 0}};
     std::string *bufs[2] = {&result.out, &result.err};
+    std::size_t in_pos = 0;
     int open_count = 2;
     bool killed = false;
     char chunk[16384];
@@ -197,9 +212,24 @@ ProcessResult run_process(const std::vector<std::string> &argv, const RunOptions
             result.cancelled = true;
             break;
         }
-        const int r = ::poll(fds, 2, wait_ms);
+        const int r = ::poll(fds, fds[2].fd >= 0 ? 3 : 2, wait_ms);
         if (r < 0 && errno != EINTR)
             break;
+        if (fds[2].fd >= 0 && (fds[2].revents & (POLLOUT | POLLHUP | POLLERR))) {
+            const ssize_t n = ::send(fds[2].fd, opt.stdin_data.data() + in_pos,
+                                     opt.stdin_data.size() - in_pos, MSG_NOSIGNAL);
+            if (n > 0) {
+                in_pos += static_cast<std::size_t>(n);
+                if (in_pos >= opt.stdin_data.size()) {
+                    ::shutdown(fds[2].fd, SHUT_WR);
+                    ::close(fds[2].fd);
+                    fds[2].fd = -1;
+                }
+            } else if (n < 0 && errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) {
+                ::close(fds[2].fd);
+                fds[2].fd = -1;
+            }
+        }
         for (int k = 0; k < 2; ++k) {
             if (fds[k].fd < 0 || !(fds[k].revents & (POLLIN | POLLHUP | POLLERR)))
                 continue;
@@ -235,8 +265,9 @@ ProcessResult run_process(const std::vector<std::string> &argv, const RunOptions
         ::usleep(5000);
     }
     // Kills a timed-out child, and grandchildren left in the group (a
-    // thumbnailer's helpers) either way.
-    ::kill(-pid, SIGKILL);
+    // thumbnailer's helpers) unless keep_group is set for normal exits.
+    if (!opt.keep_group || result.timed_out || result.cancelled)
+        ::kill(-pid, SIGKILL);
     if (result.timed_out || result.cancelled) {
         ::kill(pid, SIGKILL);
         killed = true;

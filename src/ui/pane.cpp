@@ -925,6 +925,18 @@ void Pane::open_uri(const std::string &uri, const std::string &password) {
         App::get().network_job(-1);
         if (!error.empty())
             show_message(uri + ": " + error);
+        if (uri.compare(0, 6, "smb://") == 0 &&
+            (error.find("Invalid argument") != std::string::npos ||
+             error.find("Failed to retrieve share list") != std::string::npos)) {
+            fo::Dialog::confirm(
+                win_, fo::tr("Legacy SMB1 server?"),
+                fo::tr("Apple Time Capsule and older SMB1 servers require the optional Apple Time Capsule plugin."),
+                fo::tr("Plugins\xE2\x80\xA6"),
+                [this](bool yes) {
+                    if (yes)
+                        win_->open_plugins("timecapsule");
+                });
+        }
         place_children();
         redraw();
     };

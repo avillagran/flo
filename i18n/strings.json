@@ -220,6 +220,10 @@
   "plural": false
  },
  {
+  "source": "Active mounts from this plugin will be disconnected.",
+  "plural": false
+ },
+ {
   "source": "Address",
   "plural": false
  },
@@ -245,6 +249,10 @@
  },
  {
   "source": "Appearance",
+  "plural": false
+ },
+ {
+  "source": "Apple Time Capsule and older SMB1 servers require the optional Apple Time Capsule plugin.",
   "plural": false
  },
  {
@@ -357,6 +365,10 @@
  },
  {
   "source": "Change view",
+  "plural": false
+ },
+ {
+  "source": "Checking plugins…",
   "plural": false
  },
  {
@@ -1024,6 +1036,22 @@
   "plural": false
  },
  {
+  "source": "Install",
+  "plural": false
+ },
+ {
+  "source": "Installed",
+  "plural": false
+ },
+ {
+  "source": "Installed %1",
+  "plural": false
+ },
+ {
+  "source": "Installing %1…",
+  "plural": false
+ },
+ {
   "source": "Invert selection",
   "plural": false
  },
@@ -1053,6 +1081,10 @@
  },
  {
   "source": "Laptop",
+  "plural": false
+ },
+ {
+  "source": "Legacy SMB1 server?",
   "plural": false
  },
  {
@@ -1324,6 +1356,14 @@
   "plural": false
  },
  {
+  "source": "Not installed",
+  "plural": false
+ },
+ {
+  "source": "Not installed yet. Click Install to download it from GitHub Releases.",
+  "plural": false
+ },
+ {
   "source": "Nothing to paste",
   "plural": false
  },
@@ -1432,6 +1472,10 @@
   "plural": false
  },
  {
+  "source": "Optional extensions downloaded from GitHub Releases",
+  "plural": false
+ },
+ {
   "source": "Orange",
   "plural": false
  },
@@ -1524,6 +1568,18 @@
   "plural": false
  },
  {
+  "source": "Plugin action failed",
+  "plural": false
+ },
+ {
+  "source": "Plugins",
+  "plural": false
+ },
+ {
+  "source": "Plugins…",
+  "plural": false
+ },
+ {
   "source": "Preference removed; the folder is untouched",
   "plural": false
  },
@@ -1584,6 +1640,10 @@
   "plural": false
  },
  {
+  "source": "Ready. Use the actions below to connect or configure.",
+  "plural": false
+ },
+ {
   "source": "Recalculate",
   "plural": false
  },
@@ -1612,6 +1672,10 @@
   "plural": false
  },
  {
+  "source": "Refresh",
+  "plural": false
+ },
+ {
   "source": "Refresh the Space calculation",
   "plural": false
  },
@@ -1621,6 +1685,10 @@
  },
  {
   "source": "Remove",
+  "plural": false
+ },
+ {
+  "source": "Remove %1?",
   "plural": false
  },
  {
@@ -1640,6 +1708,10 @@
   "plural": false
  },
  {
+  "source": "Removed %1",
+  "plural": false
+ },
+ {
   "source": "Removed from Recents: %1 · the file was not touched",
   "plural": false
  },
@@ -1653,6 +1725,10 @@
  },
  {
   "source": "Removed from the sidebar",
+  "plural": false
+ },
+ {
+  "source": "Removing %1…",
   "plural": false
  },
  {

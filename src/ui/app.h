@@ -11,6 +11,7 @@
 #include "core/lister.h"
 #include "core/network.h"
 #include "core/places.h"
+#include "core/plugins.h"
 #include "core/portal_service.h"
 #include "core/server_scan.h"
 #include "core/process.h"
@@ -41,6 +42,7 @@ struct PlacesData {
     std::vector<Place> pinned, remote, views, drives;
     std::vector<TailnetPeer> peers;
     std::vector<GvfsShare> shares; // connected GVfs locations (Files' Network rows)
+    std::vector<plugins::PluginMount> plugin_mounts; // active plugin FUSE mounts
     std::string dropbox; // synced / syncing / stopped / "" (Share's Dropbox Link)
 };
 
@@ -121,6 +123,7 @@ public:
     // Re-reads the connected GVfs locations (after a connect or disconnect;
     // otherwise with the 15 s network poll) and tells every window.
     void refresh_shares();
+    void refresh_plugin_mounts();
     // Files' busy "Connect…" row: network jobs (connect, disconnect) running.
     void network_job(int delta);
     bool network_busy() const { return network_jobs_ > 0; }
@@ -176,6 +179,7 @@ private:
     int bookmarks_watch_ = 0;
     bool devices_started_ = false, polling_ = false;
     bool gvfs_checking_ = false, gvfs_failed_ = false;
+    bool plugin_refreshing_ = false;
     unsigned network_ticks_ = 0;
     int network_jobs_ = 0;
 };

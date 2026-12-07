@@ -26,6 +26,8 @@ struct RunOptions {
     const CancelToken *cancel = nullptr;
     std::string cwd;
     std::vector<std::string> set_env; // "NAME=value" added to the environment
+    std::string stdin_data;           // written to child stdin (EOF follows)
+    bool keep_group = false;          // do not SIGKILL child group on normal exit
 };
 
 struct ProcessResult {
