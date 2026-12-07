@@ -84,7 +84,7 @@ void ColumnsView::list(Column &c) {
     o.sort = pane_->sort();
     Column *raw = &c;
     c.model.loading = true;
-    c.lister->list(c.path, o, [this, raw](ListingPtr l) {
+    c.lister->list(c.path, o, [raw](ListingPtr l) {
         raw->model.entries = l->entries;
         raw->model.error = l->error;
         raw->model.loading = !l->complete;

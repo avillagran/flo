@@ -5,10 +5,10 @@
 
 #include <fstream>
 
-#include "core/compat.h"
 #include "core/event_queue.h"
 #include "core/fileops.h"
 #include "core/fsutil.h"
+#include "platform/platform.h"
 #include "core/trash.h"
 #include "core/undo.h"
 #include "core/xdg.h"
@@ -530,7 +530,7 @@ TEST(file_ops_multipart_progress_and_resume) {
     write_file(dst_one, big);
     struct stat st{};
     CHECK(::lstat(src_one.c_str(), &st) == 0);
-    const timespec times[2] = {stat_atim(st), stat_mtim(st)};
+    const timespec times[2] = {platform::stat_atim(st), platform::stat_mtim(st)};
     ::utimensat(AT_FDCWD, dst_one.c_str(), times, 0);
 
     done = false;

@@ -42,7 +42,6 @@ std::string with_key(const std::string &text, Cmd c) {
 } // namespace
 
 namespace {
-const int kPad = 28;
 
 uint32_t be32(const unsigned char *p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
 uint16_t be16(const unsigned char *p) { return uint16_t(p[0] << 8 | p[1]); }

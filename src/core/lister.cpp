@@ -1,6 +1,7 @@
 #include "core/lister.h"
 #include "core/fsutil.h"
 #include "core/natural_sort.h"
+#include "platform/platform.h"
 
 #include <cerrno>
 #include <chrono>
@@ -10,12 +11,6 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
-#if defined(__APPLE__)
-#include <sys/mount.h>
-#include <sys/param.h>
-#else
-#include <sys/statfs.h>
-#endif
 #include <unistd.h>
 
 namespace flo {
@@ -39,33 +34,7 @@ static std::string error_text(int err) {
 }
 
 // FUSE (GVfs, sshfs), NFS and SMB: reading file heads would crawl.
-static bool remote_fd(int fd) {
-    struct statfs sf;
-    if (::fstatfs(fd, &sf) != 0)
-        return false;
-#if defined(__APPLE__)
-    if (!(sf.f_flags & MNT_LOCAL))
-        return true;
-    const std::string t = sf.f_fstypename;
-    return is_remote_fs(t) || t == "webdav" || t == "afpfs" || t == "macfuse" || t == "osxfuse" ||
-           t.compare(0, 4, "fuse") == 0;
-#else
-    switch (static_cast<unsigned long>(sf.f_type)) {
-    case 0x65735546UL: // FUSE
-    case 0x6969UL:     // NFS
-    case 0xFF534D42UL: // CIFS
-    case 0xFE534D42UL: // SMB2
-    case 0x517BUL:     // SMB
-    case 0x01021997UL: // 9p
-    case 0x73757245UL: // Coda
-    case 0x5346414FUL: // AFS
-    case 0x00C36400UL: // Ceph
-        return true;
-    default:
-        return false;
-    }
-#endif
-}
+static bool remote_fd(int fd) { return platform::is_remote_fd(fd); }
 
 Listing list_folder(const std::string &folder, const ListOptions &opt, const CancelToken *cancel,
                     const std::function<void(const Listing &)> &progress) {

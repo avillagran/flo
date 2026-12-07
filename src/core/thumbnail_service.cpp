@@ -1,11 +1,11 @@
 #include "core/thumbnail_service.h"
-#include "core/compat.h"
 #include "core/entry.h"
 #include "core/fsutil.h"
 #include "core/process.h"
 #include "core/thumbnail_protocol.h"
 #include "core/thumbnailers.h"
 #include "core/xdg.h"
+#include "platform/platform.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -57,7 +57,7 @@ struct ThumbnailService::Impl {
     std::map<uint64_t, Callback> callbacks;
     uint64_t next_id = 1;
     bool stop = false;
-    WakeFd wake_fd;
+    platform::WakeFd wake_fd;
     std::thread thread;
     std::vector<Worker> workers;
     ThumbnailerRegistry registry;

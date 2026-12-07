@@ -1,0 +1,84 @@
+#include "ui/util.h"
+
+#include "core/fsutil.h"
+#include "core/xdg.h"
+
+#include <gio/gio.h>
+
+#include <cctype>
+#include <cstdlib>
+#include <map>
+
+namespace flo::ui {
+
+namespace {
+
+bool app_bundle_installed(const std::string &app_name) {
+    const std::string bundle = app_name + ".app";
+    return is_dir(path_join("/Applications", bundle)) ||
+           is_dir(path_join(path_join(xdg::home(), "Applications"), bundle));
+}
+
+} // namespace
+
+std::string type_description(const std::string &mime) {
+    static std::map<std::string, std::string> cache;
+    if (mime.empty())
+        return {};
+    auto it = cache.find(mime);
+    if (it != cache.end())
+        return it->second;
+    std::string out;
+    gchar *ct = g_content_type_from_mime_type(mime.c_str());
+    gchar *d = g_content_type_get_description(ct ? ct : mime.c_str());
+    if (d) {
+        out = d;
+        g_free(d);
+    }
+    g_free(ct);
+    if (!out.empty())
+        out[0] = char(std::toupper(static_cast<unsigned char>(out[0])));
+    cache[mime] = out;
+    return out;
+}
+
+void open_default(const std::string &path) {
+    spawn_detached({"/usr/bin/open", path}, path_dirname(path));
+}
+
+bool open_terminal(const std::string &folder) {
+    if (const char *t = std::getenv("TERMINAL"); t && *t) {
+        if (!xdg::find_program(t).empty())
+            return spawn_detached({t}, folder);
+        if (app_bundle_installed(t))
+            return spawn_detached({"/usr/bin/open", "-a", t, folder}, folder);
+    }
+    for (const char *app : {"Ghostty", "iTerm"}) {
+        if (app_bundle_installed(app))
+            return spawn_detached({"/usr/bin/open", "-a", app, folder}, folder);
+    }
+    return spawn_detached({"/usr/bin/open", "-a", "Terminal", folder}, folder);
+}
+
+std::vector<AppChoice> apps_for(const std::string &) { return {}; }
+
+bool launch_app(const std::string &id, const std::vector<std::string> &paths) {
+    if (id.empty() || paths.empty())
+        return false;
+    std::vector<std::string> argv = {"/usr/bin/open", "-a", id};
+    for (const auto &p : paths)
+        argv.push_back(p);
+    return spawn_detached(argv, path_dirname(paths.front()));
+}
+
+std::string set_default_app(const std::string &mime, const std::string &id) {
+    if (mime.empty() || id.empty())
+        return "No type to set a default for.";
+    return "Changing default applications is not supported on macOS.";
+}
+
+std::string app_display_name(const std::string &id) { return id; }
+
+std::string default_app_id(const std::string &) { return {}; }
+
+} // namespace flo::ui

@@ -1,5 +1,5 @@
 #include "core/event_queue.h"
-#include "core/compat.h"
+#include "platform/platform.h"
 
 #include <condition_variable>
 #include <deque>
@@ -17,7 +17,7 @@ namespace flo {
 struct EventQueue::Poster::State {
     std::mutex mutex;
     std::deque<std::function<void()>> pending;
-    WakeFd wake;
+    platform::WakeFd wake;
     bool closed = false;
 
     void post(std::function<void()> fn) {

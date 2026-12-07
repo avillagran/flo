@@ -41,17 +41,14 @@
 #include <FL/Fl.H>
 #include <FL/Fl_Input_.H>
 
+#include "platform/platform.h"
+
 #include <sys/statvfs.h>
 #include <unistd.h>
-#if defined(__APPLE__)
-#include <libproc.h>
-#include <sys/resource.h>
-#endif
 
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
-#include <fstream>
 
 namespace flo::ui {
 
@@ -105,37 +102,8 @@ std::string fs_summary(const std::string &folder) {
            fo::i18n::arg(fo::tr("%1 free"), si_size(free_b));
 }
 
-// The process's PSS (physical footprint on macOS), Files' live footer.
-std::string pss_text() {
-#if defined(__linux__)
-    std::ifstream in("/proc/self/smaps_rollup");
-    std::string key;
-    long kib = -1;
-    while (in >> key) {
-        if (key == "Pss:") {
-            in >> kib;
-            break;
-        }
-        std::string rest;
-        std::getline(in, rest);
-    }
-    if (kib < 0)
-        return {};
-    char buf[32];
-    std::snprintf(buf, sizeof buf, "PSS %.1f MiB", kib / 1024.0);
-    return buf;
-#elif defined(__APPLE__)
-    rusage_info_v4 info{};
-    if (::proc_pid_rusage(::getpid(), RUSAGE_INFO_V4, reinterpret_cast<rusage_info_t *>(&info)) != 0 ||
-        info.ri_phys_footprint == 0)
-        return {};
-    char buf[32];
-    std::snprintf(buf, sizeof buf, "MEM %.1f MiB", info.ri_phys_footprint / (1024.0 * 1024.0));
-    return buf;
-#else
-    return {};
-#endif
-}
+// The process's memory footprint (PSS on Linux, footprint on macOS), Files' live footer.
+std::string pss_text() { return platform::self_memory_label(); }
 
 // Files' status tips (status_tips.rs): each names its keys through the
 // active shortcut profile; a command without a key there is reached from

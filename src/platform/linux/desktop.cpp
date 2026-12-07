@@ -1,0 +1,143 @@
+#include "ui/util.h"
+
+#include "core/fsutil.h"
+#include "core/process.h"
+#include "core/xdg.h"
+
+#include <gio/gdesktopappinfo.h>
+#include <gio/gio.h>
+
+#include <cctype>
+#include <cstdlib>
+#include <map>
+
+namespace flo::ui {
+
+std::string type_description(const std::string &mime) {
+    static std::map<std::string, std::string> cache;
+    if (mime.empty())
+        return {};
+    auto it = cache.find(mime);
+    if (it != cache.end())
+        return it->second;
+    std::string out;
+    if (gchar *d = g_content_type_get_description(mime.c_str())) {
+        out = d;
+        g_free(d);
+    }
+    if (!out.empty())
+        out[0] = char(std::toupper(static_cast<unsigned char>(out[0])));
+    cache[mime] = out;
+    return out;
+}
+
+void open_default(const std::string &path) {
+    if (!xdg::find_program("xdg-open").empty())
+        spawn_detached({"xdg-open", path}, path_dirname(path));
+    else
+        spawn_detached({"gio", "open", path}, path_dirname(path));
+}
+
+bool open_terminal(const std::string &folder) {
+    std::vector<std::vector<std::string>> tries = {{"xdg-terminal-exec"}};
+    if (const char *t = std::getenv("TERMINAL"); t && *t)
+        tries.push_back({t});
+    for (const char *t : {"alacritty", "kitty", "foot", "ghostty", "wezterm", "gnome-terminal", "konsole", "xterm"})
+        tries.push_back({t});
+    for (const auto &argv : tries)
+        if (!xdg::find_program(argv[0]).empty())
+            return spawn_detached(argv, folder);
+    return false;
+}
+
+std::vector<AppChoice> apps_for(const std::string &mime) {
+    std::vector<AppChoice> out;
+    if (mime.empty())
+        return out;
+    GAppInfo *def = g_app_info_get_default_for_type(mime.c_str(), FALSE);
+    std::string def_id = def && g_app_info_get_id(def) ? g_app_info_get_id(def) : "";
+    GList *all = g_app_info_get_all_for_type(mime.c_str());
+    for (GList *l = all; l; l = l->next) {
+        auto *info = G_APP_INFO(l->data);
+        if (!g_app_info_should_show(info))
+            continue;
+        AppChoice c;
+        c.id = g_app_info_get_id(info) ? g_app_info_get_id(info) : "";
+        c.name = g_app_info_get_display_name(info) ? g_app_info_get_display_name(info) : c.id;
+        c.is_default = !def_id.empty() && c.id == def_id;
+        if (c.id.empty())
+            continue;
+        if (c.is_default)
+            out.insert(out.begin(), c);
+        else
+            out.push_back(c);
+    }
+    g_list_free_full(all, g_object_unref);
+    if (def)
+        g_object_unref(def);
+    return out;
+}
+
+bool launch_app(const std::string &id, const std::vector<std::string> &paths) {
+    GDesktopAppInfo *info = g_desktop_app_info_new(id.c_str());
+    if (!info)
+        return false;
+    GList *files = nullptr;
+    for (const auto &p : paths)
+        files = g_list_append(files, g_file_new_for_path(p.c_str()));
+    GError *err = nullptr;
+    bool ok = g_app_info_launch(G_APP_INFO(info), files, nullptr, &err);
+    if (err)
+        g_error_free(err);
+    g_list_free_full(files, g_object_unref);
+    g_object_unref(info);
+    return ok;
+}
+
+std::string set_default_app(const std::string &mime, const std::string &id) {
+    if (mime.empty() || id.empty())
+        return "No type to set a default for.";
+    if (!xdg::find_program("xdg-mime").empty()) {
+        RunOptions o;
+        o.timeout_ms = 10000;
+        ProcessResult r = run_process({"xdg-mime", "default", id, mime}, o);
+        if (r.ok())
+            return {};
+        std::string why = r.err;
+        while (!why.empty() && (why.back() == '\n' || why.back() == ' '))
+            why.pop_back();
+        return why.empty() ? "xdg-mime failed." : why;
+    }
+    GDesktopAppInfo *info = g_desktop_app_info_new(id.c_str());
+    if (!info)
+        return "That application is no longer installed.";
+    GError *err = nullptr;
+    bool ok = g_app_info_set_as_default_for_type(G_APP_INFO(info), mime.c_str(), &err);
+    std::string why = err && err->message ? err->message : "";
+    if (err)
+        g_error_free(err);
+    g_object_unref(info);
+    return ok ? std::string() : (why.empty() ? std::string("The default couldn't be changed.") : why);
+}
+
+std::string app_display_name(const std::string &id) {
+    if (id.empty())
+        return {};
+    GDesktopAppInfo *info = g_desktop_app_info_new(id.c_str());
+    if (!info)
+        return {};
+    const char *n = g_app_info_get_display_name(G_APP_INFO(info));
+    std::string name = n ? n : "";
+    g_object_unref(info);
+    return name;
+}
+
+std::string default_app_id(const std::string &mime) {
+    GAppInfo *def = g_app_info_get_default_for_type(mime.c_str(), FALSE);
+    std::string id = def && g_app_info_get_id(def) ? g_app_info_get_id(def) : "";
+    if (def)
+        g_object_unref(def);
+    return id;
+}
+
+} // namespace flo::ui

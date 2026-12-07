@@ -5,6 +5,7 @@
 #include "core/trash.h"
 #include "core/uri.h"
 #include "core/xdg.h"
+#include "platform/platform.h"
 
 #include <algorithm>
 #include <mutex>
@@ -329,10 +330,6 @@ std::string default_label(const std::string &path) {
 
 std::vector<Place> physical_drives(const std::vector<MountInfo> &mounts_in, const std::string &system_device,
                                    const std::vector<std::pair<std::string, std::string>> &labels) {
-    // Where the system itself lives; a drive mounted here is the computer.
-    static const char *const system_roots[] = {"/",     "/boot", "/efi",  "/home", "/var", "/usr", "/opt",
-                                               "/srv",  "/root", "/tmp",  "/nix",  "/snap", "/swap",
-                                               "/System", "/Library", "/private", "/dev"};
     auto mounts = mounts_in;
     // Shortest path first, so a drive mounted twice is listed at its top.
     std::stable_sort(mounts.begin(), mounts.end(),
@@ -340,12 +337,7 @@ std::vector<Place> physical_drives(const std::vector<MountInfo> &mounts_in, cons
     std::vector<Place> out;
     std::set<std::string> seen;
     for (const auto &m : mounts) {
-        bool system = m.root_path.compare(0, 2, "/.") == 0 || m.options.find("nobrowse") != std::string::npos;
-        for (const char *r : system_roots) {
-            const std::string root = r;
-            if (m.root_path == root || (root != "/" && path_inside(m.root_path, root)))
-                system = true;
-        }
+        const bool system = platform::is_ignored_drive_mount(m);
         const bool block = m.source.compare(0, 5, "/dev/") == 0 && m.source.compare(0, 9, "/dev/loop") != 0 &&
                            m.source.compare(0, 9, "/dev/zram") != 0;
         if (system || !block || is_pseudo_fs(m.fs_type) || m.source == system_device || !seen.insert(m.source).second)
@@ -361,10 +353,7 @@ std::vector<Place> physical_drives(const std::vector<MountInfo> &mounts_in, cons
             p.name = m.root_path;
         p.icon = "drive";
         p.id = m.source;
-        // /run/media and /media are where udisks puts removable media;
-        // /Volumes is where macOS mounts external drives and disk images.
-        p.removable = path_inside(m.root_path, "/run/media") || path_inside(m.root_path, "/media") ||
-                      path_inside(m.root_path, "/Volumes");
+        p.removable = platform::is_removable_mount_path(m.root_path);
         if (p.removable)
             p.icon = "removable";
         p.can_unmount = true;

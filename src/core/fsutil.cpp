@@ -1,5 +1,6 @@
 #include "core/fsutil.h"
 #include "core/xdg.h"
+#include "platform/platform.h"
 
 #include <cctype>
 #include <cerrno>
@@ -13,14 +14,6 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#if defined(__linux__)
-#include <linux/fs.h>
-#include <sys/syscall.h>
-#elif defined(__APPLE__)
-#include <sys/mount.h>
-#include <sys/param.h>
-#include <sys/ucred.h>
-#endif
 
 namespace flo {
 
@@ -178,18 +171,10 @@ std::string free_name(const std::string &folder, const std::string &name) {
 }
 
 int rename_noreplace_at(int from_dir, const char *from, int to_dir, const char *to) {
-#if defined(__APPLE__)
-    if (::renameatx_np(from_dir, from, to_dir, to, RENAME_EXCL) == 0)
+    if (platform::rename_noreplace(from_dir, from, to_dir, to) == 0)
         return 0;
     if (errno != ENOTSUP && errno != EINVAL && errno != ENOSYS)
         return -1;
-#elif defined(SYS_renameat2)
-    long r = ::syscall(SYS_renameat2, from_dir, from, to_dir, to, RENAME_NOREPLACE);
-    if (r == 0)
-        return 0;
-    if (errno != EINVAL && errno != ENOSYS)
-        return -1;
-#endif
     // Filesystems without RENAME_NOREPLACE (some FUSE, older kernels): a hard
     // link also refuses an existing name. Directories can't be linked; for
     // them the check-then-rename below is the best available, and racy.
@@ -285,18 +270,9 @@ bool read_file_capped(const std::string &path, std::size_t max_bytes, std::strin
 }
 
 mode_t current_umask() {
-#if defined(__linux__)
-    FILE *f = std::fopen("/proc/self/status", "re");
-    if (f) {
-        char line[256];
-        while (std::fgets(line, sizeof line, f))
-            if (std::strncmp(line, "Umask:", 6) == 0) {
-                std::fclose(f);
-                return static_cast<mode_t>(std::strtoul(line + 6, nullptr, 8));
-            }
-        std::fclose(f);
-    }
-#endif
+    const std::string line = platform::self_status_line("Umask:");
+    if (!line.empty())
+        return static_cast<mode_t>(std::strtoul(line.c_str() + 6, nullptr, 8));
     return 022;
 }
 
@@ -359,46 +335,13 @@ std::vector<MountInfo> parse_mountinfo(const std::string &text) {
 }
 
 std::vector<MountInfo> read_mountinfo() {
-    std::string text;
     const std::string fixture = xdg::test_hook("FLO_TEST_MOUNTINFO");
     if (!fixture.empty()) {
+        std::string text;
         read_file_capped(fixture, 1u << 20, text);
         return parse_mountinfo(text);
     }
-#if defined(__APPLE__)
-    const int count = ::getfsstat(nullptr, 0, MNT_NOWAIT);
-    if (count <= 0)
-        return {};
-    std::vector<struct statfs> buf(static_cast<std::size_t>(count) + 8);
-    const int got = ::getfsstat(buf.data(), static_cast<int>(buf.size() * sizeof(struct statfs)), MNT_NOWAIT);
-    if (got <= 0)
-        return {};
-    std::vector<MountInfo> rows;
-    rows.reserve(static_cast<std::size_t>(got));
-    for (int i = 0; i < got; ++i) {
-        const struct statfs &s = buf[static_cast<std::size_t>(i)];
-        MountInfo m;
-        m.root_path = s.f_mntonname;
-        m.fs_type = s.f_fstypename;
-        m.source = s.f_mntfromname;
-        m.options = (s.f_flags & MNT_RDONLY) ? "ro" : "rw";
-        if (s.f_flags & MNT_DONTBROWSE)
-            m.options += ",nobrowse";
-        rows.push_back(std::move(m));
-    }
-    return rows;
-#else
-    // /proc files report size 0; read in a loop instead of read_file_capped.
-    FILE *f = std::fopen("/proc/self/mountinfo", "re");
-    if (!f)
-        return {};
-    char buf[8192];
-    std::size_t n;
-    while ((n = std::fread(buf, 1, sizeof buf, f)) > 0 && text.size() < (8u << 20))
-        text.append(buf, n);
-    std::fclose(f);
-    return parse_mountinfo(text);
-#endif
+    return platform::read_os_mountinfo();
 }
 
 bool is_pseudo_fs(const std::string &t) {

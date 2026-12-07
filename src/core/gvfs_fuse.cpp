@@ -3,6 +3,7 @@
 #include "core/fsutil.h"
 #include "core/process.h"
 #include "core/xdg.h"
+#include "platform/platform.h"
 
 #include <cerrno>
 #include <chrono>
@@ -17,10 +18,6 @@
 #include <sys/wait.h>
 #include <thread>
 #include <unistd.h>
-#if defined(__APPLE__)
-#include <libproc.h>
-#include <sys/resource.h>
-#endif
 
 namespace flo::gvfs_fuse {
 
@@ -157,15 +154,8 @@ uint64_t pss_kb(const std::string &smaps_rollup) {
 }
 
 uint64_t process_pss_kb(pid_t pid, const std::string &proc) {
-#if defined(__APPLE__)
-    if (proc == "/proc") {
-        rusage_info_v4 info{};
-        if (::proc_pid_rusage(pid, RUSAGE_INFO_V4, reinterpret_cast<rusage_info_t *>(&info)) == 0 &&
-            info.ri_phys_footprint > 0)
-            return info.ri_phys_footprint / 1024;
-        return 0;
-    }
-#endif
+    if (proc == "/proc")
+        return platform::process_memory_kb(pid);
     return pss_kb(slurp(proc + "/" + std::to_string(pid) + "/smaps_rollup", 64 * 1024));
 }
 

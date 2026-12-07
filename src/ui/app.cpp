@@ -6,6 +6,7 @@
 #include "core/gvfs_fuse.h"
 #include "core/omarchy_icons.h"
 #include "core/xdg.h"
+#include "platform/platform.h"
 #include "ui/main_window.h"
 #include "ui/pane.h"
 #include "ui/picker.h"
@@ -23,9 +24,6 @@
 #include <FL/platform.H>
 
 #include <fcntl.h>
-#if defined(__GLIBC__)
-#include <malloc.h>
-#endif
 #include <signal.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
@@ -199,11 +197,9 @@ void App::shortcuts_changed() {
 void App::save_settings() { settings_.save(); }
 
 void App::trim_soon() {
-#if defined(__GLIBC__)
-    static auto trim = [](void *) { malloc_trim(0); };
+    static auto trim = [](void *) { platform::trim_heap(); };
     Fl::remove_timeout(trim, nullptr);
     Fl::add_timeout(1.5, trim, nullptr);
-#endif
 }
 
 std::vector<std::string> App::place_paths() const {
@@ -429,20 +425,7 @@ void App::clipboard_used_for_move() {
     clip_paths_.clear();
 }
 
-void tune_malloc() {
-#if defined(__GLIBC__)
-    // A fixed mmap threshold: glibc raises it each time a large block is
-    // freed, after which every decoded thumbnail (a 256 px PNG is ~150 KB)
-    // comes from the heap and leaves holes malloc_trim can't give back.
-    // Fixed at 64 KB they are mapped and unmapped whole: ~0.7 MiB less PSS
-    // after scrolling through a folder of photos.
-    mallopt(M_MMAP_THRESHOLD, 64 * 1024);
-    mallopt(M_TRIM_THRESHOLD, 64 * 1024);
-    // Cap per-thread glibc malloc arenas so short-lived worker threads do not
-    // accumulate separate dirty arenas.
-    mallopt(M_ARENA_MAX, 2);
-#endif
-}
+void tune_malloc() { platform::configure_allocator(); }
 
 FolderViews &App::folder_views() {
     if (!folder_views_loaded_) {
