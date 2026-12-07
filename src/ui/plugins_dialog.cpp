@@ -4,6 +4,7 @@
 #include "ui/app.h"
 #include "ui/util.h"
 
+#include "fltk-omarchy/anim.h"
 #include "fltk-omarchy/dialog.h"
 #include "fltk-omarchy/i18n.h"
 #include "fltk-omarchy/icons.h"
@@ -61,6 +62,8 @@ PluginsDialog *PluginsDialog::open(fo::Window *win, std::function<void(const std
 }
 
 void PluginsDialog::closing() {
+    Fl::remove_timeout(spin, this);
+    spinning_ = false;
     *alive_ = false;
     if (g_open == this)
         g_open = nullptr;
@@ -78,6 +81,16 @@ const plugins::PluginStatus *PluginsDialog::selected_status() const {
     return &statuses_[size_t(sel_)];
 }
 
+void PluginsDialog::spin(void *data) {
+    auto *d = static_cast<PluginsDialog *>(data);
+    if (d->busy_.empty() || !fo::anim::enabled()) {
+        d->spinning_ = false;
+        return;
+    }
+    d->redraw();
+    Fl::repeat_timeout(1.0 / 30, spin, data);
+}
+
 void PluginsDialog::set_busy(const std::string &text) {
     busy_ = text;
     const bool en = busy_.empty();
@@ -87,6 +100,13 @@ void PluginsDialog::set_busy(const std::string &text) {
         en ? remove_btn_->activate() : remove_btn_->deactivate();
     if (refresh_btn_)
         en ? refresh_btn_->activate() : refresh_btn_->deactivate();
+    if (!en && !spinning_ && fo::anim::enabled()) {
+        spinning_ = true;
+        Fl::add_timeout(1.0 / 30, spin, this);
+    } else if (en && spinning_) {
+        Fl::remove_timeout(spin, this);
+        spinning_ = false;
+    }
     redraw();
 }
 
@@ -441,8 +461,13 @@ void PluginsDialog::draw() {
     const std::string sub = !busy_.empty()
                                 ? busy_
                                 : fo::tr("Optional extensions downloaded from GitHub Releases");
-    fo::text::draw(sub, cx_ + kPad, cy_ + kPad + kTitleH + 4, inner, kSubH,
-                   busy_.empty() ? t.dim() : t.accent(), fo::text::REGULAR, 12);
+    if (!busy_.empty()) {
+        fo::paint::spinner(cx_ + kPad + 7, cy_ + kPad + kTitleH + 4 + kSubH / 2, 6, t.accent(), t.background());
+        fo::text::draw(sub, cx_ + kPad + 20, cy_ + kPad + kTitleH + 4, inner - 20, kSubH, t.accent(),
+                       fo::text::REGULAR, 12);
+    } else {
+        fo::text::draw(sub, cx_ + kPad, cy_ + kPad + kTitleH + 4, inner, kSubH, t.dim(), fo::text::REGULAR, 12);
+    }
 
     // Plugin list
     fl_push_clip(cx_ + kPad - 10, list_y_, inner + 20, list_h_);

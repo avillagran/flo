@@ -25,6 +25,7 @@ public:
     enum class Mode { Groups, List, Grid, Column, Dual };
 
     FileView(int x, int y, int w, int h, FolderModel *model);
+    ~FileView() override;
 
     void mode(Mode m);
     Mode mode() const { return mode_; }
@@ -69,6 +70,9 @@ private:
     void draw_row_item(int i, int x, int y, int w, int h, const ItemState &s);
     void draw_column_item(int i, int x, int y, int w, int h, const ItemState &s);
     void draw_badge(const Entry &e, const std::string &path, int x, int y, int size, fo::Rgb matte);
+    void sync_spinner();
+    static void spin(void *data);
+    bool show_loading() const;
     FolderModel *model_;
     Mode mode_ = Mode::Groups;
     std::string trail_, empty_;
@@ -78,6 +82,8 @@ private:
     double zoom_ = 1.0;
     std::function<void()> new_folder_;
     std::function<void(double)> zoom_cb_;
+    bool spinning_ = false;
+    bool spin_visible_ = false;
 };
 
 // Files' "now", "2 min ago", "3 h ago", "yesterday", "4 d ago".

@@ -22,6 +22,7 @@
 
 #include "fltk-omarchy/dialog.h"
 #include "fltk-omarchy/dnd.h"
+#include "fltk-omarchy/anim.h"
 #include "fltk-omarchy/i18n.h"
 #include "fltk-omarchy/icons.h"
 #include "fltk-omarchy/menu.h"
@@ -155,6 +156,7 @@ void Pane::relabel() {
 }
 
 Pane::~Pane() {
+    Fl::remove_timeout(spin_banner, this);
     remember_listing();
     unwatch();
     if (App::get().preview().owner() == this)
@@ -2200,8 +2202,24 @@ void Pane::draw() {
             fo::paint::fill(right + 6, top + bh / 2 - 2, pw, 4, t.selection());
             fo::paint::fill(right + 6, top + bh / 2 - 2, int(pw * f), 4, t.accent());
         }
-        fo::text::draw(text, x() + 32, top, right - x() - 32, bh - 4, err ? t.red() : t.foreground(),
+        const bool spin_now = !err && !prog && (!busy_.empty() || searching_);
+        int tx = x() + 32;
+        if (spin_now) {
+            fo::paint::spinner(x() + 34, top + (bh - 4) / 2, 7, t.accent(), t.card());
+            tx = x() + 50;
+            if (!banner_spinning_ && fo::anim::enabled()) {
+                banner_spinning_ = true;
+                Fl::add_timeout(1.0 / 30, spin_banner, this);
+            }
+        } else if (banner_spinning_) {
+            Fl::remove_timeout(spin_banner, this);
+            banner_spinning_ = false;
+        }
+        fo::text::draw(text, tx, top, std::max(10, right - tx), bh - 4, err ? t.red() : t.foreground(),
                        fo::text::REGULAR, 12);
+    } else if (banner_spinning_) {
+        Fl::remove_timeout(spin_banner, this);
+        banner_spinning_ = false;
     }
     if (grid_header()) {
         // Files' Grid header: "Grid · n · thumbnails", the zoom and − / +.
@@ -2649,6 +2667,19 @@ std::string Pane::status_text() const {
     if (model_.loading)
         s += std::string(" \xC2\xB7 ") + fo::tr("loading\xE2\x80\xA6");
     return s;
+}
+
+void Pane::spin_banner(void *data) {
+    auto *p = static_cast<Pane *>(data);
+    bool err = false, prog = false;
+    const bool active = !p->banner_text(err, prog).empty() && !err && !prog && (!p->busy_.empty() || p->searching_);
+    if (!active || !fo::anim::enabled()) {
+        p->banner_spinning_ = false;
+        return;
+    }
+    if (p->visible_r())
+        p->redraw();
+    Fl::repeat_timeout(1.0 / 30, spin_banner, data);
 }
 
 } // namespace flo::ui

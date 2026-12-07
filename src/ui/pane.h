@@ -289,6 +289,8 @@ private:
     std::string message_;
     bool message_error_ = true;
     std::string busy_; // "Connecting to laptop…"
+    static void spin_banner(void *data);
+    bool banner_spinning_ = false;
     OpProgress progress_;
     bool progress_on_ = false;
     std::string undo_label_, redo_label_;

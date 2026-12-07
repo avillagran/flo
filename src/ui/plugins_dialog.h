@@ -47,6 +47,8 @@ private:
     void exec_action(const plugins::PluginInfo &p, const plugins::PluginAction &act,
                      const std::string &payload_json);
     void set_busy(const std::string &text);
+    static void spin(void *data);
+    bool spinning_ = false;
     const plugins::PluginInfo *selected_plugin() const;
     const plugins::PluginStatus *selected_status() const;
 

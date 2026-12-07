@@ -8,6 +8,7 @@
 #include "core/fsutil.h"
 #include "core/tree_size.h"
 
+#include "fltk-omarchy/anim.h"
 #include "fltk-omarchy/i18n.h"
 #include "fltk-omarchy/icons.h"
 #include "fltk-omarchy/paint.h"
@@ -155,6 +156,46 @@ FileView::FileView(int x, int y, int w, int h, FolderModel *model) : fo::Collect
     mode(Mode::Groups);
 }
 
+FileView::~FileView() {
+    Fl::remove_timeout(spin, this);
+}
+
+bool FileView::show_loading() const {
+    return count() == 0 && model_ && model_->loading && model_->error.empty();
+}
+
+void FileView::sync_spinner() {
+    if (show_loading()) {
+        if (!spinning_) {
+            spinning_ = true;
+            spin_visible_ = false;
+            // Short grace period so instant local folders never flash.
+            Fl::add_timeout(0.12, spin, this);
+        }
+    } else if (spinning_ || spin_visible_) {
+        Fl::remove_timeout(spin, this);
+        spinning_ = false;
+        spin_visible_ = false;
+    }
+}
+
+void FileView::spin(void *data) {
+    auto *v = static_cast<FileView *>(data);
+    if (!v->show_loading()) {
+        v->spinning_ = false;
+        v->spin_visible_ = false;
+        v->redraw();
+        return;
+    }
+    v->spin_visible_ = true;
+    if (v->visible_r())
+        v->redraw();
+    if (fo::anim::enabled())
+        Fl::repeat_timeout(1.0 / 30, spin, data);
+    else
+        v->spinning_ = false;
+}
+
 void FileView::mode(Mode m) {
     mode_ = m;
     switch (m) {
@@ -236,7 +277,27 @@ std::string FileView::item_text(int i) const {
 
 void FileView::draw() {
     fo::Collection::draw();
-    if (count() == 0 && model_ && !model_->loading && model_->error.empty() && !empty_.empty()) {
+    sync_spinner();
+    if (show_loading() && spin_visible_) {
+        const fo::Theme &t = fo::theme();
+        const std::string lbl = fo::tr("Loading\xE2\x80\xA6");
+        fl_push_clip(x(), y(), w(), h());
+        if (mode_ == Mode::Column) {
+            const int cy = y() + 24;
+            fo::paint::spinner(x() + 18, cy, 6, t.accent(), t.background());
+            fo::text::draw(lbl, x() + 32, y() + 8, std::max(10, w() - 40), 32, t.dim(), fo::text::REGULAR, 12);
+        } else {
+            const int tw = int(fo::text::width(lbl, fo::text::REGULAR, 14));
+            const int r = 8;
+            const int gap = 10;
+            const int total = 2 * r + gap + tw;
+            const int sx = x() + std::max(16, (w() - total) / 2);
+            const int cy = y() + 95;
+            fo::paint::spinner(sx + r, cy, r, t.accent(), t.background());
+            fo::text::draw(lbl, sx + 2 * r + gap, cy - 15, tw + 8, 30, t.dim(), fo::text::REGULAR, 14);
+        }
+        fl_pop_clip();
+    } else if (count() == 0 && model_ && !model_->loading && model_->error.empty() && !empty_.empty()) {
         const fo::Theme &t = fo::theme();
         fl_push_clip(x(), y(), w(), h());
         if (mode_ == Mode::Column)
