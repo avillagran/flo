@@ -511,4 +511,6 @@ bool is_removable_mount_path(const std::string &path) {
     return path_inside(path, "/run/media") || path_inside(path, "/media");
 }
 
+const char *plugin_os() { return "linux"; }
+
 } // namespace flo::platform

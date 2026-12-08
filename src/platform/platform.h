@@ -138,5 +138,8 @@ const char *mime_from_content_type(const char *content_type);
 bool is_ignored_drive_mount(const MountInfo &m);
 bool is_removable_mount_path(const std::string &path);
 
+// OS tag used in native release plugin archive names ("linux" or "macos").
+const char *plugin_os();
+
 } // namespace platform
 } // namespace flo

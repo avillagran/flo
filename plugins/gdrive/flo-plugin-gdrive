@@ -135,7 +135,15 @@ def save_state(state: dict) -> None:
 
 
 def find_rclone() -> str:
-    return shutil.which("rclone") or ""
+    found = shutil.which("rclone")
+    if found:
+        return found
+    # macOS GUI apps launched from Finder/Dock do not inherit Homebrew's PATH.
+    if IS_MACOS:
+        for candidate in ("/opt/homebrew/bin/rclone", "/usr/local/bin/rclone"):
+            if os.access(candidate, os.X_OK):
+                return candidate
+    return ""
 
 
 def parse_rclone_ini(path: Path) -> configparser.RawConfigParser:

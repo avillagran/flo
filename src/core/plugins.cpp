@@ -4,6 +4,7 @@
 #include "core/json.h"
 #include "core/process.h"
 #include "core/xdg.h"
+#include "platform/platform.h"
 
 #include <algorithm>
 #include <cctype>
@@ -415,8 +416,9 @@ bool install_plugin(const std::string &id_or_archive, const std::string &version
                 ver = ver.substr(1);
         }
 
+        const std::string os_tag = info.arch_specific ? std::string(platform::plugin_os()) : std::string("linux");
         const std::string arch = info.arch_specific ? host_arch() : std::string("any");
-        const std::string filename = "flo-plugin-" + info.id + "-" + ver + "-linux-" + arch + ".tar.gz";
+        const std::string filename = "flo-plugin-" + info.id + "-" + ver + "-" + os_tag + "-" + arch + ".tar.gz";
         const std::string tar_url = base_url + "/" + filename;
         const std::string sha_url = tar_url + ".sha256";
         archive_path = path_join(stage, filename);
@@ -437,7 +439,16 @@ bool install_plugin(const std::string &id_or_archive, const std::string &version
         RunOptions chk_opt;
         chk_opt.cwd = stage;
         chk_opt.timeout_ms = 15000;
-        const ProcessResult chk = run_process({"sha256sum", "-c", sha_path}, chk_opt);
+        std::vector<std::string> chk_argv;
+        if (!xdg::find_program("sha256sum").empty()) {
+            chk_argv = {"sha256sum", "-c", sha_path};
+        } else if (!xdg::find_program("shasum").empty()) {
+            chk_argv = {"shasum", "-a", "256", "-c", sha_path};
+        } else {
+            error = "sha256sum or shasum is required to verify plugin downloads";
+            return false;
+        }
+        const ProcessResult chk = run_process(chk_argv, chk_opt);
         if (!chk.ok()) {
             error = "SHA-256 verification failed for " + filename;
             return false;
