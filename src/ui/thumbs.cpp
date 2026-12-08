@@ -66,6 +66,7 @@ Fl_RGB_Image *ThumbImages::get(const std::string &path, const Entry &e, int requ
     const std::string key = skey + '\n' + std::to_string(pw) + 'x' + std::to_string(ph) + (crop ? "c" : "f");
     auto it = index_.find(key);
     if (it != index_.end()) {
+        it->second->last_used_ms = fo::anim::now_ms();
         lru_.splice(lru_.begin(), lru_, it->second);
         return it->second->img;
     }
@@ -86,7 +87,12 @@ Fl_RGB_Image *ThumbImages::get(const std::string &path, const Entry &e, int requ
         if (img) {
             img->scale(std::max(1, int(std::lround(img->data_w() / scale))),
                        std::max(1, int(std::lround(img->data_h() / scale))), 0, 1);
-            insert(key, img);
+            const bool is_preview = (!crop && (request_px >= 512 || std::max(bw, bh) >= 160));
+            insert(key, img, is_preview);
+            if (!sweeping_) {
+                sweeping_ = true;
+                Fl::add_timeout(1.0, sweep_cb, this);
+            }
             return img;
         }
         png_.erase(skey); // gone or unreadable: ask again
@@ -129,7 +135,8 @@ void ThumbImages::arrived(const std::string &skey, const ThumbnailResult &r) {
 void ThumbImages::sweep_cb(void *data) { static_cast<ThumbImages *>(data)->sweep(); }
 
 // Requests nobody has drawn for a while (scrolled away, folder left) are
-// cancelled; they are asked again if they come back into view.
+// cancelled; idle decoded images are evicted after their TTL (30 s for large
+// previews, 5 min for regular thumbnails) so long sessions stay small.
 void ThumbImages::sweep() {
     double now = fo::anim::now_ms();
     for (auto it = pending_.begin(); it != pending_.end();) {
@@ -140,16 +147,31 @@ void ThumbImages::sweep() {
             ++it;
         }
     }
-    if (pending_.empty()) {
+    bool freed = false;
+    for (auto it = lru_.begin(); it != lru_.end();) {
+        const double ttl_ms = it->is_preview ? 30000.0 : 300000.0;
+        if (now - it->last_used_ms > ttl_ms) {
+            bytes_ -= it->bytes;
+            index_.erase(it->key);
+            delete it->img;
+            it = lru_.erase(it);
+            freed = true;
+        } else {
+            ++it;
+        }
+    }
+    if (freed)
+        App::get().trim_soon();
+    if (pending_.empty() && lru_.empty()) {
         sweeping_ = false;
         return;
     }
-    Fl::repeat_timeout(1.0, sweep_cb, this);
+    Fl::repeat_timeout(pending_.empty() ? 5.0 : 1.0, sweep_cb, this);
 }
 
-void ThumbImages::insert(const std::string &key, Fl_RGB_Image *img) {
+void ThumbImages::insert(const std::string &key, Fl_RGB_Image *img, bool is_preview) {
     std::size_t b = std::size_t(img->data_w()) * std::size_t(img->data_h()) * std::size_t(img->d());
-    lru_.push_front(Image{key, img, b});
+    lru_.push_front(Image{key, img, b, fo::anim::now_ms(), is_preview});
     index_[key] = lru_.begin();
     bytes_ += b;
     // Keep at least the newest few, whatever their size.

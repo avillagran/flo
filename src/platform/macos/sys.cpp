@@ -4,6 +4,7 @@
 
 #include <gio/gio.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -13,6 +14,7 @@
 #include <fcntl.h>
 #include <libproc.h>
 #include <mach-o/dyld.h>
+#include <sys/clonefile.h>
 #include <sys/mount.h>
 #include <sys/param.h>
 #include <sys/resource.h>
@@ -134,6 +136,85 @@ int rename_noreplace(int old_dirfd, const char *old_name, int new_dirfd, const c
 ssize_t copy_file_fast(int, int, std::size_t) {
     errno = ENOSYS;
     return -1;
+}
+
+bool clone_file_fd(int, int) { return false; }
+
+bool clone_file_path(const std::string &src, const std::string &dst) {
+    return ::clonefile(src.c_str(), dst.c_str(), CLONE_NOFOLLOW) == 0;
+}
+
+WritebackProfile writeback_profile_fd(int fd) {
+    WritebackProfile out;
+    struct statfs sf{};
+    if (::fstatfs(fd, &sf) != 0)
+        return out;
+    constexpr std::size_t kDefaultPace = 16u << 20;
+    constexpr std::size_t kSmbPace = 128u << 20;
+    const std::string t = sf.f_fstypename;
+    if (t == "smbfs" || t == "afpfs") {
+        out.pace_limit = kSmbPace;
+        return out;
+    }
+    if (!(sf.f_flags & MNT_LOCAL) || is_remote_fs(t) || t == "webdav" || t == "macfuse" || t == "osxfuse" ||
+        t.compare(0, 4, "fuse") == 0) {
+        out.pace_limit = kDefaultPace;
+        out.is_fuse = true;
+        return out;
+    }
+    if (!(sf.f_flags & MNT_ROOTFS) && path_inside(sf.f_mntonname, "/Volumes"))
+        out.pace_limit = kDefaultPace;
+    return out;
+}
+
+int flush_file_range(int fd, uint64_t, uint64_t, bool) { return ::fsync(fd); }
+
+int sync_fd_data(int fd) { return ::fsync(fd); }
+
+StorageKind parse_rotational_flag(const std::string &text) {
+    for (char c : text) {
+        if (c == '0')
+            return StorageKind::SolidState;
+        if (c == '1')
+            return StorageKind::Spinning;
+        if (c != ' ' && c != '\t' && c != '\n' && c != '\r')
+            break;
+    }
+    return StorageKind::Unknown;
+}
+
+StorageKind storage_kind(const std::string &path) {
+    struct statfs sf{};
+    if (::statfs(path.c_str(), &sf) != 0)
+        return StorageKind::Unknown;
+    if (!(sf.f_flags & MNT_LOCAL))
+        return StorageKind::Unknown;
+    const std::string t = sf.f_fstypename;
+    if (t == "apfs" && !path_inside(sf.f_mntonname, "/Volumes"))
+        return StorageKind::SolidState;
+    return StorageKind::Unknown;
+}
+
+void set_child_death_signal(pid_t) {}
+
+void harden_worker_process(uint64_t, uint64_t file_bytes, unsigned cpu_seconds, unsigned, unsigned) {
+    errno = 0;
+    const int ignored_nice = ::nice(10);
+    (void)ignored_nice;
+
+    rlimit r{};
+    r.rlim_cur = r.rlim_max = 0;
+    ::setrlimit(RLIMIT_CORE, &r);
+    // Avoid RLIMIT_AS on macOS where dyld and CoreFoundation reserve large
+    // virtual regions; bound file size and CPU time instead.
+    if (file_bytes > 0 && ::getrlimit(RLIMIT_FSIZE, &r) == 0) {
+        r.rlim_cur = std::min<rlim_t>(r.rlim_max, static_cast<rlim_t>(file_bytes));
+        ::setrlimit(RLIMIT_FSIZE, &r);
+    }
+    if (cpu_seconds > 0 && ::getrlimit(RLIMIT_CPU, &r) == 0) {
+        r.rlim_cur = std::min<rlim_t>(r.rlim_max, static_cast<rlim_t>(cpu_seconds));
+        ::setrlimit(RLIMIT_CPU, &r);
+    }
 }
 
 std::vector<MountInfo> read_os_mountinfo() {

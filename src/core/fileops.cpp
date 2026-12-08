@@ -160,6 +160,8 @@ struct Ctx {
     double ema_speed = 0.0;
     int active_part = -1;
     bool resume_mode = false;
+    bool sync_on_close = false;
+    std::size_t pending_syncs = 0;
 
     // Waits here while the operation is paused; true once it is cancelled.
     bool cancelled() {
@@ -347,6 +349,65 @@ std::string resume_part_path(const std::string &folder, const std::string &src, 
 
 std::atomic<unsigned> g_part_counter{0};
 
+// Adaptive writeback pacing for removable media and remote/FUSE mounts so
+// dirty page cache stays bounded, progress stays honest, and cancel responds
+// quickly instead of stalling inside close().
+struct PacedWriter {
+    static constexpr std::size_t kInitialWindow = 1u << 20;
+    static constexpr std::size_t kMinWindow = 256u << 10;
+
+    int fd = -1;
+    platform::WritebackProfile profile{};
+    std::size_t window = kInitialWindow;
+    uint64_t flushed_offset = 0;
+    uint64_t dirty_bytes = 0;
+
+    PacedWriter(int out_fd, uint64_t start_offset)
+        : fd(out_fd), profile(platform::writeback_profile_fd(out_fd)), flushed_offset(start_offset) {
+        if (profile.pace_limit > 0 && window > profile.pace_limit)
+            window = profile.pace_limit;
+    }
+
+    bool active() const { return profile.pace_limit > 0; }
+
+    bool note_written(uint64_t n) {
+        if (!active())
+            return true;
+        dirty_bytes += n;
+        if (dirty_bytes < window)
+            return true;
+        const auto t0 = std::chrono::steady_clock::now();
+        if (platform::flush_file_range(fd, flushed_offset, dirty_bytes, profile.is_fuse) != 0 &&
+            errno != ENOSYS && errno != EINVAL && errno != EOPNOTSUPP) {
+            return false;
+        }
+        const auto elapsed_ms =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+        flushed_offset += dirty_bytes;
+        dirty_bytes = 0;
+        if (elapsed_ms < 100 && window < profile.pace_limit)
+            window = std::min(profile.pace_limit, window * 2);
+        else if (elapsed_ms > 400 && window > kMinWindow)
+            window = std::max(kMinWindow, window / 2);
+        return true;
+    }
+
+    bool finish(bool force_sync) {
+        if (active() && dirty_bytes > 0) {
+            if (platform::sync_fd_data(fd) != 0 && errno != EINVAL && errno != EROFS && errno != EOPNOTSUPP)
+                return false;
+            flushed_offset += dirty_bytes;
+            dirty_bytes = 0;
+            return true;
+        }
+        if (force_sync) {
+            if (platform::sync_fd_data(fd) != 0 && errno != EINVAL && errno != EROFS && errno != EOPNOTSUPP)
+                return false;
+        }
+        return true;
+    }
+};
+
 // Copies a regular file's data into a hidden partial file in `folder`, then
 // publishes it under `name` without replacing anything. Returns the final
 // name, or "" (error recorded). On a race for the name it takes the next
@@ -370,17 +431,43 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
         }
     }
 
+    const bool keep_for_resume = ctx.kind == OpKind::Copy || ctx.kind == OpKind::Move;
+    const std::string part =
+        keep_for_resume ? resume_part_path(folder, src, st)
+                        : path_join(folder, ".flo-part-" + std::to_string(::getpid()) + "-" +
+                                                std::to_string(g_part_counter++));
+
+    // Fast path: path-based CoW clone (APFS clonefile on macOS).
+    if (!ctx.resume_mode) {
+        if (keep_for_resume)
+            ::unlink(part.c_str());
+        if (platform::clone_file_path(src, part)) {
+            ::chmod(part.c_str(), st.st_mode & 07777);
+            const timespec times[2] = {platform::stat_atim(st), platform::stat_mtim(st)};
+            ::utimensat(AT_FDCWD, part.c_str(), times, AT_SYMLINK_NOFOLLOW);
+            ctx.add_bytes(file_total);
+            ctx.report_progress();
+            std::string final_name = name;
+            for (int attempt = 0; attempt < 100; ++attempt) {
+                if (rename_noreplace(part, path_join(folder, final_name)) == 0)
+                    return final_name;
+                if (errno != EEXIST) {
+                    ctx.error("Couldn't place " + quoted(src) + ": " + std::strerror(errno));
+                    break;
+                }
+                final_name = free_name(folder, name);
+            }
+            ::unlink(part.c_str());
+            return {};
+        }
+    }
+
     const int in = ::open(src.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NOCTTY);
     if (in < 0) {
         ctx.error("Couldn't read " + quoted(src) + ": " + std::strerror(errno));
         return {};
     }
 
-    const bool keep_for_resume = ctx.kind == OpKind::Copy || ctx.kind == OpKind::Move;
-    const std::string part =
-        keep_for_resume ? resume_part_path(folder, src, st)
-                        : path_join(folder, ".flo-part-" + std::to_string(::getpid()) + "-" +
-                                                std::to_string(g_part_counter++));
     int out = -1;
     uint64_t resume_offset = 0;
     if (ctx.resume_mode && keep_for_resume) {
@@ -412,9 +499,19 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
     }
     bool ok = true;
     bool was_cancelled = false;
+    bool cloned = false;
+    PacedWriter pacer(out, resume_offset);
+
+    // Fast path: fd-based CoW clone (FICLONE on Linux Btrfs/XFS).
+    if (resume_offset == 0 && !ctx.resume_mode && platform::clone_file_fd(in, out)) {
+        cloned = true;
+        ctx.add_bytes(file_total);
+        ctx.report_progress();
+    }
+
     bool use_cfr = (resume_offset == 0);
     std::vector<char> buf;
-    for (;;) {
+    for (; !cloned;) {
         if (ctx.cancelled()) {
             ok = false;
             was_cancelled = true;
@@ -422,7 +519,8 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
         }
         ssize_t n = -1;
         if (use_cfr) {
-            n = platform::copy_file_fast(in, out, 1u << 20);
+            const std::size_t chunk = pacer.active() ? std::min<std::size_t>(1u << 20, pacer.window) : (1u << 20);
+            n = platform::copy_file_fast(in, out, chunk);
             if (n < 0 && (errno == EXDEV || errno == EINVAL || errno == ENOSYS || errno == EOPNOTSUPP ||
                           errno == EBADF)) {
                 use_cfr = false;
@@ -455,6 +553,11 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
         }
         if (n == 0)
             break;
+        if (!pacer.note_written(static_cast<uint64_t>(n))) {
+            ctx.error("Couldn't flush " + quoted(src) + ": " + std::strerror(errno));
+            ok = false;
+            break;
+        }
         ctx.add_bytes(static_cast<uint64_t>(n));
         ctx.report_progress();
     }
@@ -463,6 +566,18 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
         ::fchmod(out, st.st_mode & 07777);
         const timespec times[2] = {platform::stat_atim(st), platform::stat_mtim(st)};
         ::futimens(out, times);
+        bool force_sync = false;
+        if (ctx.sync_on_close) {
+            ++ctx.pending_syncs;
+            if (ctx.pending_syncs >= 64) {
+                force_sync = true;
+                ctx.pending_syncs = 0;
+            }
+        }
+        if (!pacer.finish(force_sync)) {
+            ctx.error("Couldn't flush " + quoted(src) + ": " + std::strerror(errno));
+            ok = false;
+        }
     }
     if (::close(out) != 0 && ok) {
         ctx.error("Couldn't finish writing " + quoted(src) + ".");
@@ -736,7 +851,10 @@ void transfer(Ctx &ctx, const std::vector<std::string> &input, const std::string
             }
         }
         bool ok = true;
+        ctx.sync_on_close = move;
+        ctx.pending_syncs = 0;
         const std::string made = copy_entry(ctx, src, folder, name, ok);
+        ctx.sync_on_close = false;
         if (!made.empty()) {
             const std::string made_path = path_join(folder, made);
             CreatedRecord rec;
@@ -752,6 +870,12 @@ void transfer(Ctx &ctx, const std::vector<std::string> &input, const std::string
             continue;
         }
         if (move) {
+            // Ensure cross-filesystem move data is flushed before removing the original.
+            const int dfd = ::open(path_join(folder, made).c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+            if (dfd >= 0) {
+                (void)platform::sync_fd_data(dfd);
+                ::close(dfd);
+            }
             trash::Receipt receipt;
             std::string error;
             if (trash::put(src, receipt, error, &src_id))

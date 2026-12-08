@@ -85,6 +85,7 @@ add_library(flo-core STATIC
   src/core/tree_size.cpp
   src/core/undo.cpp
   src/core/uri.cpp
+  src/core/ws_discovery.cpp
   src/core/xdg.cpp
   ${FLO_PLATFORM_CORE_SOURCES}
 )

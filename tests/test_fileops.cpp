@@ -10,6 +10,7 @@
 #include "core/fsutil.h"
 #include "platform/platform.h"
 #include "core/trash.h"
+#include "core/tree_size.h"
 #include "core/undo.h"
 #include "core/xdg.h"
 
@@ -545,4 +546,34 @@ TEST(file_ops_multipart_progress_and_resume) {
     CHECK(!exists_nofollow(path_join(dst2, "FolderA (copy)")));
     CHECK(!exists_nofollow(path_join(dst2, "FolderA/one (copy).bin")));
     CHECK_EQ(read_file(path_join(dst2, "FolderA/two.bin")).size(), big.size());
+}
+
+TEST(storage_kind_and_parallel_tree_size) {
+    CHECK(platform::parse_rotational_flag("0\n") == platform::StorageKind::SolidState);
+    CHECK(platform::parse_rotational_flag("1\n") == platform::StorageKind::Spinning);
+    CHECK(platform::parse_rotational_flag(" \t0 ") == platform::StorageKind::SolidState);
+    CHECK(platform::parse_rotational_flag("") == platform::StorageKind::Unknown);
+    CHECK(platform::parse_rotational_flag("invalid") == platform::StorageKind::Unknown);
+
+    const std::string dir = private_dir("parallel-tree-size");
+    for (int i = 0; i < 6; ++i) {
+        const std::string sub = path_join(dir, "sub" + std::to_string(i));
+        CHECK(make_dirs(path_join(sub, "deep"), 0755));
+        write_file(path_join(sub, "a.txt"), "hello");
+        write_file(path_join(sub, "deep/b.txt"), "world!");
+    }
+    // Symlink inside the fixture must not be followed into a loop.
+    CHECK(::symlink(dir.c_str(), path_join(dir, "loop").c_str()) == 0);
+
+    std::atomic<bool> cancel{false};
+    const TreeSize ts = tree_size(dir, cancel);
+    CHECK(ts.complete);
+    CHECK_EQ(ts.folders, uint64_t(12)); // 6 sub* + 6 deep
+    CHECK_EQ(ts.files, uint64_t(13));   // 12 regular files + 1 symlink
+    CHECK(ts.bytes >= uint64_t(6 * (5 + 6)));
+
+    // Cancellation stops cleanly and marks incomplete.
+    std::atomic<bool> cancelled{true};
+    const TreeSize stopped = tree_size(dir, cancelled);
+    CHECK(!stopped.complete);
 }

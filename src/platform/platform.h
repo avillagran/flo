@@ -59,11 +59,49 @@ int rename_noreplace(int old_dirfd, const char *old_name, int new_dirfd, const c
 // Fast in-kernel file copy (copy_file_range on Linux; ENOSYS on macOS).
 ssize_t copy_file_fast(int src_fd, int dst_fd, std::size_t max_bytes);
 
+// Copy-on-write clone of a regular file (ioctl FICLONE on Linux Btrfs/XFS;
+// returns false when unsupported or cross-filesystem).
+bool clone_file_fd(int src_fd, int dst_fd);
+
+// Copy-on-write clone creating a new regular file at `dst` without following
+// symlinks (clonefile on macOS APFS; returns false on Linux or unsupported FS).
+bool clone_file_path(const std::string &src, const std::string &dst);
+
+// Adaptive writeback pacing profile for a destination file descriptor.
+// `pace_limit == 0` means an unpaced local internal disk.
+struct WritebackProfile {
+    std::size_t pace_limit = 0;
+    bool is_fuse = false;
+};
+WritebackProfile writeback_profile_fd(int fd);
+
+// Flushes written data for range `[offset, offset + len)` on paced targets
+// (sync_file_range on Linux block devices, fdatasync on Linux FUSE, fsync on macOS).
+int flush_file_range(int fd, uint64_t offset, uint64_t len, bool is_fuse);
+
+// Flushes file data to storage (fdatasync on Linux, fsync on macOS).
+int sync_fd_data(int fd);
+
+// Storage hardware class for choosing tree-walk concurrency.
+enum class StorageKind : uint8_t { Unknown, SolidState, Spinning };
+StorageKind parse_rotational_flag(const std::string &text);
+StorageKind storage_kind(const std::string &path);
+
+// Async-signal-safe: arranges for a forked child to terminate if `expected_parent`
+// dies (PR_SET_PDEATHSIG on Linux; no-op on macOS where pipe EOF notifies the child).
+void set_child_death_signal(pid_t expected_parent);
+
+// Hardens a worker process (flo-thumbnailer) with lower priority, rlimits,
+// parent-death signal, and rotating CPU affinity so decoder thread pools stay
+// within their memory budget. Zero means leave that limit unchanged.
+void harden_worker_process(uint64_t mem_bytes, uint64_t file_bytes, unsigned cpu_seconds,
+                           unsigned max_cpus, unsigned worker_slot);
+
 // Current OS mount table rows.
 std::vector<MountInfo> read_os_mountinfo();
 
-// True if `fd` resides on a remote or FUSE filesystem where reading file
-// contents is slow.
+// True if `fd` resides on a remote or non-block FUSE filesystem where reading
+// file contents is slow.
 bool is_remote_fd(int fd);
 
 // Reads the creation/birth time of `path` (without following a final symlink)

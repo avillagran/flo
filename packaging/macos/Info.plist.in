@@ -8,6 +8,8 @@
     <string>Flo</string>
     <key>CFBundleExecutable</key>
     <string>flo</string>
+    <key>CFBundleIconFile</key>
+    <string>Flo</string>
     <key>CFBundleIdentifier</key>
     <string>io.github.avillagran.Flo</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -21,7 +23,7 @@
     <key>CFBundleVersion</key>
     <string>@PROJECT_VERSION@</string>
     <key>LSMinimumSystemVersion</key>
-    <string>11.0</string>
+    <string>@FLO_MACOS_MIN_VERSION@</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSPrincipalClass</key>

@@ -54,6 +54,8 @@ private:
         std::string key;
         Fl_RGB_Image *img = nullptr;
         std::size_t bytes = 0;
+        double last_used_ms = 0;
+        bool is_preview = false;
     };
     struct Pending {
         uint64_t ticket = 0;
@@ -63,7 +65,7 @@ private:
     static std::string source_key(const std::string &path, const Entry &e, int request_px);
     void arrived(const std::string &skey, const ThumbnailResult &r);
     Fl_RGB_Image *decode_scaled(const std::string &png, int pw, int ph, bool crop) const;
-    void insert(const std::string &key, Fl_RGB_Image *img);
+    void insert(const std::string &key, Fl_RGB_Image *img, bool is_preview);
     void sweep();
     static void sweep_cb(void *);
 

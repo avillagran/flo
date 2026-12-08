@@ -4,6 +4,7 @@
 
 #include "core/network.h"
 #include "core/server_scan.h"
+#include "core/ws_discovery.h"
 
 using namespace flo;
 
@@ -66,4 +67,42 @@ TEST(server_scan_remembers_recent_servers) {
     CHECK_EQ(r.size(), size_t(8));
     remember_server(r, "smb://x/\nevil");
     CHECK_EQ(r[0], std::string("smb://h19/"));
+}
+
+TEST(server_scan_ws_discovery_probe_and_response) {
+    const std::string probe = build_ws_discovery_probe("12345678-1234-4123-8123-123456789abc");
+    CHECK(probe.find("urn:uuid:12345678-1234-4123-8123-123456789abc") != std::string::npos);
+    CHECK(probe.find("wsdp:Device pub:Computer") != std::string::npos);
+
+    const std::string xml =
+        "<soap:Envelope xmlns:soap=\"http://www.w3.org/2003/05/soap-envelope\" "
+        "xmlns:wsd=\"http://schemas.xmlsoap.org/ws/2005/04/discovery\" "
+        "xmlns:pub=\"http://schemas.microsoft.com/windows/pub/2012/04\">"
+        "<soap:Body><wsd:ProbeMatches>"
+        "<wsd:ProbeMatch>"
+        "<wsd:Types>wsdp:Device pub:Computer</wsd:Types>"
+        "<wsd:XAddrs>http://[fe80::1]:5357/abc http://192.168.1.42:5357/abc</wsd:XAddrs>"
+        "<pub:Computer>STUDIO-PC/Workgroup:WORKGROUP</pub:Computer>"
+        "</wsd:ProbeMatch>"
+        "<wsd:ProbeMatch>"
+        "<wsd:Types>wsdp:Device</wsd:Types>"
+        "<wsd:XAddrs>http://nas.local:5357/ws</wsd:XAddrs>"
+        "</wsd:ProbeMatch>"
+        "<wsd:ProbeMatch>"
+        "<wsd:Types>wsdp:Printer</wsd:Types>"
+        "<wsd:XAddrs>http://192.168.1.99:5357/prt</wsd:XAddrs>"
+        "</wsd:ProbeMatch>"
+        "</wsd:ProbeMatches></soap:Body></soap:Envelope>";
+
+    const auto found = parse_ws_discovery_response(xml, "192.168.1.42");
+    CHECK_EQ(found.size(), size_t(2));
+    CHECK_EQ(found[0].name, std::string("STUDIO-PC"));
+    CHECK_EQ(found[0].protocol, std::string("SMB"));
+    CHECK_EQ(found[0].uri, std::string("smb://192.168.1.42/"));
+    CHECK_EQ(found[1].name, std::string("nas.local"));
+    CHECK_EQ(found[1].uri, std::string("smb://nas.local/"));
+    for (const auto &s : found) {
+        NetworkLocation loc;
+        CHECK_EQ(parse_network_uri(s.uri, loc), std::string());
+    }
 }

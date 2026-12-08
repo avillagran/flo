@@ -60,6 +60,7 @@ struct ThumbnailService::Impl {
     platform::WakeFd wake_fd;
     std::thread thread;
     std::vector<Worker> workers;
+    unsigned next_worker_slot = 0;
     ThumbnailerRegistry registry;
     bool registry_loaded = false;
 
@@ -135,6 +136,7 @@ struct ThumbnailService::Impl {
         std::vector<std::string> env;
         if (cache.root() != ThumbnailCache::default_root())
             env.push_back("FLO_THUMBNAIL_CACHE=" + cache.root());
+        env.push_back("FLO_THUMB_WORKER_SLOT=" + std::to_string(next_worker_slot++));
         return spawn_pipe_child({worker_path()}, limits, w.child, env);
     }
 

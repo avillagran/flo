@@ -10,6 +10,7 @@
 
 #include "core/process.h"
 #include "core/thumbnail_protocol.h"
+#include "platform/platform.h"
 #include "thumbnailer/generate.h"
 
 #include <csignal>
@@ -18,19 +19,16 @@
 #include <cstring>
 #include <string>
 
-#include <sys/resource.h>
-
 using namespace flo;
 
-static void limit_self() {
-    // Soft limits only, so external thumbnailers can be given their own.
-    rlimit r;
-    if (::getrlimit(RLIMIT_AS, &r) == 0) {
-        r.rlim_cur = std::min<rlim_t>(r.rlim_max, 1ull << 30);
-        ::setrlimit(RLIMIT_AS, &r);
-    }
-    r.rlim_cur = r.rlim_max = 0;
-    ::setrlimit(RLIMIT_CORE, &r);
+static void limit_self(bool once_mode) {
+    unsigned slot = 0;
+    if (const char *s = std::getenv("FLO_THUMB_WORKER_SLOT"))
+        slot = static_cast<unsigned>(std::strtoul(s, nullptr, 10));
+    constexpr uint64_t kMemLimit = 768ull << 20;
+    constexpr uint64_t kFileLimit = 64ull << 20;
+    const unsigned cpu_seconds = once_mode ? 15u : 0u;
+    platform::harden_worker_process(kMemLimit, kFileLimit, cpu_seconds, 2u, slot);
 }
 
 static thumb::Generator make_generator() {
@@ -43,7 +41,8 @@ static thumb::Generator make_generator() {
 
 int main(int argc, char **argv) {
     std::signal(SIGPIPE, SIG_IGN);
-    limit_self();
+    const bool once_mode = (argc >= 2 && std::strcmp(argv[1], "--once") == 0);
+    limit_self(once_mode);
     thumb::Generator gen = make_generator();
 
     if (argc >= 2 && std::strcmp(argv[1], "--once") == 0) {

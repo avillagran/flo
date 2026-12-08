@@ -2,6 +2,7 @@
 
 #include "core/fsutil.h"
 #include "core/process.h"
+#include "core/ws_discovery.h"
 #include "core/xdg.h"
 
 #include <algorithm>
@@ -245,6 +246,7 @@ bool ServerScan::start(std::function<void(std::vector<FoundServer>)> done) {
         // Test runs read fixtures instead of the network.
         const std::string fake_avahi = xdg::test_hook("FLO_TEST_AVAHI");
         const std::string fake_gio = xdg::test_hook("FLO_TEST_GIO_NETWORK");
+        const std::string fake_wsd = xdg::test_hook("FLO_TEST_WSD");
         if (!fake_gio.empty()) {
             std::string t;
             if (read_file_capped(fake_gio, 1 << 20, t))
@@ -273,6 +275,13 @@ bool ServerScan::start(std::function<void(std::vector<FoundServer>)> done) {
                 if (r.started)
                     merge_servers(found, parse_avahi(r.out)); // a timeout still leaves what it printed
             }
+        }
+        if (!fake_wsd.empty()) {
+            std::string t;
+            if (read_file_capped(fake_wsd, 1 << 20, t))
+                merge_servers(found, parse_ws_discovery_response(t, "192.0.2.10"));
+        } else if (fake_avahi.empty() && fake_gio.empty() && !token.cancelled()) {
+            merge_servers(found, discover_ws_servers(1200, &token));
         }
         if (fake_avahi.empty() && !token.cancelled() && !xdg::find_program("smbclient").empty()) {
             std::vector<FoundServer> shares;

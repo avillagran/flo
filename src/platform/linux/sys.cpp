@@ -4,8 +4,11 @@
 
 #include <gio/gio.h>
 
+#include <algorithm>
+#include <array>
 #include <cerrno>
 #include <climits>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -18,11 +21,16 @@
 #if defined(__GLIBC__)
 #include <malloc.h>
 #endif
+#include <sched.h>
 #include <sys/eventfd.h>
+#include <sys/ioctl.h>
+#include <sys/prctl.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/statfs.h>
 #include <sys/syscall.h>
+#include <sys/sysmacros.h>
 #include <unistd.h>
 
 #ifndef SYS_fchmodat2
@@ -126,6 +134,192 @@ ssize_t copy_file_fast(int src_fd, int dst_fd, std::size_t max_bytes) {
     return ::copy_file_range(src_fd, nullptr, dst_fd, nullptr, max_bytes, 0);
 }
 
+bool clone_file_fd(int src_fd, int dst_fd) {
+#ifdef FICLONE
+    return ::ioctl(dst_fd, FICLONE, src_fd) == 0;
+#else
+    (void)src_fd;
+    (void)dst_fd;
+    return false;
+#endif
+}
+
+bool clone_file_path(const std::string &, const std::string &) { return false; }
+
+namespace {
+
+std::string read_sysfs_small(const std::string &path) {
+    const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return {};
+    char buf[64];
+    const ssize_t n = ::read(fd, buf, sizeof buf - 1);
+    ::close(fd);
+    if (n <= 0)
+        return {};
+    buf[n] = '\0';
+    return std::string(buf);
+}
+
+std::string sysfs_block_attr(dev_t dev, const char *attr) {
+    const unsigned maj = major(dev);
+    const unsigned min = minor(dev);
+    if (maj == 0)
+        return {};
+    const std::string base = "/sys/dev/block/" + std::to_string(maj) + ":" + std::to_string(min);
+    std::string val = read_sysfs_small(base + "/" + attr);
+    if (!val.empty())
+        return val;
+    // Partitions expose removable/queue attributes on their parent whole disk.
+    return read_sysfs_small(base + "/../" + attr);
+}
+
+bool is_removable_block_dev(dev_t dev) {
+    const std::string val = sysfs_block_attr(dev, "removable");
+    return !val.empty() && val[0] == '1';
+}
+
+} // namespace
+
+WritebackProfile writeback_profile_fd(int fd) {
+    WritebackProfile out;
+    struct statfs sf{};
+    if (::fstatfs(fd, &sf) != 0)
+        return out;
+    struct stat st{};
+    const bool have_stat = (::fstat(fd, &st) == 0);
+    constexpr std::size_t kDefaultPace = 16u << 20;
+    constexpr std::size_t kSmbPace = 128u << 20;
+    switch (static_cast<unsigned long>(sf.f_type)) {
+    case 0xFF534D42UL: // CIFS
+    case 0xFE534D42UL: // SMB2
+    case 0x517BUL:     // SMB
+        out.pace_limit = kSmbPace;
+        return out;
+    case 0x65735546UL: // FUSE
+        if (!have_stat || major(st.st_dev) == 0) {
+            out.pace_limit = kDefaultPace;
+            out.is_fuse = true;
+            return out;
+        }
+        break;
+    case 0x6969UL:     // NFS
+    case 0x01021997UL: // 9p
+    case 0x73757245UL: // Coda
+    case 0x5346414FUL: // AFS
+    case 0x00C36400UL: // Ceph
+        out.pace_limit = kDefaultPace;
+        return out;
+    default:
+        break;
+    }
+    if (have_stat && is_removable_block_dev(st.st_dev))
+        out.pace_limit = kDefaultPace;
+    return out;
+}
+
+int flush_file_range(int fd, uint64_t offset, uint64_t len, bool is_fuse) {
+    if (is_fuse)
+        return ::fdatasync(fd);
+    return ::sync_file_range(fd, static_cast<off_t>(offset), static_cast<off_t>(len),
+                             SYNC_FILE_RANGE_WAIT_BEFORE | SYNC_FILE_RANGE_WRITE);
+}
+
+int sync_fd_data(int fd) { return ::fdatasync(fd); }
+
+StorageKind parse_rotational_flag(const std::string &text) {
+    for (char c : text) {
+        if (c == '0')
+            return StorageKind::SolidState;
+        if (c == '1')
+            return StorageKind::Spinning;
+        if (c != ' ' && c != '\t' && c != '\n' && c != '\r')
+            break;
+    }
+    return StorageKind::Unknown;
+}
+
+StorageKind storage_kind(const std::string &path) {
+    const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+    if (fd < 0)
+        return StorageKind::Unknown;
+    const bool remote = is_remote_fd(fd);
+    struct stat st{};
+    const bool ok = (::fstat(fd, &st) == 0);
+    ::close(fd);
+    if (remote || !ok)
+        return StorageKind::Unknown;
+    dev_t dev = st.st_dev;
+    // Btrfs and similar multi-device filesystems report major(st_dev) == 0;
+    // resolve the backing block device from mountinfo when available.
+    if (major(dev) == 0) {
+        const auto mounts = read_os_mountinfo();
+        const MountInfo *best = nullptr;
+        for (const auto &m : mounts) {
+            if (path == m.root_path || path_inside(path, m.root_path)) {
+                if (!best || m.root_path.size() > best->root_path.size())
+                    best = &m;
+            }
+        }
+        if (best && best->source.compare(0, 5, "/dev/") == 0) {
+            struct stat dst{};
+            if (::stat(best->source.c_str(), &dst) == 0 && S_ISBLK(dst.st_mode))
+                dev = dst.st_rdev;
+        }
+    }
+    return parse_rotational_flag(sysfs_block_attr(dev, "queue/rotational"));
+}
+
+void set_child_death_signal(pid_t expected_parent) {
+    (void)::prctl(PR_SET_PDEATHSIG, SIGKILL);
+    if (::getppid() != expected_parent)
+        ::_exit(1);
+}
+
+void harden_worker_process(uint64_t mem_bytes, uint64_t file_bytes, unsigned cpu_seconds,
+                           unsigned max_cpus, unsigned worker_slot) {
+    (void)::prctl(PR_SET_PDEATHSIG, SIGKILL);
+    errno = 0;
+    const int ignored_nice = ::nice(10);
+    (void)ignored_nice;
+
+    if (max_cpus > 0) {
+        cpu_set_t available, selected;
+        CPU_ZERO(&available);
+        if (::sched_getaffinity(0, sizeof available, &available) == 0) {
+            std::array<int, CPU_SETSIZE> cpus{};
+            unsigned total = 0;
+            for (int cpu = 0; cpu < CPU_SETSIZE; ++cpu) {
+                if (CPU_ISSET(cpu, &available))
+                    cpus[total++] = cpu;
+            }
+            if (total > max_cpus) {
+                CPU_ZERO(&selected);
+                const unsigned first = worker_slot * max_cpus;
+                for (unsigned i = 0; i < max_cpus; ++i)
+                    CPU_SET(cpus[(first + i) % total], &selected);
+                (void)::sched_setaffinity(0, sizeof selected, &selected);
+            }
+        }
+    }
+
+    rlimit r{};
+    r.rlim_cur = r.rlim_max = 0;
+    ::setrlimit(RLIMIT_CORE, &r);
+    if (mem_bytes > 0 && ::getrlimit(RLIMIT_AS, &r) == 0) {
+        r.rlim_cur = std::min<rlim_t>(r.rlim_max, static_cast<rlim_t>(mem_bytes));
+        ::setrlimit(RLIMIT_AS, &r);
+    }
+    if (file_bytes > 0 && ::getrlimit(RLIMIT_FSIZE, &r) == 0) {
+        r.rlim_cur = std::min<rlim_t>(r.rlim_max, static_cast<rlim_t>(file_bytes));
+        ::setrlimit(RLIMIT_FSIZE, &r);
+    }
+    if (cpu_seconds > 0 && ::getrlimit(RLIMIT_CPU, &r) == 0) {
+        r.rlim_cur = std::min<rlim_t>(r.rlim_max, static_cast<rlim_t>(cpu_seconds));
+        ::setrlimit(RLIMIT_CPU, &r);
+    }
+}
+
 std::vector<MountInfo> read_os_mountinfo() {
     // /proc files report size 0; read in a loop instead of read_file_capped.
     FILE *f = std::fopen("/proc/self/mountinfo", "re");
@@ -145,7 +339,12 @@ bool is_remote_fd(int fd) {
     if (::fstatfs(fd, &sf) != 0)
         return false;
     switch (static_cast<unsigned long>(sf.f_type)) {
-    case 0x65735546UL: // FUSE
+    case 0x65735546UL: { // FUSE: remote only when not backed by a real block device
+        struct stat st{};
+        if (::fstat(fd, &st) != 0)
+            return true;
+        return major(st.st_dev) == 0;
+    }
     case 0x6969UL:     // NFS
     case 0xFF534D42UL: // CIFS
     case 0xFE534D42UL: // SMB2

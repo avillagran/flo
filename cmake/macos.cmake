@@ -159,13 +159,18 @@ function(flo_platform_post_build)
   if(NOT FLO_BUILD_GUI)
     return()
   endif()
+  if(CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(FLO_MACOS_MIN_VERSION "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+  else()
+    set(FLO_MACOS_MIN_VERSION "14.0")
+  endif()
   set(_plist_in "${CMAKE_SOURCE_DIR}/packaging/macos/Info.plist.in")
   set(_plist_gen "${CMAKE_BINARY_DIR}/macos/Info.plist")
   configure_file("${_plist_in}" "${_plist_gen}" @ONLY)
   set(_bundle "${CMAKE_BINARY_DIR}/Flo.app")
   add_custom_target(flo-app ALL
     DEPENDS flo flo-thumbnailer "${_plist_gen}"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${_bundle}/Contents/MacOS"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${_bundle}/Contents/MacOS" "${_bundle}/Contents/Resources"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_plist_gen}" "${_bundle}/Contents/Info.plist"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:flo>" "${_bundle}/Contents/MacOS/flo"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:flo-thumbnailer>" "${_bundle}/Contents/MacOS/flo-thumbnailer"

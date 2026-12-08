@@ -286,9 +286,12 @@ bool spawn_pipe_child(const std::vector<std::string> &argv, const ProcessLimits 
     int sv[2];
     if (platform::make_socketpair_cloexec(sv) != 0)
         return false;
+    const pid_t parent_pid = ::getpid();
     const pid_t pid = ::fork();
-    if (pid == 0)
+    if (pid == 0) {
+        platform::set_child_death_signal(parent_pid);
         child_exec(p, limits, sv[1], sv[1], -1, nullptr, -1);
+    }
     ::close(sv[1]);
     if (pid < 0) {
         ::close(sv[0]);
