@@ -2,6 +2,7 @@
 """Unit tests for flo-plugin-gdrive using a fake rclone shim in a temp sandbox."""
 import json
 import os
+import platform
 import stat
 import subprocess
 import tempfile
@@ -45,8 +46,9 @@ if "--config" in args:
 if "config" in args and "create" in args:
     conf.parent.mkdir(parents=True, exist_ok=True)
     conf.write_text("[flo-gdrive]\\ntype = drive\\ntoken = fake\\n")
-elif "mount" in args:
-    mp = Path(args[args.index("mount") + 2])
+elif "mount" in args or "nfsmount" in args:
+    sub = "nfsmount" if "nfsmount" in args else "mount"
+    mp = Path(args[args.index(sub) + 2])
     mp.mkdir(parents=True, exist_ok=True)
     (mp / ".flo-fake-mounted").write_text("ok")
 sys.exit(0)
@@ -104,7 +106,12 @@ sys.exit(0)
         st = json.loads(out)
         assert len(st["items"]) == 1
         sync_id = st["items"][0]["actions"][0]["payload"]["sync_id"]
-        assert (root / f"config/systemd/user/flo-plugin-gdrive-sync-{sync_id}.timer").exists()
+        is_macos = platform.system() == "Darwin"
+        if is_macos:
+            timer_file = root / f"home/Library/LaunchAgents/io.github.avillagran.flo.gdrive-sync.{sync_id}.plist"
+        else:
+            timer_file = root / f"config/systemd/user/flo-plugin-gdrive-sync-{sync_id}.timer"
+        assert timer_file.exists(), f"missing timer file: {timer_file}"
 
         # 5. Sync now (first run passes --resync, second run omits --resync)
         rc, out, _ = run_plugin(["action", "sync_now"], env, {"sync_id": sync_id})
@@ -120,7 +127,7 @@ sys.exit(0)
         # 6. Remove sync -> removes timer
         rc, out, _ = run_plugin(["action", "remove_sync"], env, {"sync_id": sync_id})
         assert rc == 0 and json.loads(out)["ok"] is True
-        assert not (root / f"config/systemd/user/flo-plugin-gdrive-sync-{sync_id}.timer").exists()
+        assert not timer_file.exists()
 
         # 7. Sign out -> unmounts and deletes rclone.conf
         rc, out, _ = run_plugin(["action", "sign_out"], env, {})

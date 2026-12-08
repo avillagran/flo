@@ -6,12 +6,14 @@ Keeps Google Drive OAuth2 tokens isolated inside $XDG_CONFIG_HOME/flo/plugins/gd
 Zero bytes added to the flo binary; uses system rclone (MIT).
 """
 
+from __future__ import annotations
+
 import configparser
+import html
 import http.server
 import json
 import os
 import platform
-import plistlib
 import re
 import secrets
 import shutil
@@ -311,14 +313,25 @@ def install_timer(sync_rule: dict) -> str:
         ldir.mkdir(parents=True, exist_ok=True)
         label = launchd_label(sync_rule["id"])
         plist_path = ldir / f"{label}.plist"
-        plist_obj = {
-            "Label": label,
-            "ProgramArguments": [script_path, "run-sync", sync_rule["id"]],
-            "StartInterval": secs,
-            "RunAtLoad": False,
-        }
-        with open(plist_path, "wb") as fh:
-            plistlib.dump(plist_obj, fh)
+        plist_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+            '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+            '<plist version="1.0">\n'
+            '<dict>\n'
+            f'  <key>Label</key><string>{html.escape(label)}</string>\n'
+            '  <key>ProgramArguments</key>\n'
+            '  <array>\n'
+            f'    <string>{html.escape(script_path)}</string>\n'
+            '    <string>run-sync</string>\n'
+            f'    <string>{html.escape(str(sync_rule["id"]))}</string>\n'
+            '  </array>\n'
+            f'  <key>StartInterval</key><integer>{int(secs)}</integer>\n'
+            '  <key>RunAtLoad</key><false/>\n'
+            '</dict>\n'
+            '</plist>\n'
+        )
+        plist_path.write_text(plist_xml, encoding="utf-8")
         if shutil.which("launchctl") and os.environ.get("FLO_GDRIVE_SKIP_SYSTEMCTL") != "1":
             uid = os.getuid()
             r = subprocess.run(["launchctl", "bootstrap", f"gui/{uid}", str(plist_path)],
