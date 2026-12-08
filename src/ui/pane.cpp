@@ -394,10 +394,6 @@ void Pane::navigate(const std::string &path, const std::string &select, bool his
     if (path.empty())
         return;
     std::string p = is_virtual_folder(path) ? path : clean_path(path);
-    if (!is_virtual_folder(p) && !is_dir(p)) {
-        show_message(fo::i18n::arg(fo::tr("%1 can't be opened."), quoted(tilde(p))));
-        return;
-    }
     if (history && !folder_.empty() && p != folder_) {
         back_.push_back(folder_);
         if (back_.size() > 100)
@@ -444,9 +440,9 @@ void Pane::navigate(const std::string &path, const std::string &select, bool his
             files()->set_current(at, true);
     }
     build_crumbs();
+    unwatch();
     after_folder_change();
     list_now(false);
-    watch();
 }
 
 void Pane::after_folder_change() {
@@ -692,6 +688,8 @@ void Pane::landed(ListingPtr l, bool keep) {
     if (l->complete) {
         keep_paths_.clear();
         keep_current_.clear();
+        if (l->error.empty())
+            watch();
         count_folders();
         request_sizes();
         App::get().trim_soon();
@@ -772,18 +770,35 @@ void Pane::count_folders() {
 
 void Pane::watch() {
     unwatch();
-    auto again = [this] {
-        if (!query_.empty())
+    const uint64_t gen = ++watch_gen_;
+    auto weak = alive_.weak();
+    const bool recents = in_recents();
+    const std::string target = recents ? recents::xbel_path() : folder_;
+    if (target.empty())
+        return;
+    auto again = [this, weak] {
+        if (weak.expired() || !query_.empty())
             return;
         reload(true);
     };
-    if (in_recents())
-        watch_id_ = App::get().watcher().watch_file(recents::xbel_path(), again);
-    else
-        watch_id_ = App::get().watcher().watch_folder(folder_, again);
+    auto id_out = std::make_shared<int>(0);
+    fo::tasks::run(
+        [recents, target, again, id_out] {
+            *id_out = recents ? App::get().watcher().watch_file(target, again)
+                              : App::get().watcher().watch_folder(target, again);
+        },
+        [this, weak, gen, id_out] {
+            if (weak.expired() || gen != watch_gen_) {
+                if (*id_out)
+                    App::get().watcher().unwatch(*id_out);
+                return;
+            }
+            watch_id_ = *id_out;
+        });
 }
 
 void Pane::unwatch() {
+    ++watch_gen_;
     if (watch_id_)
         App::get().watcher().unwatch(watch_id_);
     watch_id_ = 0;
@@ -797,6 +812,8 @@ void Pane::reload(bool keep) {
             keep_paths_.push_back(model_.path(i));
         keep_current_ = model_.path(v->current());
     }
+    model_.loading = true;
+    files()->redraw();
     list_now(keep);
 }
 

@@ -245,6 +245,8 @@ MainWindow::MainWindow(int W, int H, const std::string &folder, const std::strin
 }
 
 MainWindow::~MainWindow() {
+    if (alive_)
+        *alive_ = false;
     Fl::remove_timeout(nullptr, this);
     Fl::remove_timeout(pss_tick, this);
     // Panes go first, while the header and inspector they talk to exist.
@@ -275,11 +277,11 @@ Pane *MainWindow::make_pane(const std::string &folder, int view) {
 }
 
 void MainWindow::build_header() {
-    nav_ = new fo::ToolBar(12, 13, 102, 32);
+    nav_ = new fo::ToolBar(12, 13, 138, 32);
     nav_->plain(true);
     nav_->metrics(30, 6);
-    crumbs_ = new fo::Breadcrumbs(136, 12, 300, 34);
-    field_ = new fo::TextField(124, 10, 300, 38);
+    crumbs_ = new fo::Breadcrumbs(172, 12, 300, 34);
+    field_ = new fo::TextField(160, 10, 300, 38);
     field_->hide();
     field_ok_ = new fo::IconButton(0, 10, 36, 36, "check", nullptr);
     field_cancel_ = new fo::IconButton(0, 10, 36, 36, "x", nullptr);
@@ -621,12 +623,12 @@ void MainWindow::layout() {
         if (p != main)
             p->resize(cx, kTop, cw, body);
 
-    // The header (toolbar.rs): back/forward/up, the address, the controls.
-    nav_->resize(12, 13, 102, 32);
+    // The header (toolbar.rs): back/forward/up/refresh, the address, the controls.
+    nav_->resize(12, 13, 138, 32);
     if (field_mode_ == Field::Path) {
         tools_->hide();
         crumbs_->hide();
-        field_->resize(124, 10, std::max(1, W - 228), 38);
+        field_->resize(160, 10, std::max(1, W - 264), 38);
         address_w_ = field_->w();
         field_->show();
         field_ok_->resize(W - 84, 10, 36, 36);
@@ -639,22 +641,22 @@ void MainWindow::layout() {
         tools_->show();
         // Files' header from the right: the buttons take what the path
         // chips leave above kCrumbsMin; the rest fold into one button.
-        tools_->fit_width(std::max(36, W - 174 - kCrumbsMin));
+        tools_->fit_width(std::max(36, W - 210 - kCrumbsMin));
         bool only_views = tools_->overflowing();
         for (int i : tools_->fold().folded)
             only_views = only_views && tools_->items()[size_t(i)].group == 1;
         tools_->overflow_label(only_views ? fo::tr("Views") : std::string());
         int pw = tools_->preferred_width();
         tools_->resize(W - 12 - pw, 10, pw, 36);
-        int omni_w = std::max(1, W - 12 - pw - 14 - 132);
+        int omni_w = std::max(1, W - 12 - pw - 14 - 168);
         address_w_ = omni_w;
         if (field_mode_ == Field::Filter || field_mode_ == Field::Search) {
             crumbs_->hide();
-            field_->resize(124, 10, omni_w, 38);
+            field_->resize(160, 10, omni_w, 38);
             field_->show();
         } else {
             field_->hide();
-            crumbs_->resize(136, 12, std::max(1, omni_w - 24), 34);
+            crumbs_->resize(172, 12, std::max(1, omni_w - 24), 34);
             crumbs_->show();
         }
     }
@@ -769,6 +771,13 @@ void MainWindow::update_header() {
         {"arrow-left", fo::tr("Back"), key(Cmd::Back), false, p->can_back(), [this] { active_pane()->back(); }},
         {"arrow-right", fo::tr("Forward"), key(Cmd::Forward), false, p->can_forward(), [this] { active_pane()->forward(); }},
         {"chevron-up", fo::tr("Up"), key(Cmd::Parent), false, p->can_go_up(), [this] { active_pane()->go_up(); }},
+        {"refresh", fo::tr("Reload"), key(Cmd::Refresh), false, true,
+         [this] {
+             Pane *ap = active_pane();
+             ap->reload(true);
+             refresh_fs_summary(is_virtual_folder(ap->folder()) ? xdg::home() : ap->folder(), true);
+             App::get().refresh_places();
+         }},
     });
     using V = Pane::View;
     auto view = [this](V v) {
@@ -854,6 +863,27 @@ void MainWindow::sizes_changed() {
     details_->show_from(active_pane());
 }
 
+void MainWindow::refresh_fs_summary(const std::string &folder, bool force) {
+    if (!force && folder == fs_folder_) {
+        status_->right(fs_text_);
+        return;
+    }
+    fs_folder_ = folder;
+    fs_text_.clear();
+    status_->right("");
+    const uint64_t gen = ++fs_gen_;
+    auto alive = alive_;
+    auto out = std::make_shared<std::string>();
+    fo::tasks::run(
+        [folder, out] { *out = fs_summary(folder); },
+        [this, alive, gen, folder, out] {
+            if (!*alive || gen != fs_gen_ || folder != fs_folder_)
+                return;
+            fs_text_ = *out;
+            status_->right(fs_text_);
+        });
+}
+
 void MainWindow::update_status() {
     Pane *p = active_pane();
     if (!p)
@@ -866,7 +896,7 @@ void MainWindow::update_status() {
         text = fo::i18n::arg(text, k.empty() ? fo::tr("the command palette") : k);
     }
     status_->hint(text);
-    status_->right(fs_summary(is_virtual_folder(p->folder()) ? xdg::home() : p->folder()));
+    refresh_fs_summary(is_virtual_folder(p->folder()) ? xdg::home() : p->folder(), false);
     if (opbar_ && opbar_->visible()) {
         opbar_->space(p->view() == Pane::View::Space && !split());
         opbar_->redraw(); // the buttons follow the selection
@@ -2143,7 +2173,7 @@ void MainWindow::activate_row(const fo::SidebarRow &r) {
         // Already connected: straight to its folder, no new sign-in.
         const GvfsShare *s = share_of_row(id);
         const std::string local = s ? share_local_of(*s, id.substr(6)) : std::string();
-        if (!local.empty() && is_dir(local))
+        if (!local.empty())
             p->navigate(local);
         else
             p->open_uri(id.substr(6));

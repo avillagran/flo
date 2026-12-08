@@ -3,10 +3,11 @@
 #include "core/natural_sort.h"
 #include "platform/platform.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
-#include <algorithm>
 #include <cstring>
+#include <thread>
 
 #include <dirent.h>
 #include <fcntl.h>
@@ -263,7 +264,10 @@ uint64_t Lister::list(const std::string &folder, const ListOptions &options, Cal
                 on_update(l);
         });
     };
-    list_exec_.run([folder, options, token, deliver] {
+    // Run each directory listing on its own detached thread so a slow or
+    // sleeping external/Time Machine drive never blocks navigating elsewhere
+    // or shutting down the window.
+    std::thread([folder, options, token, deliver] {
         if (token.cancelled())
             return;
         Listing result = list_folder(folder, options, &token, [&](const Listing &snap) {
@@ -272,7 +276,7 @@ uint64_t Lister::list(const std::string &folder, const ListOptions &options, Cal
         });
         if (!token.cancelled())
             deliver(std::make_shared<Listing>(std::move(result)));
-    });
+    }).detach();
     return gen;
 }
 

@@ -296,6 +296,7 @@ private:
     Executor recents_exec_;
     AliveGuard alive_;
     int watch_id_ = 0;
+    uint64_t watch_gen_ = 0;
     std::string query_;
     bool searching_ = false;
     bool showing_cached_ = false; // a remembered listing, being re-read

@@ -189,6 +189,7 @@ private:
     void toggle_rail_pin();
     void update_header();
     void update_tabs();
+    void refresh_fs_summary(const std::string &folder, bool force = false);
     void layout();
     static void relayout_frame(void *);
     static void pss_tick(void *);
@@ -213,7 +214,10 @@ private:
 
     fo::ToolBar *nav_ = nullptr, *tools_ = nullptr;
     fo::Breadcrumbs *crumbs_ = nullptr;
-    int address_x_ = 124, address_w_ = 0; // Files' address card (y 10..48)
+    int address_x_ = 160, address_w_ = 0; // Files' address card (y 10..48)
+    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+    std::string fs_folder_, fs_text_;
+    uint64_t fs_gen_ = 0;
     std::optional<PathCompletion> completion_;
     int tip_ = 0, tip_ticks_ = 0; // Files' status tips take turns
     fo::TextField *field_ = nullptr;
