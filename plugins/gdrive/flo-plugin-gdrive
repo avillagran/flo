@@ -167,29 +167,35 @@ def system_drive_remotes() -> list[str]:
     return [sec for sec in cp.sections() if section_has_drive_auth(cp, sec)]
 
 
-def parse_google_oauth_json(raw_text: str) -> tuple[str, str]:
-    """Extract (client_id, client_secret) from a Google Cloud OAuth JSON file."""
+def parse_google_oauth_json_info(raw_text: str) -> tuple[str, str, str]:
+    """Extract (client_id, client_secret, project_id) from a Google Cloud OAuth JSON file."""
     try:
         obj = json.loads(raw_text)
     except Exception:
-        return "", ""
+        return "", "", ""
     if not isinstance(obj, dict):
-        return "", ""
+        return "", "", ""
     block = obj.get("installed") or obj.get("web") or obj
     if not isinstance(block, dict):
-        return "", ""
+        return "", "", ""
     cid = str(block.get("client_id", "")).strip()
     sec = str(block.get("client_secret", "")).strip()
+    pid = str(block.get("project_id", "")).strip()
     if cid and sec and ".apps.googleusercontent.com" in cid:
-        return cid, sec
-    return "", ""
+        return cid, sec, pid
+    return "", "", ""
 
 
-def find_downloaded_oauth_json(since_mtime: float = 0.0) -> tuple[Path | None, str, str]:
+def parse_google_oauth_json(raw_text: str) -> tuple[str, str]:
+    cid, sec, _ = parse_google_oauth_json_info(raw_text)
+    return cid, sec
+
+
+def find_downloaded_oauth_json(since_mtime: float = 0.0) -> tuple[Path | None, str, str, str]:
     """Look in Downloads for the newest Google Cloud Desktop OAuth JSON file."""
     dl = downloads_dir()
     if not dl.is_dir():
-        return None, "", ""
+        return None, "", "", ""
     candidates: list[tuple[float, Path]] = []
     try:
         for entry in dl.iterdir():
@@ -208,16 +214,16 @@ def find_downloaded_oauth_json(since_mtime: float = 0.0) -> tuple[Path | None, s
                 continue
             candidates.append((st.st_mtime, entry))
     except OSError:
-        return None, "", ""
+        return None, "", "", ""
     candidates.sort(key=lambda item: item[0], reverse=True)
     for _, path in candidates:
         try:
-            cid, sec = parse_google_oauth_json(path.read_text(encoding="utf-8", errors="ignore"))
+            cid, sec, pid = parse_google_oauth_json_info(path.read_text(encoding="utf-8", errors="ignore"))
         except OSError:
             continue
         if cid and sec:
-            return path, cid, sec
-    return None, "", ""
+            return path, cid, sec, pid
+    return None, "", "", ""
 
 
 def open_browser_url(url: str) -> None:
@@ -494,7 +500,9 @@ WIZARD_HTML = """<!doctype html>
   .btn { display: inline-block; background: var(--accent); color: #0c1220; font-weight: 600; text-decoration: none; border: 0; border-radius: 8px; padding: 8px 14px; font-size: 0.9rem; cursor: pointer; }
   .btn.secondary { background: #262d3f; color: var(--fg); border: 1px solid var(--line); }
   .btn.ok { background: var(--ok); color: #082012; }
-  .btn:disabled { opacity: 0.55; cursor: wait; }
+  .btn:disabled, .btn.disabled { opacity: 0.42; pointer-events: none; cursor: not-allowed; }
+  .card.locked { opacity: 0.52; }
+  .warn-card { border-color: #f59e0b; background: rgba(245, 158, 11, 0.08); }
   .actions { margin-left: 34px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 22px; text-align: center; transition: border-color .15s, background .15s; cursor: pointer; }
   .drop.over { border-color: var(--accent); background: #1e2638; }
@@ -524,27 +532,40 @@ WIZARD_HTML = """<!doctype html>
     </div>
   </div>
 
-  <div class="card">
-    <div class="step-head"><span class="num">1</span><span class="step-title">Enable Google Drive API</span></div>
-    <p class="step-desc">Click below, choose or create a project (e.g. <code>flo-drive</code>), click <b>Next</b> → <b>Enable</b>.</p>
-    <div class="actions">
-      <a class="btn" target="_blank" rel="noopener" href="https://console.cloud.google.com/flows/enableapi?apiid=drive.googleapis.com">Open Google Drive API →</a>
+  <div class="card warn-card">
+    <div class="step-head"><span class="num" style="background:#78350f;color:#fde68a">1</span><span class="step-title">Create a NEW dedicated Google Cloud project</span></div>
+    <p class="step-desc"><b>Never reuse an existing or published app project.</b> Create a brand-new empty project exclusively for Flo (e.g. <code>flo-drive</code>), copy its exact <b>Project ID</b> shown below the project name, and paste it here to unlock steps 2–4 pinned strictly to that new project:</p>
+    <div class="actions" style="margin-bottom:10px">
+      <a class="btn" target="_blank" rel="noopener" href="https://console.cloud.google.com/projectcreate">Create new project →</a>
+    </div>
+    <div style="margin-left:34px">
+      <input id="project-id" type="text" placeholder="Paste your NEW Project ID here (e.g. flo-drive-48219)" autocomplete="off" spellcheck="false" />
+      <div id="project-hint" style="font-size:0.83rem;color:var(--muted)">Steps 2–4 stay locked until you enter the new Project ID so Flo never opens an existing project.</div>
     </div>
   </div>
 
-  <div class="card">
-    <div class="step-head"><span class="num">2</span><span class="step-title">Allow your Google account</span></div>
-    <p class="step-desc">In <b>Audience</b>, set type to <b>External</b> (Testing mode is fine) and add your Gmail under <b>Test users</b>.</p>
+  <div id="step2" class="card locked">
+    <div class="step-head"><span class="num">2</span><span class="step-title">Enable Google Drive API</span></div>
+    <p class="step-desc">Opens directly inside <code class="pid-label">your new project</code>. Click <b>Enable</b>.</p>
     <div class="actions">
-      <a class="btn secondary" target="_blank" rel="noopener" href="https://console.cloud.google.com/auth/audience">Open Audience settings →</a>
+      <a id="link-api" class="btn secondary disabled" target="_blank" rel="noopener" href="#">Open Google Drive API →</a>
     </div>
   </div>
 
-  <div class="card">
-    <div class="step-head"><span class="num">3</span><span class="step-title">Download your personal Desktop key</span></div>
-    <p class="step-desc">Choose Application type <b>Desktop app</b> → click <b>Create</b> → click <b>Download JSON</b>. Flo is watching <code>Downloads</code> and will pick it up automatically.</p>
+  <div id="step3" class="card locked">
+    <div class="step-head"><span class="num">3</span><span class="step-title">Configure OAuth app &amp; add yourself as Test User</span></div>
+    <p class="step-desc">Opens directly inside <code class="pid-label">your new project</code>. Set App name to <code>Flo</code>, Audience to <b>External</b> (keep this new project in Testing), then add your Gmail under <b>Audience → Test users</b>.</p>
     <div class="actions">
-      <a class="btn secondary" target="_blank" rel="noopener" href="https://console.cloud.google.com/auth/clients/create">Create Desktop Client →</a>
+      <a id="link-auth" class="btn secondary disabled" target="_blank" rel="noopener" href="#">Configure OAuth app →</a>
+      <a id="link-audience" class="btn secondary disabled" target="_blank" rel="noopener" href="#">Add Test User →</a>
+    </div>
+  </div>
+
+  <div id="step4" class="card locked">
+    <div class="step-head"><span class="num">4</span><span class="step-title">Download your personal Desktop key</span></div>
+    <p class="step-desc">Opens directly inside <code class="pid-label">your new project</code>. Pick Application type <b>Desktop app</b> → <b>Create</b> → <b>Download JSON</b>. Flo is watching <code>Downloads</code> and will detect it automatically.</p>
+    <div class="actions">
+      <a id="link-client" class="btn secondary disabled" target="_blank" rel="noopener" href="#">Create Desktop Client →</a>
     </div>
   </div>
 
@@ -581,9 +602,49 @@ const detName = document.getElementById('detected-name');
 const useDetBtn = document.getElementById('use-detected');
 const drop = document.getElementById('dropzone');
 const fileInput = document.getElementById('file-input');
+const pidInput = document.getElementById('project-id');
+const pidHint = document.getElementById('project-hint');
+const lockedCards = [document.getElementById('step2'), document.getElementById('step3'), document.getElementById('step4')];
+const linkApi = document.getElementById('link-api');
+const linkAuth = document.getElementById('link-auth');
+const linkAudience = document.getElementById('link-audience');
+const linkClient = document.getElementById('link-client');
 let busy = false;
 let finished = false;
 let detectedPath = '';
+let activeProjectId = '';
+
+function updateProjectLinks() {
+  const pid = pidInput.value.trim();
+  const valid = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(pid);
+  activeProjectId = valid ? pid : '';
+  document.querySelectorAll('.pid-label').forEach((el) => {
+    el.textContent = valid ? pid : 'your new project';
+  });
+  lockedCards.forEach((c) => c.classList.toggle('locked', !valid));
+  const links = [
+    [linkApi, 'https://console.cloud.google.com/apis/library/drive.googleapis.com?project='],
+    [linkAuth, 'https://console.cloud.google.com/auth/overview/create?project='],
+    [linkAudience, 'https://console.cloud.google.com/auth/audience?project='],
+    [linkClient, 'https://console.cloud.google.com/auth/clients/create?project='],
+  ];
+  links.forEach(([el, base]) => {
+    el.classList.toggle('disabled', !valid);
+    el.href = valid ? base + encodeURIComponent(pid) : '#';
+  });
+  if (!pid) {
+    pidHint.textContent = 'Steps 2–4 stay locked until you enter the new Project ID so Flo never opens an existing project.';
+    pidHint.style.color = 'var(--muted)';
+  } else if (!valid) {
+    pidHint.textContent = 'Project ID must be 6–30 lowercase letters, digits, or hyphens (starts with a letter).';
+    pidHint.style.color = 'var(--err)';
+  } else {
+    pidHint.textContent = 'Locked to project "' + pid + '" — all links below open exclusively inside this project.';
+    pidHint.style.color = 'var(--ok)';
+  }
+}
+pidInput.addEventListener('input', updateProjectLinks);
+updateProjectLinks();
 
 function setStatus(kind, msg) {
   statusEl.className = 'status show ' + kind;
@@ -619,7 +680,7 @@ async function connect(payload) {
   }
 }
 
-useDetBtn.addEventListener('click', () => connect({ use_detected: true }));
+useDetBtn.addEventListener('click', () => connect({ use_detected: true, expected_project_id: activeProjectId }));
 document.getElementById('manual-btn').addEventListener('click', () => {
   connect({ client_id: document.getElementById('cid').value.trim(), client_secret: document.getElementById('csec').value.trim() });
 });
@@ -638,13 +699,13 @@ drop.addEventListener('drop', async (e) => {
   drop.classList.remove('over');
   if (e.dataTransfer.files && e.dataTransfer.files[0]) {
     const text = await e.dataTransfer.files[0].text();
-    connect({ json_text: text });
+    connect({ json_text: text, expected_project_id: activeProjectId });
   }
 });
 fileInput.addEventListener('change', async () => {
   if (fileInput.files && fileInput.files[0]) {
     const text = await fileInput.files[0].text();
-    connect({ json_text: text });
+    connect({ json_text: text, expected_project_id: activeProjectId });
   }
 });
 
@@ -655,7 +716,8 @@ async function poll() {
     const data = await r.json();
     if (data.detected_file && data.detected_file !== detectedPath) {
       detectedPath = data.detected_file;
-      detName.textContent = 'Found ' + data.detected_file + ' in Downloads.';
+      const proj = data.detected_project ? ' (project: ' + data.detected_project + ')' : '';
+      detName.textContent = 'Found ' + data.detected_file + proj + ' in Downloads.';
       detCard.style.display = 'block';
     }
     if (data.done) {
@@ -714,10 +776,11 @@ def run_guided_setup(rclone_bin: str) -> tuple[bool, str, str]:
                 self.wfile.write(raw)
                 return
             if route == "/api/status":
-                found_path, _, _ = find_downloaded_oauth_json()
+                found_path, _, _, found_pid = find_downloaded_oauth_json()
                 with lock:
                     res = {
                         "detected_file": found_path.name if found_path else "",
+                        "detected_project": found_pid,
                         "done": state["done"],
                         "ok": state["ok"],
                     }
@@ -750,14 +813,16 @@ def run_guided_setup(rclone_bin: str) -> tuple[bool, str, str]:
             if route == "/api/connect":
                 cid = ""
                 sec = ""
+                found_pid = ""
+                expected_pid = str(data.get("expected_project_id", "")).strip()
                 use_default = bool(data.get("use_default"))
                 if data.get("use_detected"):
-                    _, cid, sec = find_downloaded_oauth_json()
+                    _, cid, sec, found_pid = find_downloaded_oauth_json()
                     if not (cid and sec):
                         self._send_json(400, {"ok": False, "error": "No valid Google OAuth JSON found in Downloads yet."})
                         return
                 elif data.get("json_text"):
-                    cid, sec = parse_google_oauth_json(str(data["json_text"]))
+                    cid, sec, found_pid = parse_google_oauth_json_info(str(data["json_text"]))
                     if not (cid and sec):
                         self._send_json(400, {"ok": False, "error": "That file is not a valid Google Cloud Desktop OAuth JSON."})
                         return
@@ -767,6 +832,15 @@ def run_guided_setup(rclone_bin: str) -> tuple[bool, str, str]:
                     if not (cid and sec):
                         self._send_json(400, {"ok": False, "error": "Drop the downloaded JSON file or enter both Client ID and Secret."})
                         return
+                if expected_pid and found_pid and expected_pid != found_pid:
+                    self._send_json(400, {
+                        "ok": False,
+                        "error": (
+                            f"That JSON belongs to project '{found_pid}', not '{expected_pid}'. "
+                            "Download the Desktop client JSON from your new project instead."
+                        ),
+                    })
+                    return
                 ok, msg, open_path = perform_rclone_sign_in(
                     rclone_bin, cid, sec, proc_holder=proc_holder, timeout_s=60.0 if use_default else 180.0
                 )
@@ -956,7 +1030,7 @@ def cmd_status() -> int:
     if dep_missing:
         summary = "rclone is required"
     elif not signed:
-        dl_path, _, _ = find_downloaded_oauth_json()
+        dl_path, _, _, _ = find_downloaded_oauth_json()
         summary = f"Not signed in \u00b7 key ready ({dl_path.name})" if dl_path else "Not signed in"
     else:
         n_syncs = len(items)
@@ -988,7 +1062,7 @@ def cmd_action(act: str, payload: dict) -> int:
             print(json.dumps({"ok": False, "error": "Provide both OAuth Client ID and Client Secret, or leave both empty."}))
             return 1
         if not client_id and not use_default:
-            _, dl_cid, dl_sec = find_downloaded_oauth_json()
+            _, dl_cid, dl_sec, _ = find_downloaded_oauth_json()
             if dl_cid and dl_sec:
                 client_id, client_secret = dl_cid, dl_sec
             else:

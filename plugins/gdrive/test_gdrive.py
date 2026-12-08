@@ -6,6 +6,7 @@ import stat
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -168,6 +169,7 @@ sys.exit(0)
         dl_json.write_text(json.dumps({
             "installed": {
                 "client_id": "999.apps.googleusercontent.com",
+                "project_id": "flo-drive-12345",
                 "client_secret": "GOCSPX-auto-detected",
             }
         }))
@@ -200,10 +202,24 @@ sys.exit(0)
         with urllib.request.urlopen(f"{base}/api/status?{q}", timeout=5) as resp:
             ws = json.loads(resp.read().decode("utf-8"))
         assert ws["detected_file"] == dl_json.name
+        assert ws["detected_project"] == "flo-drive-12345"
+
+        # Mismatched project_id is rejected so an existing production project's JSON isn't used by mistake
+        bad_req = urllib.request.Request(
+            f"{base}/api/connect?{q}",
+            data=json.dumps({"use_detected": True, "expected_project_id": "other-project-99"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            urllib.request.urlopen(bad_req, timeout=5)
+            assert False, "expected HTTP 400 for mismatched project_id"
+        except urllib.error.HTTPError as e:
+            assert e.code == 400
 
         req = urllib.request.Request(
             f"{base}/api/connect?{q}",
-            data=json.dumps({"use_detected": True}).encode("utf-8"),
+            data=json.dumps({"use_detected": True, "expected_project_id": "flo-drive-12345"}).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )
