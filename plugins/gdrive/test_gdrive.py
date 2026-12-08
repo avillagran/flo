@@ -5,6 +5,9 @@ import os
 import stat
 import subprocess
 import tempfile
+import time
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parent / "flo-plugin-gdrive"
@@ -56,15 +59,20 @@ sys.exit(0)
         env["PATH"] = f"{fake_bin}:{env.get('PATH', '')}"
         env["FLO_GDRIVE_TEST_FAKE_MOUNT"] = "1"
         env["FLO_GDRIVE_SKIP_SYSTEMCTL"] = "1"
+        dl_dir = root / "downloads"
+        dl_dir.mkdir()
+        env["FLO_GDRIVE_DOWNLOADS_DIR"] = str(dl_dir)
         Path(env["HOME"]).mkdir()
 
-        # 1. Initial status: not signed in
+        # 1. Initial status: not signed in, clean 1-click Sign in + Guided setup (no scary fields)
         rc, out, _ = run_plugin(["status"], env)
         assert rc == 0, out
         st = json.loads(out)
         assert st["dependency_missing"] == ""
         assert st["summary"] == "Not signed in"
-        assert [a["id"] for a in st["actions"]] == ["sign_in"]
+        assert [a["id"] for a in st["actions"]] == ["sign_in", "guided_setup"]
+        assert not st["actions"][0].get("fields")
+        assert not st["actions"][1].get("fields")
 
         # 2. Sign in -> creates rclone.conf (0600) and mounts
         rc, out, _ = run_plugin(["action", "sign_in"], env, {})
@@ -153,6 +161,61 @@ sys.exit(0)
         assert stat.S_IMODE(conf.stat().st_mode) == 0o600
         assert "personal-drive" not in conf.read_text()
         assert "[flo-gdrive]" in conf.read_text()
+
+        # 12. Auto-detect client_secret_*.json in Downloads during 1-click Sign in & Guided setup wizard
+        rc, out, _ = run_plugin(["action", "sign_out"], env, {})
+        assert rc == 0
+        dl_json = dl_dir / "client_secret_999.apps.googleusercontent.com.json"
+        dl_json.write_text(json.dumps({
+            "installed": {
+                "client_id": "999.apps.googleusercontent.com",
+                "client_secret": "GOCSPX-auto-detected",
+            }
+        }))
+        rc, out, _ = run_plugin(["status"], env)
+        st = json.loads(out)
+        assert "key ready" in st["summary"]
+
+        url_file = root / "wizard.url"
+        wenv = env.copy()
+        wenv["FLO_GDRIVE_TEST_WIZARD_URL_FILE"] = str(url_file)
+        wenv["FLO_GDRIVE_WIZARD_TIMEOUT_S"] = "15"
+        wproc = subprocess.Popen(
+            [str(PLUGIN), "action", "guided_setup"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=wenv,
+        )
+        wproc.stdin.write("{}")
+        wproc.stdin.close()
+        for _ in range(50):
+            if url_file.exists() and url_file.read_text().strip():
+                break
+            time.sleep(0.05)
+        wurl = url_file.read_text().strip()
+        parsed = urllib.parse.urlparse(wurl)
+        base = f"{parsed.scheme}://{parsed.netloc}"
+        q = parsed.query
+        with urllib.request.urlopen(f"{base}/api/status?{q}", timeout=5) as resp:
+            ws = json.loads(resp.read().decode("utf-8"))
+        assert ws["detected_file"] == dl_json.name
+
+        req = urllib.request.Request(
+            f"{base}/api/connect?{q}",
+            data=json.dumps({"use_detected": True}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            cres = json.loads(resp.read().decode("utf-8"))
+        assert cres["ok"] is True
+        wout, werr = wproc.communicate(timeout=5)
+        assert wproc.returncode == 0, werr
+        assert json.loads(wout)["ok"] is True
+        logs = log_file.read_text().splitlines()
+        assert any("client_id 999.apps.googleusercontent.com client_secret GOCSPX-auto-detected" in l for l in logs)
 
     print("test_gdrive.py PASSED")
 

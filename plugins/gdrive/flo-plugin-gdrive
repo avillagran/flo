@@ -7,16 +7,21 @@ Zero bytes added to the flo binary; uses system rclone (MIT).
 """
 
 import configparser
+import http.server
 import json
 import os
 import platform
 import plistlib
 import re
+import secrets
 import shutil
 import subprocess
 import sys
+import threading
 import time
+import urllib.parse
 import uuid
+import webbrowser
 from datetime import datetime
 from pathlib import Path
 
@@ -56,6 +61,26 @@ def cache_dir() -> Path:
     xdg = os.environ.get("XDG_CACHE_HOME")
     base = Path(xdg) if xdg else Path.home() / ".cache"
     return base / "flo" / "mounts" / "gdrive"
+
+
+def downloads_dir() -> Path:
+    override = os.environ.get("FLO_GDRIVE_DOWNLOADS_DIR")
+    if override:
+        return Path(override)
+    # Respect XDG user-dirs.dirs on Linux when present.
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    udirs = (Path(xdg) if xdg else Path.home() / ".config") / "user-dirs.dirs"
+    if udirs.exists():
+        try:
+            for line in udirs.read_text(encoding="utf-8", errors="ignore").splitlines():
+                m = re.match(r'^\s*XDG_DOWNLOAD_DIR\s*=\s*"([^"]+)"', line)
+                if m:
+                    p = m.group(1).replace("$HOME", str(Path.home()))
+                    if Path(p).is_dir():
+                        return Path(p)
+        except Exception:
+            pass
+    return Path.home() / "Downloads"
 
 
 def systemd_user_dir() -> Path:
@@ -140,6 +165,73 @@ def is_signed_in() -> bool:
 def system_drive_remotes() -> list[str]:
     cp = parse_rclone_ini(system_rclone_conf())
     return [sec for sec in cp.sections() if section_has_drive_auth(cp, sec)]
+
+
+def parse_google_oauth_json(raw_text: str) -> tuple[str, str]:
+    """Extract (client_id, client_secret) from a Google Cloud OAuth JSON file."""
+    try:
+        obj = json.loads(raw_text)
+    except Exception:
+        return "", ""
+    if not isinstance(obj, dict):
+        return "", ""
+    block = obj.get("installed") or obj.get("web") or obj
+    if not isinstance(block, dict):
+        return "", ""
+    cid = str(block.get("client_id", "")).strip()
+    sec = str(block.get("client_secret", "")).strip()
+    if cid and sec and ".apps.googleusercontent.com" in cid:
+        return cid, sec
+    return "", ""
+
+
+def find_downloaded_oauth_json(since_mtime: float = 0.0) -> tuple[Path | None, str, str]:
+    """Look in Downloads for the newest Google Cloud Desktop OAuth JSON file."""
+    dl = downloads_dir()
+    if not dl.is_dir():
+        return None, "", ""
+    candidates: list[tuple[float, Path]] = []
+    try:
+        for entry in dl.iterdir():
+            if not entry.is_file() or entry.suffix.lower() != ".json":
+                continue
+            name = entry.name.lower()
+            if not (name.startswith("client_secret") or "googleusercontent" in name or "oauth" in name):
+                continue
+            try:
+                st = entry.stat()
+            except OSError:
+                continue
+            if st.st_size == 0 or st.st_size > 65536:
+                continue
+            if since_mtime > 0.0 and st.st_mtime < since_mtime:
+                continue
+            candidates.append((st.st_mtime, entry))
+    except OSError:
+        return None, "", ""
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    for _, path in candidates:
+        try:
+            cid, sec = parse_google_oauth_json(path.read_text(encoding="utf-8", errors="ignore"))
+        except OSError:
+            continue
+        if cid and sec:
+            return path, cid, sec
+    return None, "", ""
+
+
+def open_browser_url(url: str) -> None:
+    test_file = os.environ.get("FLO_GDRIVE_TEST_WIZARD_URL_FILE")
+    if test_file:
+        Path(test_file).write_text(url, encoding="utf-8")
+        return
+    if IS_MACOS and shutil.which("open"):
+        subprocess.Popen(["open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
+    if shutil.which("xdg-open"):
+        subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
+    webbrowser.open(url)
 
 
 def is_mounted(mp: Path) -> bool:
@@ -334,6 +426,348 @@ def do_mount(rclone_bin: str) -> tuple[bool, str, str]:
     return False, last_err, ""
 
 
+def perform_rclone_sign_in(rclone_bin: str, client_id: str = "", client_secret: str = "") -> tuple[bool, str, str]:
+    d = config_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    os.chmod(d, 0o700)
+    conf = rclone_conf()
+    if conf.exists() and not is_signed_in():
+        conf.unlink(missing_ok=True)
+    cmd = [rclone_bin, "--config", str(conf), "config", "create", REMOTE_NAME, "drive"]
+    if client_id and client_secret:
+        cmd.extend(["client_id", client_id, "client_secret", client_secret])
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if conf.exists():
+        os.chmod(conf, 0o600)
+    if r.returncode != 0 or not is_signed_in():
+        if conf.exists() and not is_signed_in():
+            conf.unlink(missing_ok=True)
+        err = r.stderr.strip() or r.stdout.strip() or "Google Drive authorization did not complete"
+        if not client_id:
+            err += " — If Google showed 'Error 403: rate_limit_exceeded', click 'Guided setup' in Flo."
+        return False, err, ""
+    ok, msg, open_path = do_mount(rclone_bin)
+    return True, (msg if ok else "Signed in to Google Drive"), open_path
+
+
+WIZARD_HTML = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Flo — Connect Google Drive</title>
+<style>
+  :root { color-scheme: dark; --bg: #11131a; --card: #1a1e29; --line: #2b3245; --fg: #e6ebf5; --muted: #98a2b8; --accent: #6ea8fe; --ok: #4ade80; --err: #f87171; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.5; }
+  main { max-width: 680px; margin: 40px auto; padding: 0 20px 60px; }
+  h1 { font-size: 1.5rem; margin: 0 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 24px; font-size: 0.95rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 14px; }
+  .step-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .num { width: 24px; height: 24px; border-radius: 50%; background: #263149; color: var(--accent); font-weight: 700; font-size: 0.85rem; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .step-title { font-weight: 600; font-size: 1rem; }
+  .step-desc { color: var(--muted); font-size: 0.9rem; margin: 0 0 12px 34px; }
+  .btn { display: inline-block; background: var(--accent); color: #0c1220; font-weight: 600; text-decoration: none; border: 0; border-radius: 8px; padding: 8px 14px; font-size: 0.9rem; cursor: pointer; }
+  .btn.secondary { background: #262d3f; color: var(--fg); border: 1px solid var(--line); }
+  .btn.ok { background: var(--ok); color: #082012; }
+  .btn:disabled { opacity: 0.55; cursor: wait; }
+  .actions { margin-left: 34px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 22px; text-align: center; transition: border-color .15s, background .15s; cursor: pointer; }
+  .drop.over { border-color: var(--accent); background: #1e2638; }
+  .detected { border-color: var(--ok); background: rgba(74, 222, 128, 0.08); }
+  .status { font-size: 0.92rem; margin-top: 12px; padding: 10px 14px; border-radius: 8px; display: none; }
+  .status.show { display: block; }
+  .status.info { background: #1d273b; color: #c7dcff; border: 1px solid #30476e; }
+  .status.ok { background: rgba(74, 222, 128, 0.12); color: #bbf7d0; border: 1px solid #22c55e; }
+  .status.err { background: rgba(248, 113, 113, 0.12); color: #fecaca; border: 1px solid #ef4444; }
+  details { margin-top: 14px; }
+  summary { color: var(--muted); cursor: pointer; font-size: 0.88rem; }
+  input[type=text], input[type=password] { width: 100%; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; margin: 6px 0 10px; font-size: 0.9rem; }
+  .footer { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; color: var(--muted); font-size: 0.85rem; }
+  code { background: #0d1017; padding: 1px 6px; border-radius: 5px; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Connect Google Drive to Flo</h1>
+  <p class="sub">Google limits shared rclone logins (<code>Error 403</code>). Creating your own personal key takes ~2 minutes, is free forever, and Flo will detect the downloaded JSON automatically.</p>
+
+  <div id="detected-card" class="card detected" style="display:none">
+    <div class="step-head"><span class="num">✓</span><span class="step-title">Key file detected in Downloads</span></div>
+    <p class="step-desc" id="detected-name"></p>
+    <div class="actions">
+      <button id="use-detected" class="btn ok">Connect Google Drive now</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step-head"><span class="num">1</span><span class="step-title">Enable Google Drive API</span></div>
+    <p class="step-desc">Click below, choose or create a project (e.g. <code>flo-drive</code>), click <b>Next</b> → <b>Enable</b>.</p>
+    <div class="actions">
+      <a class="btn" target="_blank" rel="noopener" href="https://console.cloud.google.com/flows/enableapi?apiid=drive.googleapis.com">Open Google Drive API →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step-head"><span class="num">2</span><span class="step-title">Allow your Google account</span></div>
+    <p class="step-desc">In <b>Audience</b>, set type to <b>External</b> (Testing mode is fine) and add your Gmail under <b>Test users</b>.</p>
+    <div class="actions">
+      <a class="btn secondary" target="_blank" rel="noopener" href="https://console.cloud.google.com/auth/audience">Open Audience settings →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step-head"><span class="num">3</span><span class="step-title">Download your personal Desktop key</span></div>
+    <p class="step-desc">Choose Application type <b>Desktop app</b> → click <b>Create</b> → click <b>Download JSON</b>. Flo is watching <code>Downloads</code> and will pick it up automatically.</p>
+    <div class="actions">
+      <a class="btn secondary" target="_blank" rel="noopener" href="https://console.cloud.google.com/auth/clients/create">Create Desktop Client →</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="dropzone" class="drop">
+      <strong>Drop <code>client_secret_*.json</code> here</strong><br />
+      <span style="color:var(--muted);font-size:0.88rem">or click to choose the file · watching Downloads automatically…</span>
+      <input id="file-input" type="file" accept=".json,application/json" style="display:none" />
+    </div>
+    <div id="status" class="status"></div>
+    <details>
+      <summary>Or paste Client ID &amp; Client Secret manually</summary>
+      <div style="margin-top:10px">
+        <input id="cid" type="text" placeholder="Client ID (xxxx.apps.googleusercontent.com)" />
+        <input id="csec" type="password" placeholder="Client Secret" />
+        <button id="manual-btn" class="btn secondary">Sign in with pasted credentials</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="footer">
+    <span>Stored locally with <code>0600</code> permissions — never leaves your computer.</span>
+    <button id="cancel-btn" class="btn secondary">Cancel</button>
+  </div>
+</main>
+<script>
+const token = new URLSearchParams(location.search).get('t') || '';
+const statusEl = document.getElementById('status');
+const detCard = document.getElementById('detected-card');
+const detName = document.getElementById('detected-name');
+const useDetBtn = document.getElementById('use-detected');
+const drop = document.getElementById('dropzone');
+const fileInput = document.getElementById('file-input');
+let busy = false;
+let finished = false;
+let detectedPath = '';
+
+function setStatus(kind, msg) {
+  statusEl.className = 'status show ' + kind;
+  statusEl.textContent = msg;
+}
+
+async function connect(payload) {
+  if (busy || finished) return;
+  busy = true;
+  useDetBtn.disabled = true;
+  document.getElementById('manual-btn').disabled = true;
+  setStatus('info', 'Opening Google sign-in in your browser… complete authorization to finish.');
+  try {
+    const r = await fetch('/api/connect?t=' + encodeURIComponent(token), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await r.json();
+    if (data.ok) {
+      finished = true;
+      setStatus('ok', 'Connected! Google Drive is mounted in Flo. You can close this tab.');
+      detCard.style.display = 'none';
+    } else {
+      setStatus('err', data.error || 'Sign-in failed.');
+    }
+  } catch (e) {
+    setStatus('err', 'Connection lost: ' + e);
+  } finally {
+    busy = false;
+    useDetBtn.disabled = false;
+    document.getElementById('manual-btn').disabled = false;
+  }
+}
+
+useDetBtn.addEventListener('click', () => connect({ use_detected: true }));
+document.getElementById('manual-btn').addEventListener('click', () => {
+  connect({ client_id: document.getElementById('cid').value.trim(), client_secret: document.getElementById('csec').value.trim() });
+});
+document.getElementById('cancel-btn').addEventListener('click', async () => {
+  try { await fetch('/api/cancel?t=' + encodeURIComponent(token), { method: 'POST' }); } catch (_) {}
+  finished = true;
+  setStatus('info', 'Setup cancelled. You can close this tab.');
+});
+
+drop.addEventListener('click', () => fileInput.click());
+drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  drop.classList.remove('over');
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+    const text = await e.dataTransfer.files[0].text();
+    connect({ json_text: text });
+  }
+});
+fileInput.addEventListener('change', async () => {
+  if (fileInput.files && fileInput.files[0]) {
+    const text = await fileInput.files[0].text();
+    connect({ json_text: text });
+  }
+});
+
+async function poll() {
+  if (finished) return;
+  try {
+    const r = await fetch('/api/status?t=' + encodeURIComponent(token));
+    const data = await r.json();
+    if (data.detected_file && data.detected_file !== detectedPath) {
+      detectedPath = data.detected_file;
+      detName.textContent = 'Found ' + data.detected_file + ' in Downloads.';
+      detCard.style.display = 'block';
+    }
+    if (data.done) {
+      finished = true;
+      if (data.ok) setStatus('ok', 'Connected! Google Drive is mounted in Flo. You can close this tab.');
+    }
+  } catch (_) {}
+  if (!finished) setTimeout(poll, 1500);
+}
+poll();
+</script>
+</body>
+</html>
+"""
+
+
+def run_guided_setup(rclone_bin: str) -> tuple[bool, str, str]:
+    """Run a local 127.0.0.1 semi-automatic Google Drive setup wizard."""
+    token = secrets.token_urlsafe(24)
+    done_event = threading.Event()
+    state = {"ok": False, "message": "Setup cancelled", "open_path": "", "done": False}
+    lock = threading.Lock()
+    timeout_s = float(os.environ.get("FLO_GDRIVE_WIZARD_TIMEOUT_S", "540"))
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            pass
+
+        def _authorized(self) -> bool:
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            got = qs.get("t", [""])[0]
+            return secrets.compare_digest(got, token)
+
+        def _send_json(self, code: int, obj: dict) -> None:
+            raw = json.dumps(obj).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_GET(self):
+            if not self._authorized():
+                self._send_json(403, {"ok": False, "error": "forbidden"})
+                return
+            route = urllib.parse.urlparse(self.path).path
+            if route == "/":
+                raw = WIZARD_HTML.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+            if route == "/api/status":
+                found_path, _, _ = find_downloaded_oauth_json()
+                with lock:
+                    res = {
+                        "detected_file": found_path.name if found_path else "",
+                        "done": state["done"],
+                        "ok": state["ok"],
+                    }
+                self._send_json(200, res)
+                return
+            self._send_json(404, {"ok": False, "error": "not found"})
+
+        def do_POST(self):
+            if not self._authorized():
+                self._send_json(403, {"ok": False, "error": "forbidden"})
+                return
+            route = urllib.parse.urlparse(self.path).path
+            length = int(self.headers.get("Content-Length", "0") or "0")
+            body = self.rfile.read(min(length, 131072)) if length > 0 else b"{}"
+            try:
+                data = json.loads(body.decode("utf-8")) if body else {}
+            except Exception:
+                data = {}
+            if route == "/api/cancel":
+                with lock:
+                    state["done"] = True
+                    state["ok"] = False
+                    state["message"] = "Google Drive setup cancelled"
+                self._send_json(200, {"ok": True})
+                done_event.set()
+                return
+            if route == "/api/connect":
+                cid = ""
+                sec = ""
+                if data.get("use_detected"):
+                    _, cid, sec = find_downloaded_oauth_json()
+                    if not (cid and sec):
+                        self._send_json(400, {"ok": False, "error": "No valid Google OAuth JSON found in Downloads yet."})
+                        return
+                elif data.get("json_text"):
+                    cid, sec = parse_google_oauth_json(str(data["json_text"]))
+                    if not (cid and sec):
+                        self._send_json(400, {"ok": False, "error": "That file is not a valid Google Cloud Desktop OAuth JSON."})
+                        return
+                else:
+                    cid = str(data.get("client_id", "")).strip()
+                    sec = str(data.get("client_secret", "")).strip()
+                    if not (cid and sec):
+                        self._send_json(400, {"ok": False, "error": "Drop the downloaded JSON file or enter both Client ID and Secret."})
+                        return
+                ok, msg, open_path = perform_rclone_sign_in(rclone_bin, cid, sec)
+                if ok:
+                    with lock:
+                        state["ok"] = True
+                        state["message"] = msg
+                        state["open_path"] = open_path
+                        state["done"] = True
+                    self._send_json(200, {"ok": True, "message": msg})
+                    done_event.set()
+                else:
+                    self._send_json(400, {"ok": False, "error": msg})
+                return
+            self._send_json(404, {"ok": False, "error": "not found"})
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    port = server.server_address[1]
+    srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    srv_thread.start()
+    try:
+        url = f"http://127.0.0.1:{port}/?t={token}"
+        open_browser_url(url)
+        finished = done_event.wait(timeout=timeout_s)
+        if not finished:
+            return False, "Guided setup timed out", ""
+        # Give the browser a brief moment to read the final JSON response.
+        time.sleep(0.15)
+        with lock:
+            return bool(state["ok"]), str(state["message"]), str(state["open_path"])
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def run_sync_rule(sync_id: str) -> tuple[bool, str]:
     rclone_bin = find_rclone()
     if not rclone_bin:
@@ -436,36 +870,28 @@ def cmd_status() -> int:
 
     actions = []
     if rclone_bin and not signed:
+        # Clean 1-click sign-in with zero scary technical fields.
         actions.append({
             "id": "sign_in",
-            "label": "Sign in\u2026",
+            "label": "Sign in",
             "primary": True,
-            "title": "Sign in to Google Drive",
-            "message": (
-                "Your browser will open to authorize Google Drive via rclone OAuth2. "
-                "Optional: enter your own Google Cloud Desktop OAuth Client ID and Secret "
-                "to avoid Google's rate limit on rclone's shared client."
-            ),
-            "submit": "Sign in",
             "timeout_ms": 180000,
-            "fields": [
-                {"name": "client_id", "label": "OAuth Client ID (optional)", "initial": ""},
-                {"name": "client_secret", "label": "OAuth Client Secret (optional)", "initial": "", "secret": True},
-            ],
+        })
+        # Semi-automatic browser assistant for personal Google keys (bypasses Error 403).
+        actions.append({
+            "id": "guided_setup",
+            "label": "Guided setup\u2026",
+            "primary": False,
+            "timeout_ms": 600000,
         })
         existing = system_drive_remotes()
         if existing:
             actions.append({
                 "id": "import_rclone",
-                "label": "Import from rclone\u2026",
+                "label": "Import from rclone",
                 "primary": False,
-                "title": "Import existing rclone Google Drive remote",
-                "message": f"Detected authorized Drive remote(s) in ~/.config/rclone/rclone.conf: {', '.join(existing)}",
-                "submit": "Import",
                 "timeout_ms": 30000,
-                "fields": [
-                    {"name": "remote_name", "label": "Remote name", "initial": existing[0]},
-                ],
+                "payload": {"remote_name": existing[0]},
             })
     elif rclone_bin and signed:
         if not mounted:
@@ -502,7 +928,8 @@ def cmd_status() -> int:
     if dep_missing:
         summary = "rclone is required"
     elif not signed:
-        summary = "Not signed in"
+        dl_path, _, _ = find_downloaded_oauth_json()
+        summary = f"Not signed in \u00b7 key ready ({dl_path.name})" if dl_path else "Not signed in"
     else:
         n_syncs = len(items)
         parts = ["Mounted" if mounted else "Signed in"]
@@ -531,34 +958,29 @@ def cmd_action(act: str, payload: dict) -> int:
         if bool(client_id) != bool(client_secret):
             print(json.dumps({"ok": False, "error": "Provide both OAuth Client ID and Client Secret, or leave both empty."}))
             return 1
-        d = config_dir()
-        d.mkdir(parents=True, exist_ok=True)
-        os.chmod(d, 0o700)
-        conf = rclone_conf()
-        # Clear any stale tokenless config from an interrupted sign-in attempt.
-        if conf.exists() and not is_signed_in():
-            conf.unlink(missing_ok=True)
-        cmd = [rclone_bin, "--config", str(conf), "config", "create", REMOTE_NAME, "drive"]
-        if client_id and client_secret:
-            cmd.extend(["client_id", client_id, "client_secret", client_secret])
-        r = subprocess.run(cmd, capture_output=True, text=True)
-        if conf.exists():
-            os.chmod(conf, 0o600)
-        if r.returncode != 0 or not is_signed_in():
-            # Avoid leaving a broken tokenless remote behind.
-            if conf.exists() and not is_signed_in():
-                conf.unlink(missing_ok=True)
-            err = r.stderr.strip() or r.stdout.strip() or "Google Drive OAuth sign-in failed"
-            if not client_id:
-                err += (
-                    " (If Google returned 'Error 403: rate_limit_exceeded' for rclone's shared app, "
-                    "retry with your own Google Cloud Desktop OAuth Client ID and Client Secret.)"
-                )
-            print(json.dumps({"ok": False, "error": err}))
+        # If the user already downloaded a Google Cloud Desktop OAuth JSON into
+        # Downloads, use it automatically so 1-click Sign in avoids Google's 403 limit.
+        if not client_id:
+            _, dl_cid, dl_sec = find_downloaded_oauth_json()
+            if dl_cid and dl_sec:
+                client_id, client_secret = dl_cid, dl_sec
+        ok, msg, open_path = perform_rclone_sign_in(rclone_bin, client_id, client_secret)
+        if ok:
+            print(json.dumps({"ok": True, "message": msg, "open_path": open_path}))
+            return 0
+        print(json.dumps({"ok": False, "error": msg}))
+        return 1
+
+    if act == "guided_setup":
+        if not rclone_bin:
+            print(json.dumps({"ok": False, "error": f"Install rclone first: {install_hint()}"}))
             return 1
-        ok, msg, open_path = do_mount(rclone_bin)
-        print(json.dumps({"ok": True, "message": msg if ok else "Signed in to Google Drive", "open_path": open_path}))
-        return 0
+        ok, msg, open_path = run_guided_setup(rclone_bin)
+        if ok:
+            print(json.dumps({"ok": True, "message": msg, "open_path": open_path}))
+            return 0
+        print(json.dumps({"ok": False, "error": msg}))
+        return 1
 
     if act == "import_rclone":
         if not rclone_bin:
