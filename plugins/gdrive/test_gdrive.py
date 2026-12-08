@@ -183,9 +183,19 @@ sys.exit(0)
         assert "personal-drive" not in conf.read_text()
         assert "[flo-gdrive]" in conf.read_text()
 
-        # 12. Auto-detect client_secret_*.json in Downloads during 1-click Sign in & Guided setup wizard
+        # 12. Even when client_secret_*.json is already in Downloads, 1-click Sign in opens the
+        # browser wizard so the user can choose a project or create a new one (never silently
+        # reusing an unrelated Downloads JSON).
         rc, out, _ = run_plugin(["action", "sign_out"], env, {})
         assert rc == 0
+        old_json = dl_dir / "client_secret_111.apps.googleusercontent.com.json"
+        old_json.write_text(json.dumps({
+            "installed": {
+                "client_id": "111.apps.googleusercontent.com",
+                "project_id": "legacy-app-prod",
+                "client_secret": "GOCSPX-legacy",
+            }
+        }))
         dl_json = dl_dir / "client_secret_999.apps.googleusercontent.com.json"
         dl_json.write_text(json.dumps({
             "installed": {
@@ -203,7 +213,7 @@ sys.exit(0)
         wenv["FLO_GDRIVE_TEST_WIZARD_URL_FILE"] = str(url_file)
         wenv["FLO_GDRIVE_WIZARD_TIMEOUT_S"] = "15"
         wproc = subprocess.Popen(
-            [str(PLUGIN), "action", "guided_setup"],
+            [str(PLUGIN), "action", "sign_in"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -223,13 +233,13 @@ sys.exit(0)
         q = parsed.query
         with urllib.request.urlopen(f"{base}/api/status?{q}", timeout=5) as resp:
             ws = json.loads(resp.read().decode("utf-8"))
-        assert ws["detected_file"] == dl_json.name
-        assert ws["detected_project"] == "flo-drive-12345"
+        assert len(ws["detected_files"]) == 2, ws
+        assert {f["project_id"] for f in ws["detected_files"]} == {"legacy-app-prod", "flo-drive-12345"}
 
         # Mismatched project_id is rejected so an existing production project's JSON isn't used by mistake
         bad_req = urllib.request.Request(
             f"{base}/api/connect?{q}",
-            data=json.dumps({"use_detected": True, "expected_project_id": "other-project-99"}).encode("utf-8"),
+            data=json.dumps({"detected_file": old_json.name, "expected_project_id": "flo-drive-12345"}).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )
@@ -241,7 +251,7 @@ sys.exit(0)
 
         req = urllib.request.Request(
             f"{base}/api/connect?{q}",
-            data=json.dumps({"use_detected": True, "expected_project_id": "flo-drive-12345"}).encode("utf-8"),
+            data=json.dumps({"detected_file": dl_json.name, "expected_project_id": "flo-drive-12345"}).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )

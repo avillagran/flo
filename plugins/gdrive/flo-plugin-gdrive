@@ -203,11 +203,11 @@ def parse_google_oauth_json(raw_text: str) -> tuple[str, str]:
     return cid, sec
 
 
-def find_downloaded_oauth_json(since_mtime: float = 0.0) -> tuple[Path | None, str, str, str]:
-    """Look in Downloads for the newest Google Cloud Desktop OAuth JSON file."""
+def list_downloaded_oauth_jsons(since_mtime: float = 0.0) -> list[tuple[Path, str, str, str]]:
+    """Return all valid Google Cloud Desktop OAuth JSONs in Downloads, newest first."""
     dl = downloads_dir()
     if not dl.is_dir():
-        return None, "", "", ""
+        return []
     candidates: list[tuple[float, Path]] = []
     try:
         for entry in dl.iterdir():
@@ -226,15 +226,24 @@ def find_downloaded_oauth_json(since_mtime: float = 0.0) -> tuple[Path | None, s
                 continue
             candidates.append((st.st_mtime, entry))
     except OSError:
-        return None, "", "", ""
+        return []
     candidates.sort(key=lambda item: item[0], reverse=True)
+    out: list[tuple[Path, str, str, str]] = []
     for _, path in candidates:
         try:
             cid, sec, pid = parse_google_oauth_json_info(path.read_text(encoding="utf-8", errors="ignore"))
         except OSError:
             continue
         if cid and sec:
-            return path, cid, sec, pid
+            out.append((path, cid, sec, pid))
+    return out
+
+
+def find_downloaded_oauth_json(since_mtime: float = 0.0) -> tuple[Path | None, str, str, str]:
+    """Look in Downloads for the newest Google Cloud Desktop OAuth JSON file."""
+    found = list_downloaded_oauth_jsons(since_mtime)
+    if found:
+        return found[0]
     return None, "", "", ""
 
 
@@ -676,11 +685,17 @@ WIZARD_HTML = """<!doctype html>
   <p class="sub">Google limits shared rclone logins (<code>Error 403</code>). Creating your own personal key takes ~2 minutes, is free forever, and Flo will detect the downloaded JSON automatically.</p>
 
   <div id="detected-card" class="card detected" style="display:none">
-    <div class="step-head"><span class="num">✓</span><span class="step-title">Key file detected in Downloads</span></div>
+    <div class="step-head"><span class="num">✓</span><span class="step-title">New key file detected for <code id="detected-pid"></code></span></div>
     <p class="step-desc" id="detected-name"></p>
     <div class="actions">
       <button id="use-detected" class="btn ok">Connect Google Drive now</button>
     </div>
+  </div>
+
+  <div id="existing-keys-card" class="card" style="display:none">
+    <div class="step-head"><span class="num">i</span><span class="step-title">Existing OAuth keys found in Downloads</span></div>
+    <p class="step-desc">Pick one below only if it belongs to a dedicated project you want to reuse — otherwise ignore it and create a brand-new project in Step 1.</p>
+    <div id="existing-keys-list" style="margin-left:34px;display:flex;flex-direction:column;gap:8px"></div>
   </div>
 
   <div class="card warn-card">
@@ -750,7 +765,10 @@ const token = new URLSearchParams(location.search).get('t') || '';
 const statusEl = document.getElementById('status');
 const detCard = document.getElementById('detected-card');
 const detName = document.getElementById('detected-name');
+const detPid = document.getElementById('detected-pid');
 const useDetBtn = document.getElementById('use-detected');
+const existingCard = document.getElementById('existing-keys-card');
+const existingList = document.getElementById('existing-keys-list');
 const drop = document.getElementById('dropzone');
 const fileInput = document.getElementById('file-input');
 const pidInput = document.getElementById('project-id');
@@ -762,8 +780,52 @@ const linkAudience = document.getElementById('link-audience');
 const linkClient = document.getElementById('link-client');
 let busy = false;
 let finished = false;
-let detectedPath = '';
+let matchedFile = '';
+let lastFilesSig = '';
+let latestFiles = [];
 let activeProjectId = '';
+
+function renderDetectedFiles() {
+  const files = latestFiles || [];
+  const match = activeProjectId ? files.find((f) => f.project_id === activeProjectId) : null;
+  if (match) {
+    matchedFile = match.name;
+    detPid.textContent = match.project_id;
+    detName.textContent = 'Found ' + match.name + ' (project: ' + match.project_id + ') in Downloads.';
+    detCard.style.display = 'block';
+  } else {
+    matchedFile = '';
+    detCard.style.display = 'none';
+  }
+  const others = files.filter((f) => !match || f.name !== match.name);
+  if (others.length > 0 && !finished) {
+    existingCard.style.display = 'block';
+    existingList.innerHTML = '';
+    others.forEach((f) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px';
+      const info = document.createElement('div');
+      info.style.cssText = 'font-size:0.86rem;min-width:0;overflow:hidden;text-overflow:ellipsis';
+      const proj = document.createElement('strong');
+      proj.textContent = f.project_id || '(unknown project)';
+      const meta = document.createElement('div');
+      meta.style.cssText = 'color:var(--muted);font-size:0.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+      meta.textContent = f.name;
+      info.appendChild(proj);
+      info.appendChild(meta);
+      const btn = document.createElement('button');
+      btn.className = 'btn secondary';
+      btn.textContent = 'Use ' + (f.project_id || 'this key');
+      btn.style.flexShrink = '0';
+      btn.addEventListener('click', () => connect({ detected_file: f.name }));
+      row.appendChild(info);
+      row.appendChild(btn);
+      existingList.appendChild(row);
+    });
+  } else {
+    existingCard.style.display = 'none';
+  }
+}
 
 function updateProjectLinks() {
   const pid = pidInput.value.trim();
@@ -793,6 +855,7 @@ function updateProjectLinks() {
     pidHint.textContent = 'Locked to project "' + pid + '" — all links below open exclusively inside this project.';
     pidHint.style.color = 'var(--ok)';
   }
+  renderDetectedFiles();
 }
 pidInput.addEventListener('input', updateProjectLinks);
 updateProjectLinks();
@@ -831,7 +894,7 @@ async function connect(payload) {
   }
 }
 
-useDetBtn.addEventListener('click', () => connect({ use_detected: true, expected_project_id: activeProjectId }));
+useDetBtn.addEventListener('click', () => connect({ detected_file: matchedFile, use_detected: !matchedFile, expected_project_id: activeProjectId }));
 document.getElementById('manual-btn').addEventListener('click', () => {
   connect({ client_id: document.getElementById('cid').value.trim(), client_secret: document.getElementById('csec').value.trim() });
 });
@@ -865,11 +928,12 @@ async function poll() {
   try {
     const r = await fetch('/api/status?t=' + encodeURIComponent(token));
     const data = await r.json();
-    if (data.detected_file && data.detected_file !== detectedPath) {
-      detectedPath = data.detected_file;
-      const proj = data.detected_project ? ' (project: ' + data.detected_project + ')' : '';
-      detName.textContent = 'Found ' + data.detected_file + proj + ' in Downloads.';
-      detCard.style.display = 'block';
+    const files = Array.isArray(data.detected_files) ? data.detected_files : [];
+    const sig = JSON.stringify(files);
+    if (sig !== lastFilesSig) {
+      lastFilesSig = sig;
+      latestFiles = files;
+      renderDetectedFiles();
     }
     if (data.done) {
       finished = true;
@@ -927,11 +991,16 @@ def run_guided_setup(rclone_bin: str) -> tuple[bool, str, str]:
                 self.wfile.write(raw)
                 return
             if route == "/api/status":
-                found_path, _, _, found_pid = find_downloaded_oauth_json()
+                found_list = list_downloaded_oauth_jsons()
+                first = found_list[0] if found_list else (None, "", "", "")
                 with lock:
                     res = {
-                        "detected_file": found_path.name if found_path else "",
-                        "detected_project": found_pid,
+                        "detected_file": first[0].name if first[0] else "",
+                        "detected_project": first[3],
+                        "detected_files": [
+                            {"name": p.name, "project_id": pid, "client_id": short_client_id(cid)}
+                            for p, cid, _, pid in found_list
+                        ],
                         "done": state["done"],
                         "ok": state["ok"],
                     }
@@ -967,11 +1036,24 @@ def run_guided_setup(rclone_bin: str) -> tuple[bool, str, str]:
                 found_pid = ""
                 expected_pid = str(data.get("expected_project_id", "")).strip()
                 use_default = bool(data.get("use_default"))
-                if data.get("use_detected"):
-                    _, cid, sec, found_pid = find_downloaded_oauth_json()
-                    if not (cid and sec):
+                if data.get("detected_file"):
+                    want_name = str(data.get("detected_file", "")).strip()
+                    matched = next((x for x in list_downloaded_oauth_jsons() if x[0].name == want_name), None)
+                    if not matched:
+                        self._send_json(400, {"ok": False, "error": f"OAuth JSON not found in Downloads: {want_name}"})
+                        return
+                    _, cid, sec, found_pid = matched
+                elif data.get("use_detected"):
+                    all_found = list_downloaded_oauth_jsons()
+                    chosen = None
+                    if expected_pid:
+                        chosen = next((x for x in all_found if x[3] == expected_pid), None)
+                    if not chosen and all_found:
+                        chosen = all_found[0]
+                    if not chosen:
                         self._send_json(400, {"ok": False, "error": "No valid Google OAuth JSON found in Downloads yet."})
                         return
+                    _, cid, sec, found_pid = chosen
                 elif data.get("json_text"):
                     cid, sec, found_pid = parse_google_oauth_json_info(str(data["json_text"]))
                     if not (cid and sec):
@@ -1243,21 +1325,16 @@ def cmd_action(act: str, payload: dict) -> int:
             print(json.dumps({"ok": False, "error": "Provide both OAuth Client ID and Client Secret, or leave both empty."}))
             return 1
         if not client_id and not use_default:
-            _, dl_cid, dl_sec, dl_pid = find_downloaded_oauth_json()
-            if dl_cid and dl_sec:
-                client_id, client_secret = dl_cid, dl_sec
-                project_id = dl_pid
-            else:
-                # No personal key yet: open the semi-automatic browser wizard
-                # instead of hitting Google's 403 rate limit on rclone's shared client.
-                ok, msg, open_path = run_guided_setup(rclone_bin)
-                if ok:
-                    print(json.dumps({"ok": True, "message": msg, "open_path": open_path}))
-                    return 0
-                print(json.dumps({"ok": False, "error": msg}))
-                return 1
-        else:
-            project_id = str(payload.get("project_id", "")).strip()
+            # Always open the browser setup wizard so the user can choose an
+            # existing key by project_id or create a brand-new Google Cloud
+            # project without silently reusing a leftover JSON in Downloads.
+            ok, msg, open_path = run_guided_setup(rclone_bin)
+            if ok:
+                print(json.dumps({"ok": True, "message": msg, "open_path": open_path}))
+                return 0
+            print(json.dumps({"ok": False, "error": msg}))
+            return 1
+        project_id = str(payload.get("project_id", "")).strip()
         ok, msg, open_path = perform_rclone_sign_in(rclone_bin, client_id, client_secret, project_id=project_id)
         if ok:
             print(json.dumps({"ok": True, "message": msg, "open_path": open_path}))
