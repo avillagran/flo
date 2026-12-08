@@ -6,8 +6,11 @@ Keeps Google Drive OAuth2 tokens isolated inside $XDG_CONFIG_HOME/flo/plugins/gd
 Zero bytes added to the flo binary; uses system rclone (MIT).
 """
 
+import configparser
 import json
 import os
+import platform
+import plistlib
 import re
 import shutil
 import subprocess
@@ -18,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 REMOTE_NAME = "flo-gdrive"
+IS_MACOS = platform.system() == "Darwin"
 INTERVAL_MAP = {
     "manual": None,
     "5m": "5min",
@@ -27,6 +31,19 @@ INTERVAL_MAP = {
     "6h": "6h",
     "daily": "24h",
 }
+INTERVAL_SECONDS = {
+    "manual": 0,
+    "5m": 300,
+    "15m": 900,
+    "30m": 1800,
+    "1h": 3600,
+    "6h": 21600,
+    "daily": 86400,
+}
+
+
+def install_hint() -> str:
+    return "brew install rclone" if IS_MACOS else "sudo pacman -S rclone"
 
 
 def config_dir() -> Path:
@@ -47,8 +64,18 @@ def systemd_user_dir() -> Path:
     return base / "systemd" / "user"
 
 
+def launch_agents_dir() -> Path:
+    return Path.home() / "Library" / "LaunchAgents"
+
+
 def rclone_conf() -> Path:
     return config_dir() / "rclone.conf"
+
+
+def system_rclone_conf() -> Path:
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(xdg) if xdg else Path.home() / ".config"
+    return base / "rclone" / "rclone.conf"
 
 
 def state_path() -> Path:
@@ -86,29 +113,57 @@ def find_rclone() -> str:
     return shutil.which("rclone") or ""
 
 
+def parse_rclone_ini(path: Path) -> configparser.RawConfigParser:
+    cp = configparser.RawConfigParser()
+    if path.exists():
+        try:
+            cp.read(path, encoding="utf-8")
+        except Exception:
+            pass
+    return cp
+
+
+def section_has_drive_auth(cp: configparser.RawConfigParser, name: str) -> bool:
+    if not cp.has_section(name):
+        return False
+    if cp.get(name, "type", fallback="").strip() != "drive":
+        return False
+    token = cp.get(name, "token", fallback="").strip()
+    sa = cp.get(name, "service_account_file", fallback="").strip()
+    return bool(token or sa)
+
+
 def is_signed_in() -> bool:
-    conf = rclone_conf()
-    if not conf.exists():
-        return False
-    try:
-        text = conf.read_text(encoding="utf-8", errors="ignore")
-        return f"[{REMOTE_NAME}]" in text
-    except Exception:
-        return False
+    return section_has_drive_auth(parse_rclone_ini(rclone_conf()), REMOTE_NAME)
+
+
+def system_drive_remotes() -> list[str]:
+    cp = parse_rclone_ini(system_rclone_conf())
+    return [sec for sec in cp.sections() if section_has_drive_auth(cp, sec)]
 
 
 def is_mounted(mp: Path) -> bool:
     target = str(mp)
-    try:
-        with open("/proc/mounts", "r", encoding="utf-8", errors="ignore") as f:
-            for line in f:
-                parts = line.split()
-                if len(parts) >= 2:
-                    unesc = parts[1].replace("\\040", " ")
-                    if unesc == target:
-                        return True
-    except Exception:
-        pass
+    if IS_MACOS:
+        try:
+            r = subprocess.run(["mount"], capture_output=True, text=True)
+            if r.returncode == 0:
+                needle = f" on {target} ("
+                if any(needle in line for line in r.stdout.splitlines()):
+                    return True
+        except Exception:
+            pass
+    else:
+        try:
+            with open("/proc/mounts", "r", encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    parts = line.split()
+                    if len(parts) >= 2:
+                        unesc = parts[1].replace("\\040", " ")
+                        if unesc == target:
+                            return True
+        except Exception:
+            pass
     # Test hook: allow tests without real FUSE to mark a mount via marker file
     if os.environ.get("FLO_GDRIVE_TEST_FAKE_MOUNT") == "1":
         return (mp / ".flo-fake-mounted").exists()
@@ -129,16 +184,47 @@ def unit_base(sync_id: str) -> str:
     return f"flo-plugin-gdrive-sync-{safe}"
 
 
+def launchd_label(sync_id: str) -> str:
+    safe = re.sub(r"[^a-zA-Z0-9_-]", "", sync_id)
+    return f"io.github.avillagran.flo.gdrive-sync.{safe}"
+
+
 def install_timer(sync_rule: dict) -> str:
     interval = sync_rule.get("interval", "manual")
-    systemd_span = INTERVAL_MAP.get(interval)
     remove_timer(sync_rule["id"])
+    if interval == "manual":
+        return ""
+    script_path = str(Path(__file__).resolve())
+    if IS_MACOS:
+        secs = INTERVAL_SECONDS.get(interval, 0)
+        if secs <= 0:
+            return ""
+        ldir = launch_agents_dir()
+        ldir.mkdir(parents=True, exist_ok=True)
+        label = launchd_label(sync_rule["id"])
+        plist_path = ldir / f"{label}.plist"
+        plist_obj = {
+            "Label": label,
+            "ProgramArguments": [script_path, "run-sync", sync_rule["id"]],
+            "StartInterval": secs,
+            "RunAtLoad": False,
+        }
+        with open(plist_path, "wb") as fh:
+            plistlib.dump(plist_obj, fh)
+        if shutil.which("launchctl") and os.environ.get("FLO_GDRIVE_SKIP_SYSTEMCTL") != "1":
+            uid = os.getuid()
+            r = subprocess.run(["launchctl", "bootstrap", f"gui/{uid}", str(plist_path)],
+                               capture_output=True, text=True)
+            if r.returncode != 0:
+                return r.stderr.strip() or "Could not enable launchd sync agent"
+        return ""
+
+    systemd_span = INTERVAL_MAP.get(interval)
     if not systemd_span:
         return ""
     sdir = systemd_user_dir()
     sdir.mkdir(parents=True, exist_ok=True)
     base = unit_base(sync_rule["id"])
-    script_path = str(Path(__file__).resolve())
     service = (
         "[Unit]\n"
         f"Description=Flo Google Drive sync ({sync_rule['id']})\n\n"
@@ -167,6 +253,16 @@ def install_timer(sync_rule: dict) -> str:
 
 
 def remove_timer(sync_id: str) -> None:
+    if IS_MACOS:
+        label = launchd_label(sync_id)
+        plist_path = launch_agents_dir() / f"{label}.plist"
+        if shutil.which("launchctl") and os.environ.get("FLO_GDRIVE_SKIP_SYSTEMCTL") != "1":
+            uid = os.getuid()
+            subprocess.run(["launchctl", "bootout", f"gui/{uid}/{label}"], capture_output=True)
+        if plist_path.exists():
+            plist_path.unlink(missing_ok=True)
+        return
+
     base = unit_base(sync_id)
     if shutil.which("systemctl") and os.environ.get("FLO_GDRIVE_SKIP_SYSTEMCTL") != "1":
         subprocess.run(["systemctl", "--user", "disable", "--now", f"{base}.timer"], capture_output=True)
@@ -185,6 +281,17 @@ def do_unmount(mp: Path) -> tuple[bool, str]:
     if os.environ.get("FLO_GDRIVE_TEST_FAKE_MOUNT") == "1":
         (mp / ".flo-fake-mounted").unlink(missing_ok=True)
         return True, ""
+    if IS_MACOS:
+        for cmd in (["umount", str(mp)], ["diskutil", "unmount", str(mp)]):
+            if shutil.which(cmd[0]):
+                r = subprocess.run(cmd, capture_output=True, text=True)
+                if r.returncode == 0 or not is_mounted(mp):
+                    return True, ""
+                err = r.stderr.strip()
+                if err:
+                    return False, err
+        return False, "Could not unmount Google Drive (close open files first)"
+
     for tool in ("fusermount3", "fusermount"):
         if shutil.which(tool):
             r = subprocess.run([tool, "-u", str(mp)], capture_output=True, text=True)
@@ -201,10 +308,7 @@ def do_mount(rclone_bin: str) -> tuple[bool, str, str]:
     mp.mkdir(parents=True, exist_ok=True)
     if is_mounted(mp):
         return True, "Google Drive is already mounted", str(mp)
-    cmd = [
-        rclone_bin,
-        "--config", str(rclone_conf()),
-        "mount", f"{REMOTE_NAME}:", str(mp),
+    common_flags = [
         "--vfs-cache-mode", "writes",
         "--vfs-cache-max-age", "30m",
         "--vfs-read-chunk-size", "16M",
@@ -213,21 +317,27 @@ def do_mount(rclone_bin: str) -> tuple[bool, str, str]:
         "--attr-timeout", "5m",
         "--daemon",
     ]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode != 0:
-        return False, (r.stderr.strip() or r.stdout.strip() or "rclone mount failed"), ""
-    # Wait briefly for FUSE mount to appear
-    for _ in range(30):
-        if is_mounted(mp):
+    # On macOS prefer built-in nfsmount (no FUSE kernel extension required),
+    # falling back to standard FUSE mount when available.
+    subcommands = ["nfsmount", "mount"] if IS_MACOS else ["mount"]
+    last_err = "rclone mount failed"
+    for sub in subcommands:
+        cmd = [rclone_bin, "--config", str(rclone_conf()), sub, f"{REMOTE_NAME}:", str(mp)] + common_flags
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode == 0:
+            for _ in range(30):
+                if is_mounted(mp):
+                    return True, "Mounted Google Drive", str(mp)
+                time.sleep(0.15)
             return True, "Mounted Google Drive", str(mp)
-        time.sleep(0.15)
-    return True, "Mounted Google Drive", str(mp)
+        last_err = r.stderr.strip() or r.stdout.strip() or last_err
+    return False, last_err, ""
 
 
 def run_sync_rule(sync_id: str) -> tuple[bool, str]:
     rclone_bin = find_rclone()
     if not rclone_bin:
-        return False, "rclone is not installed (sudo pacman -S rclone)"
+        return False, f"rclone is not installed ({install_hint()})"
     if not is_signed_in():
         return False, "Not signed in to Google Drive"
     state = load_state()
@@ -276,7 +386,7 @@ def cmd_status() -> int:
 
     dep_missing = ""
     if not rclone_bin:
-        dep_missing = "Requires rclone. Install it with: sudo pacman -S rclone"
+        dep_missing = f"Requires rclone. Install it with: {install_hint()}"
 
     mounts = []
     if mounted:
@@ -331,10 +441,32 @@ def cmd_status() -> int:
             "label": "Sign in\u2026",
             "primary": True,
             "title": "Sign in to Google Drive",
-            "message": "Your browser will open to authorize Google Drive via rclone OAuth2.",
+            "message": (
+                "Your browser will open to authorize Google Drive via rclone OAuth2. "
+                "Optional: enter your own Google Cloud Desktop OAuth Client ID and Secret "
+                "to avoid Google's rate limit on rclone's shared client."
+            ),
             "submit": "Sign in",
             "timeout_ms": 180000,
+            "fields": [
+                {"name": "client_id", "label": "OAuth Client ID (optional)", "initial": ""},
+                {"name": "client_secret", "label": "OAuth Client Secret (optional)", "initial": "", "secret": True},
+            ],
         })
+        existing = system_drive_remotes()
+        if existing:
+            actions.append({
+                "id": "import_rclone",
+                "label": "Import from rclone\u2026",
+                "primary": False,
+                "title": "Import existing rclone Google Drive remote",
+                "message": f"Detected authorized Drive remote(s) in ~/.config/rclone/rclone.conf: {', '.join(existing)}",
+                "submit": "Import",
+                "timeout_ms": 30000,
+                "fields": [
+                    {"name": "remote_name", "label": "Remote name", "initial": existing[0]},
+                ],
+            })
     elif rclone_bin and signed:
         if not mounted:
             actions.append({
@@ -392,29 +524,70 @@ def cmd_action(act: str, payload: dict) -> int:
     rclone_bin = find_rclone()
     if act == "sign_in":
         if not rclone_bin:
-            print(json.dumps({"ok": False, "error": "Install rclone first: sudo pacman -S rclone"}))
+            print(json.dumps({"ok": False, "error": f"Install rclone first: {install_hint()}"}))
+            return 1
+        client_id = str(payload.get("client_id", "")).strip()
+        client_secret = str(payload.get("client_secret", "")).strip()
+        if bool(client_id) != bool(client_secret):
+            print(json.dumps({"ok": False, "error": "Provide both OAuth Client ID and Client Secret, or leave both empty."}))
             return 1
         d = config_dir()
         d.mkdir(parents=True, exist_ok=True)
         os.chmod(d, 0o700)
         conf = rclone_conf()
-        r = subprocess.run(
-            [rclone_bin, "--config", str(conf), "config", "create", REMOTE_NAME, "drive"],
-            capture_output=True, text=True,
-        )
+        # Clear any stale tokenless config from an interrupted sign-in attempt.
+        if conf.exists() and not is_signed_in():
+            conf.unlink(missing_ok=True)
+        cmd = [rclone_bin, "--config", str(conf), "config", "create", REMOTE_NAME, "drive"]
+        if client_id and client_secret:
+            cmd.extend(["client_id", client_id, "client_secret", client_secret])
+        r = subprocess.run(cmd, capture_output=True, text=True)
         if conf.exists():
             os.chmod(conf, 0o600)
         if r.returncode != 0 or not is_signed_in():
+            # Avoid leaving a broken tokenless remote behind.
+            if conf.exists() and not is_signed_in():
+                conf.unlink(missing_ok=True)
             err = r.stderr.strip() or r.stdout.strip() or "Google Drive OAuth sign-in failed"
+            if not client_id:
+                err += (
+                    " (If Google returned 'Error 403: rate_limit_exceeded' for rclone's shared app, "
+                    "retry with your own Google Cloud Desktop OAuth Client ID and Client Secret.)"
+                )
             print(json.dumps({"ok": False, "error": err}))
             return 1
         ok, msg, open_path = do_mount(rclone_bin)
         print(json.dumps({"ok": True, "message": msg if ok else "Signed in to Google Drive", "open_path": open_path}))
         return 0
 
+    if act == "import_rclone":
+        if not rclone_bin:
+            print(json.dumps({"ok": False, "error": f"Install rclone first: {install_hint()}"}))
+            return 1
+        src_name = str(payload.get("remote_name", "")).strip()
+        src_cp = parse_rclone_ini(system_rclone_conf())
+        if not src_name or not section_has_drive_auth(src_cp, src_name):
+            print(json.dumps({"ok": False, "error": f"Authorized Google Drive remote not found in ~/.config/rclone/rclone.conf: {src_name}"}))
+            return 1
+        d = config_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        os.chmod(d, 0o700)
+        dst_cp = configparser.RawConfigParser()
+        dst_cp.add_section(REMOTE_NAME)
+        for k, v in src_cp.items(src_name):
+            dst_cp.set(REMOTE_NAME, k, v)
+        tmp = rclone_conf().with_suffix(".conf.tmp")
+        with open(tmp, "w", encoding="utf-8") as fh:
+            dst_cp.write(fh)
+        os.chmod(tmp, 0o600)
+        tmp.replace(rclone_conf())
+        ok, msg, open_path = do_mount(rclone_bin)
+        print(json.dumps({"ok": True, "message": msg if ok else f"Imported {src_name}", "open_path": open_path}))
+        return 0
+
     if act == "mount":
         if not rclone_bin:
-            print(json.dumps({"ok": False, "error": "Install rclone first: sudo pacman -S rclone"}))
+            print(json.dumps({"ok": False, "error": f"Install rclone first: {install_hint()}"}))
             return 1
         if not is_signed_in():
             print(json.dumps({"ok": False, "error": "Sign in to Google Drive first"}))

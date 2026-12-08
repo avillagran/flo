@@ -119,6 +119,41 @@ sys.exit(0)
         assert rc == 0 and json.loads(out)["ok"] is True
         assert not conf.exists()
 
+        # 8. Tokenless rclone.conf (e.g. after Google 403 rate_limit_exceeded) counts as NOT signed in
+        conf.parent.mkdir(parents=True, exist_ok=True)
+        conf.write_text("[flo-gdrive]\ntype = drive\n")
+        rc, out, _ = run_plugin(["status"], env)
+        st = json.loads(out)
+        assert st["summary"] == "Not signed in"
+
+        # 9. Custom OAuth client_id + client_secret are forwarded to rclone config create
+        rc, out, _ = run_plugin(["action", "sign_in"], env, {
+            "client_id": "my-id.apps.googleusercontent.com",
+            "client_secret": "my-secret",
+        })
+        assert rc == 0 and json.loads(out)["ok"] is True
+        logs = log_file.read_text().splitlines()
+        assert any("client_id my-id.apps.googleusercontent.com client_secret my-secret" in l for l in logs)
+
+        # 10. Half-filled OAuth credentials are rejected cleanly
+        rc, out, _ = run_plugin(["action", "sign_out"], env, {})
+        assert rc == 0
+        rc, out, _ = run_plugin(["action", "sign_in"], env, {"client_id": "only-id"})
+        assert rc != 0 and json.loads(out)["ok"] is False
+
+        # 11. Existing ~/.config/rclone/rclone.conf Drive remote can be imported in one click
+        sys_conf = root / "config/rclone/rclone.conf"
+        sys_conf.parent.mkdir(parents=True, exist_ok=True)
+        sys_conf.write_text("[personal-drive]\ntype = drive\nclient_id = cid\ntoken = {\"access_token\":\"ok\"}\n")
+        rc, out, _ = run_plugin(["status"], env)
+        st = json.loads(out)
+        assert "import_rclone" in [a["id"] for a in st["actions"]]
+        rc, out, _ = run_plugin(["action", "import_rclone"], env, {"remote_name": "personal-drive"})
+        assert rc == 0 and json.loads(out)["ok"] is True
+        assert stat.S_IMODE(conf.stat().st_mode) == 0o600
+        assert "personal-drive" not in conf.read_text()
+        assert "[flo-gdrive]" in conf.read_text()
+
     print("test_gdrive.py PASSED")
 
 
