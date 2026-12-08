@@ -21,7 +21,9 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 import uuid
 import webbrowser
 from datetime import datetime
@@ -234,6 +236,130 @@ def find_downloaded_oauth_json(since_mtime: float = 0.0) -> tuple[Path | None, s
         if cid and sec:
             return path, cid, sec, pid
     return None, "", "", ""
+
+
+def find_project_id_for_client(client_id: str) -> str:
+    """Look in Downloads for a Google OAuth JSON matching client_id to recover project_id."""
+    if not client_id:
+        return ""
+    dl = downloads_dir()
+    if not dl.is_dir():
+        return ""
+    try:
+        for entry in dl.iterdir():
+            if not entry.is_file() or entry.suffix.lower() != ".json":
+                continue
+            try:
+                st = entry.stat()
+                if st.st_size == 0 or st.st_size > 65536:
+                    continue
+                cid, _, pid = parse_google_oauth_json_info(entry.read_text(encoding="utf-8", errors="ignore"))
+            except OSError:
+                continue
+            if cid == client_id and pid:
+                return pid
+    except OSError:
+        pass
+    return ""
+
+
+def short_client_id(client_id: str) -> str:
+    if not client_id:
+        return ""
+    if len(client_id) <= 22:
+        return client_id
+    return client_id[:18] + "\u2026"
+
+
+def fetch_drive_account(rclone_bin: str) -> tuple[str, str]:
+    """Best-effort lookup of the signed-in Google account (email, displayName)."""
+    if os.environ.get("FLO_GDRIVE_OFFLINE") == "1":
+        return "", ""
+    conf = rclone_conf()
+    for attempt in range(2):
+        cp = parse_rclone_ini(conf)
+        raw_tok = cp.get(REMOTE_NAME, "token", fallback="").strip()
+        if not raw_tok.startswith("{"):
+            return "", ""
+        try:
+            tok = json.loads(raw_tok)
+            access_token = str(tok.get("access_token", "")).strip()
+        except Exception:
+            return "", ""
+        if not access_token:
+            return "", ""
+        req = urllib.request.Request(
+            "https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress)",
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=2.5) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            user = data.get("user") if isinstance(data, dict) else None
+            if isinstance(user, dict):
+                email = str(user.get("emailAddress", "")).strip()
+                name = str(user.get("displayName", "")).strip()
+                return email, name
+            return "", ""
+        except urllib.error.HTTPError as e:
+            if e.code == 401 and attempt == 0 and rclone_bin:
+                # Let rclone refresh the expired access token once, then retry.
+                try:
+                    subprocess.run(
+                        [rclone_bin, "--config", str(conf), "about", f"{REMOTE_NAME}:", "--json"],
+                        capture_output=True, text=True, timeout=5,
+                    )
+                    continue
+                except Exception:
+                    return "", ""
+            return "", ""
+        except Exception:
+            return "", ""
+    return "", ""
+
+
+def resolve_connection_info(
+    rclone_bin: str,
+    state: dict,
+    known_project_id: str = "",
+    allow_network: bool = True,
+) -> dict:
+    """Return cached or freshly discovered account + OAuth app metadata."""
+    cp = parse_rclone_ini(rclone_conf())
+    cid = cp.get(REMOTE_NAME, "client_id", fallback="").strip()
+    prev = state.get("account") if isinstance(state.get("account"), dict) else {}
+    same_client = prev.get("client_id", "") == cid
+
+    email = str(prev.get("email", "")).strip() if same_client else ""
+    name = str(prev.get("name", "")).strip() if same_client else ""
+    pid = known_project_id.strip() or (str(prev.get("project_id", "")).strip() if same_client else "")
+
+    changed = not same_client or (known_project_id.strip() and known_project_id.strip() != prev.get("project_id", ""))
+    if cid and not pid:
+        found_pid = find_project_id_for_client(cid)
+        if found_pid:
+            pid = found_pid
+            changed = True
+    if not email and allow_network:
+        f_email, f_name = fetch_drive_account(rclone_bin)
+        if f_email or f_name:
+            email, name = f_email, f_name
+            changed = True
+
+    info = {"email": email, "name": name, "project_id": pid, "client_id": cid}
+    if changed:
+        state["account"] = info
+        save_state(state)
+    return info
+
+
+def format_oauth_app(info: dict) -> str:
+    cid = str(info.get("client_id", "")).strip()
+    pid = str(info.get("project_id", "")).strip()
+    if not cid:
+        return "rclone shared client"
+    short = short_client_id(cid)
+    return f"{pid} ({short})" if pid else short
 
 
 def open_browser_url(url: str) -> None:
@@ -459,6 +585,7 @@ def perform_rclone_sign_in(
     rclone_bin: str,
     client_id: str = "",
     client_secret: str = "",
+    project_id: str = "",
     proc_holder: dict | None = None,
     timeout_s: float | None = None,
 ) -> tuple[bool, str, str]:
@@ -496,6 +623,9 @@ def perform_rclone_sign_in(
             conf.unlink(missing_ok=True)
         err = (stderr or "").strip() or (stdout or "").strip() or "Google Drive authorization did not complete"
         return False, err, ""
+    state = load_state()
+    state.pop("account", None)
+    resolve_connection_info(rclone_bin, state, known_project_id=project_id, allow_network=True)
     ok, msg, open_path = do_mount(rclone_bin)
     return True, (msg if ok else "Signed in to Google Drive"), open_path
 
@@ -863,7 +993,8 @@ def run_guided_setup(rclone_bin: str) -> tuple[bool, str, str]:
                     })
                     return
                 ok, msg, open_path = perform_rclone_sign_in(
-                    rclone_bin, cid, sec, proc_holder=proc_holder, timeout_s=60.0 if use_default else 180.0
+                    rclone_bin, cid, sec, project_id=found_pid, proc_holder=proc_holder,
+                    timeout_s=60.0 if use_default else 180.0
                 )
                 if ok:
                     with lock:
@@ -940,16 +1071,11 @@ def run_sync_rule(sync_id: str) -> tuple[bool, str]:
     return False, err
 
 
-def cmd_status() -> int:
+def cmd_status(mounts_only: bool = False) -> int:
     rclone_bin = find_rclone()
     signed = is_signed_in()
     mp = mount_path()
     mounted = is_mounted(mp)
-    state = load_state()
-
-    dep_missing = ""
-    if not rclone_bin:
-        dep_missing = f"Requires rclone. Install it with: {install_hint()}"
 
     mounts = []
     if mounted:
@@ -962,8 +1088,38 @@ def cmd_status() -> int:
             "disconnect_payload": {},
         })
 
+    if mounts_only:
+        print(json.dumps({"mounts": mounts}))
+        return 0
+
+    state = load_state()
+
+    dep_missing = ""
+    if not rclone_bin:
+        dep_missing = f"Requires rclone. Install it with: {install_hint()}"
+
     items = []
+    conn_info: dict = {}
+    if signed:
+        conn_info = resolve_connection_info(rclone_bin, state, allow_network=True)
+        email = conn_info.get("email", "")
+        name = conn_info.get("name", "")
+        if email and name and len(f"{name} ({email})") <= 46:
+            acc_title = f"Account: {name} ({email})"
+        elif email:
+            acc_title = f"Account: {email}"
+        else:
+            acc_title = "Account: Connected"
+        items.append({
+            "icon": "lock",
+            "title": acc_title,
+            "detail": f"OAuth app: {format_oauth_app(conn_info)}",
+            "actions": [],
+        })
+
+    sync_count = 0
     for s in state.get("syncs", []):
+        sync_count += 1
         loc = tilde(s.get("local_path", ""))
         rem = "/" + s.get("remote_path", "").strip("/")
         mode = s.get("mode", "bisync")
@@ -975,6 +1131,7 @@ def cmd_status() -> int:
         if last:
             detail += f" \u00b7 {st_txt} ({last})"
         items.append({
+            "icon": "refresh",
             "title": f"{loc} \u2194 Drive:{rem}",
             "detail": detail,
             "open_path": os.path.expanduser(s.get("local_path", "")),
@@ -1054,10 +1211,13 @@ def cmd_status() -> int:
         dl_path, _, _, _ = find_downloaded_oauth_json()
         summary = f"Not signed in \u00b7 key ready ({dl_path.name})" if dl_path else "Not signed in"
     else:
-        n_syncs = len(items)
         parts = ["Mounted" if mounted else "Signed in"]
-        if n_syncs:
-            parts.append(f"{n_syncs} sync rule" + ("" if n_syncs == 1 else "s"))
+        if conn_info.get("email"):
+            parts.append(conn_info["email"])
+        if conn_info.get("project_id"):
+            parts.append(conn_info["project_id"])
+        if sync_count:
+            parts.append(f"{sync_count} sync rule" + ("" if sync_count == 1 else "s"))
         summary = " \u00b7 ".join(parts)
 
     print(json.dumps({
@@ -1083,9 +1243,10 @@ def cmd_action(act: str, payload: dict) -> int:
             print(json.dumps({"ok": False, "error": "Provide both OAuth Client ID and Client Secret, or leave both empty."}))
             return 1
         if not client_id and not use_default:
-            _, dl_cid, dl_sec, _ = find_downloaded_oauth_json()
+            _, dl_cid, dl_sec, dl_pid = find_downloaded_oauth_json()
             if dl_cid and dl_sec:
                 client_id, client_secret = dl_cid, dl_sec
+                project_id = dl_pid
             else:
                 # No personal key yet: open the semi-automatic browser wizard
                 # instead of hitting Google's 403 rate limit on rclone's shared client.
@@ -1095,7 +1256,9 @@ def cmd_action(act: str, payload: dict) -> int:
                     return 0
                 print(json.dumps({"ok": False, "error": msg}))
                 return 1
-        ok, msg, open_path = perform_rclone_sign_in(rclone_bin, client_id, client_secret)
+        else:
+            project_id = str(payload.get("project_id", "")).strip()
+        ok, msg, open_path = perform_rclone_sign_in(rclone_bin, client_id, client_secret, project_id=project_id)
         if ok:
             print(json.dumps({"ok": True, "message": msg, "open_path": open_path}))
             return 0
@@ -1134,6 +1297,9 @@ def cmd_action(act: str, payload: dict) -> int:
             dst_cp.write(fh)
         os.chmod(tmp, 0o600)
         tmp.replace(rclone_conf())
+        state = load_state()
+        state.pop("account", None)
+        resolve_connection_info(rclone_bin, state, allow_network=True)
         ok, msg, open_path = do_mount(rclone_bin)
         print(json.dumps({"ok": True, "message": msg if ok else f"Imported {src_name}", "open_path": open_path}))
         return 0
@@ -1220,6 +1386,7 @@ def cmd_action(act: str, payload: dict) -> int:
         for s in state.get("syncs", []):
             remove_timer(s.get("id", ""))
         state["syncs"] = []
+        state.pop("account", None)
         save_state(state)
         rclone_conf().unlink(missing_ok=True)
         print(json.dumps({"ok": True, "message": "Signed out of Google Drive"}))
@@ -1243,7 +1410,7 @@ def main() -> int:
         return 2
     cmd = sys.argv[1]
     if cmd == "status":
-        return cmd_status()
+        return cmd_status(mounts_only=("--mounts-only" in sys.argv[2:]))
     if cmd == "cleanup":
         return cmd_cleanup()
     if cmd == "run-sync" and len(sys.argv) >= 3:

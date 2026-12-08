@@ -433,6 +433,7 @@ void Pane::navigate(const std::string &path, const std::string &select, bool his
     model_.remote = !is_virtual_folder(p) && network_location(p);
     const bool recalled = recall_listing();
     files()->reload(true);
+    files()->sync_spinner();
     files()->set_current(-1, true);
     if (recalled && !pending_select_.empty()) {
         int at = model_.index_of_name(pending_select_);
@@ -813,6 +814,7 @@ void Pane::reload(bool keep) {
         keep_current_ = model_.path(v->current());
     }
     model_.loading = true;
+    files()->sync_spinner();
     files()->redraw();
     list_now(keep);
 }

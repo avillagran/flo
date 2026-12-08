@@ -58,6 +58,7 @@ public:
     void draw_band_header(int band, int x, int y, int w, int h) override;
     void band_header_clicked(int band, int x, int y) override;
     void draw() override;
+    void sync_spinner();
 
     // Requested thumbnail sizes (large for cards, normal for rows).
     static constexpr int kGridPx = 256, kListPx = 128;
@@ -70,7 +71,6 @@ private:
     void draw_row_item(int i, int x, int y, int w, int h, const ItemState &s);
     void draw_column_item(int i, int x, int y, int w, int h, const ItemState &s);
     void draw_badge(const Entry &e, const std::string &path, int x, int y, int size, fo::Rgb matte);
-    void sync_spinner();
     static void spin(void *data);
     bool show_loading() const;
     FolderModel *model_;

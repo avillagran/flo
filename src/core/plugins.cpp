@@ -603,6 +603,7 @@ PluginStatus query_status(const PluginInfo &plugin, int timeout_ms, bool mounts_
             it.title = iv["title"].str();
             it.detail = iv["detail"].str();
             it.open_path = iv["open_path"].str();
+            it.icon = iv["icon"].str();
             const json::Value &acts = iv["actions"];
             if (acts.is_array()) {
                 for (const auto &av : acts.array)

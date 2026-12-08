@@ -58,6 +58,7 @@ struct PluginItem {
     std::string title;
     std::string detail;
     std::string open_path;
+    std::string icon;
     std::vector<PluginAction> actions;
 };
 

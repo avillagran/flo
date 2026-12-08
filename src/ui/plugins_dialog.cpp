@@ -563,7 +563,7 @@ void PluginsDialog::draw() {
         for (const auto &it : st->items) {
             if (dy + kItemRowH > detail_y_ + detail_h_)
                 break;
-            fo::icon::draw("refresh", cx_ + kPad, dy + 11, 15, t.dim());
+            fo::icon::draw(it.icon.empty() ? "refresh" : it.icon.c_str(), cx_ + kPad, dy + 11, 15, t.dim());
             int right_x = cx_ + cw_ - kPad;
             for (int k = int(it.actions.size()) - 1; k >= 0; --k) {
                 const auto &a = it.actions[size_t(k)];

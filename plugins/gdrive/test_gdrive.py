@@ -45,7 +45,12 @@ if "--config" in args:
     conf = Path(args[args.index("--config") + 1])
 if "config" in args and "create" in args:
     conf.parent.mkdir(parents=True, exist_ok=True)
-    conf.write_text("[flo-gdrive]\\ntype = drive\\ntoken = fake\\n")
+    lines = ["[flo-gdrive]", "type = drive", "token = fake"]
+    if "client_id" in args:
+        lines.append("client_id = " + args[args.index("client_id") + 1])
+    if "client_secret" in args:
+        lines.append("client_secret = " + args[args.index("client_secret") + 1])
+    conf.write_text("\\n".join(lines) + "\\n")
 elif "mount" in args or "nfsmount" in args:
     sub = "nfsmount" if "nfsmount" in args else "mount"
     mp = Path(args[args.index(sub) + 2])
@@ -62,6 +67,7 @@ sys.exit(0)
         env["PATH"] = f"{fake_bin}:{env.get('PATH', '')}"
         env["FLO_GDRIVE_TEST_FAKE_MOUNT"] = "1"
         env["FLO_GDRIVE_SKIP_SYSTEMCTL"] = "1"
+        env["FLO_GDRIVE_OFFLINE"] = "1"
         dl_dir = root / "downloads"
         dl_dir.mkdir()
         env["FLO_GDRIVE_DOWNLOADS_DIR"] = str(dl_dir)
@@ -85,11 +91,17 @@ sys.exit(0)
         conf = root / "config/flo/plugins/gdrive/rclone.conf"
         assert stat.S_IMODE(conf.stat().st_mode) == 0o600
 
-        # 3. Status shows active mount
+        # 3. Status shows active mount + account/OAuth app info, and --mounts-only fast path works
         rc, out, _ = run_plugin(["status"], env)
         st = json.loads(out)
         assert len(st["mounts"]) == 1
         assert st["mounts"][0]["label"] == "Google Drive"
+        assert len(st["items"]) == 1
+        assert st["items"][0]["icon"] == "lock"
+        assert "rclone shared client" in st["items"][0]["detail"]
+        rc, out, _ = run_plugin(["status", "--mounts-only"], env)
+        assert rc == 0
+        assert len(json.loads(out)["mounts"]) == 1
 
         # 4. Add sync rule (bisync, 15m) -> writes systemd timer & service
         local_sync = str(root / "home/Docs")
@@ -104,8 +116,10 @@ sys.exit(0)
 
         rc, out, _ = run_plugin(["status"], env)
         st = json.loads(out)
-        assert len(st["items"]) == 1
-        sync_id = st["items"][0]["actions"][0]["payload"]["sync_id"]
+        assert len(st["items"]) == 2
+        assert st["items"][0]["title"].startswith("Account:")
+        sync_item = st["items"][1]
+        sync_id = sync_item["actions"][0]["payload"]["sync_id"]
         is_macos = platform.system() == "Darwin"
         if is_macos:
             timer_file = root / f"home/Library/LaunchAgents/io.github.avillagran.flo.gdrive-sync.{sync_id}.plist"
@@ -239,6 +253,12 @@ sys.exit(0)
         assert json.loads(wout)["ok"] is True
         logs = log_file.read_text().splitlines()
         assert any("client_id 999.apps.googleusercontent.com client_secret GOCSPX-auto-detected" in l for l in logs)
+
+        # 13. Status displays the connected Google Cloud project_id and OAuth client_id
+        rc, out, _ = run_plugin(["status"], env)
+        st = json.loads(out)
+        assert "flo-drive-12345" in st["summary"], st
+        assert any("flo-drive-12345" in it["detail"] and "999.apps." in it["detail"] for it in st["items"]), st
 
     print("test_gdrive.py PASSED")
 

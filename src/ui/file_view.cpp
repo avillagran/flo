@@ -7,6 +7,7 @@
 
 #include "core/fsutil.h"
 #include "core/tree_size.h"
+#include "platform/platform.h"
 
 #include "fltk-omarchy/anim.h"
 #include "fltk-omarchy/i18n.h"
@@ -161,16 +162,21 @@ FileView::~FileView() {
 }
 
 bool FileView::show_loading() const {
-    return count() == 0 && model_ && model_->loading && model_->error.empty();
+    return model_ && model_->loading && model_->error.empty();
 }
 
 void FileView::sync_spinner() {
     if (show_loading()) {
+        const bool immediate = model_->remote || platform::is_removable_mount_path(model_->base);
+        if (immediate && !spin_visible_)
+            spin_visible_ = true;
         if (!spinning_) {
             spinning_ = true;
-            spin_visible_ = false;
-            // Short grace period so instant local folders never flash.
-            Fl::add_timeout(0.12, spin, this);
+            spin_visible_ = immediate;
+            // External/network drives show the spinner immediately (both empty
+            // and cached/reloading); fast local folders keep a 120 ms grace
+            // period so they never flash.
+            Fl::add_timeout(immediate ? (1.0 / 30) : 0.12, spin, this);
         }
     } else if (spinning_ || spin_visible_) {
         Fl::remove_timeout(spin, this);
@@ -282,7 +288,19 @@ void FileView::draw() {
         const fo::Theme &t = fo::theme();
         const std::string lbl = fo::tr("Loading\xE2\x80\xA6");
         fl_push_clip(x(), y(), w(), h());
-        if (mode_ == Mode::Column) {
+        if (count() > 0) {
+            // Reloading an already-populated or cached folder: sleek floating
+            // top-right pill so files stay visible while the spinner animates.
+            const int tw = int(fo::text::width(lbl, fo::text::REGULAR, 12));
+            const int pw = 12 + 12 + 8 + tw + 12;
+            const int ph = 28;
+            const int px = x() + std::max(10, w() - pw - 16);
+            const int py = y() + 10;
+            fo::paint::round_fill(px, py, pw, ph, rounded(8), t.card());
+            fo::paint::round_frame(px, py, pw, ph, rounded(8), 1, t.muted());
+            fo::paint::spinner(px + 16, py + ph / 2, 6, t.accent(), t.card());
+            fo::text::draw(lbl, px + 30, py, tw + 8, ph, t.dim(), fo::text::REGULAR, 12);
+        } else if (mode_ == Mode::Column) {
             const int cy = y() + 24;
             fo::paint::spinner(x() + 18, cy, 6, t.accent(), t.background());
             fo::text::draw(lbl, x() + 32, y() + 8, std::max(10, w() - 40), 32, t.dim(), fo::text::REGULAR, 12);
