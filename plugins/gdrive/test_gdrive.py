@@ -64,18 +64,17 @@ sys.exit(0)
         env["FLO_GDRIVE_DOWNLOADS_DIR"] = str(dl_dir)
         Path(env["HOME"]).mkdir()
 
-        # 1. Initial status: not signed in, clean 1-click Sign in + Guided setup (no scary fields)
+        # 1. Initial status: not signed in, single clean 1-click Sign in action (no scary fields)
         rc, out, _ = run_plugin(["status"], env)
         assert rc == 0, out
         st = json.loads(out)
         assert st["dependency_missing"] == ""
         assert st["summary"] == "Not signed in"
-        assert [a["id"] for a in st["actions"]] == ["sign_in", "guided_setup"]
+        assert [a["id"] for a in st["actions"]] == ["sign_in"]
         assert not st["actions"][0].get("fields")
-        assert not st["actions"][1].get("fields")
 
-        # 2. Sign in -> creates rclone.conf (0600) and mounts
-        rc, out, _ = run_plugin(["action", "sign_in"], env, {})
+        # 2. Sign in (with use_default) -> creates rclone.conf (0600) and mounts
+        rc, out, _ = run_plugin(["action", "sign_in"], env, {"use_default": True})
         assert rc == 0, out
         res = json.loads(out)
         assert res["ok"] is True
