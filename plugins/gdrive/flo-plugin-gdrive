@@ -239,6 +239,32 @@ def list_downloaded_oauth_jsons(since_mtime: float = 0.0) -> list[tuple[Path, st
     return out
 
 
+def delete_downloaded_oauth_json(filename: str) -> tuple[bool, str]:
+    """Safely delete a single verified Google OAuth JSON inside Downloads."""
+    name = filename.strip()
+    if not name or "/" in name or "\\" in name or name in (".", "..") or Path(name).name != name:
+        return False, "Invalid filename"
+    dl = downloads_dir()
+    if not dl.is_dir():
+        return False, "Downloads folder not found"
+    target = dl / name
+    if target.is_symlink() or not target.is_file():
+        return False, f"File not found in Downloads: {name}"
+    try:
+        if target.resolve().parent != dl.resolve():
+            return False, "Refusing to delete outside Downloads"
+        cid, sec, _ = parse_google_oauth_json_info(target.read_text(encoding="utf-8", errors="ignore"))
+    except OSError as e:
+        return False, str(e)
+    if not (cid and sec):
+        return False, "Refusing to delete a file that is not a Google OAuth JSON"
+    try:
+        target.unlink()
+    except OSError as e:
+        return False, str(e)
+    return True, f"Deleted {name} from Downloads"
+
+
 def find_downloaded_oauth_json(since_mtime: float = 0.0) -> tuple[Path | None, str, str, str]:
     """Look in Downloads for the newest Google Cloud Desktop OAuth JSON file."""
     found = list_downloaded_oauth_jsons(since_mtime)
@@ -659,6 +685,7 @@ WIZARD_HTML = """<!doctype html>
   .step-desc { color: var(--muted); font-size: 0.9rem; margin: 0 0 12px 34px; }
   .btn { display: inline-block; background: var(--accent); color: #0c1220; font-weight: 600; text-decoration: none; border: 0; border-radius: 8px; padding: 8px 14px; font-size: 0.9rem; cursor: pointer; }
   .btn.secondary { background: #262d3f; color: var(--fg); border: 1px solid var(--line); }
+  .btn.danger { background: rgba(248, 113, 113, 0.12); color: #fecaca; border: 1px solid #ef4444; }
   .btn.ok { background: var(--ok); color: #082012; }
   .btn:disabled, .btn.disabled { opacity: 0.42; pointer-events: none; cursor: not-allowed; }
   .card.locked { opacity: 0.52; }
@@ -813,13 +840,21 @@ function renderDetectedFiles() {
       meta.textContent = f.name;
       info.appendChild(proj);
       info.appendChild(meta);
+      const btns = document.createElement('div');
+      btns.style.cssText = 'display:flex;gap:8px;flex-shrink:0';
       const btn = document.createElement('button');
       btn.className = 'btn secondary';
       btn.textContent = 'Use ' + (f.project_id || 'this key');
-      btn.style.flexShrink = '0';
       btn.addEventListener('click', () => connect({ detected_file: f.name }));
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn danger';
+      delBtn.textContent = 'Delete';
+      delBtn.title = 'Delete this JSON key file from Downloads';
+      delBtn.addEventListener('click', () => deleteKey(f.name, f.project_id));
+      btns.appendChild(btn);
+      btns.appendChild(delBtn);
       row.appendChild(info);
-      row.appendChild(btn);
+      row.appendChild(btns);
       existingList.appendChild(row);
     });
   } else {
@@ -863,6 +898,29 @@ updateProjectLinks();
 function setStatus(kind, msg) {
   statusEl.className = 'status show ' + kind;
   statusEl.textContent = msg;
+}
+
+async function deleteKey(name, projectId) {
+  if (busy || finished) return;
+  const label = projectId ? (name + ' (project: ' + projectId + ')') : name;
+  if (!confirm('Delete ' + label + ' from Downloads?')) return;
+  try {
+    const r = await fetch('/api/delete_key?t=' + encodeURIComponent(token), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ detected_file: name }),
+    });
+    const data = await r.json();
+    if (data.ok) {
+      lastFilesSig = '';
+      setStatus('info', data.message || ('Deleted ' + name));
+      poll();
+    } else {
+      setStatus('err', data.error || 'Could not delete key file.');
+    }
+  } catch (e) {
+    setStatus('err', 'Connection lost: ' + e);
+  }
 }
 
 async function connect(payload) {
@@ -1029,6 +1087,14 @@ def run_guided_setup(rclone_bin: str) -> tuple[bool, str, str]:
                     state["message"] = "Google Drive setup cancelled"
                 self._send_json(200, {"ok": True})
                 done_event.set()
+                return
+            if route == "/api/delete_key":
+                want_name = str(data.get("detected_file", "")).strip()
+                ok, msg = delete_downloaded_oauth_json(want_name)
+                if ok:
+                    self._send_json(200, {"ok": True, "message": msg})
+                else:
+                    self._send_json(400, {"ok": False, "error": msg})
                 return
             if route == "/api/connect":
                 cid = ""

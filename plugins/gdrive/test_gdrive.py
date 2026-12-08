@@ -236,10 +236,35 @@ sys.exit(0)
         assert len(ws["detected_files"]) == 2, ws
         assert {f["project_id"] for f in ws["detected_files"]} == {"legacy-app-prod", "flo-drive-12345"}
 
+        # Path traversal and non-OAuth files are rejected by /api/delete_key
+        bad_del = urllib.request.Request(
+            f"{base}/api/delete_key?{q}",
+            data=json.dumps({"detected_file": "../rclone.log"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            urllib.request.urlopen(bad_del, timeout=5)
+            assert False, "expected HTTP 400 for path traversal delete"
+        except urllib.error.HTTPError as e:
+            assert e.code == 400
+
+        # Valid Delete removes only the unwanted OAuth JSON from Downloads
+        del_req = urllib.request.Request(
+            f"{base}/api/delete_key?{q}",
+            data=json.dumps({"detected_file": old_json.name}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(del_req, timeout=5) as resp:
+            assert json.loads(resp.read().decode("utf-8"))["ok"] is True
+        assert not old_json.exists()
+        assert dl_json.exists()
+
         # Mismatched project_id is rejected so an existing production project's JSON isn't used by mistake
         bad_req = urllib.request.Request(
             f"{base}/api/connect?{q}",
-            data=json.dumps({"detected_file": old_json.name, "expected_project_id": "flo-drive-12345"}).encode("utf-8"),
+            data=json.dumps({"detected_file": dl_json.name, "expected_project_id": "other-project-99"}).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )
