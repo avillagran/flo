@@ -198,6 +198,7 @@ sys.exit(0)
         )
         wproc.stdin.write("{}")
         wproc.stdin.close()
+        wproc.stdin = None
         for _ in range(50):
             if url_file.exists() and url_file.read_text().strip():
                 break
