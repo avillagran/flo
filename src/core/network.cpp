@@ -381,13 +381,15 @@ std::vector<GvfsShare> scan_gvfs(const std::string &dir) {
     DIR *d = dir.empty() ? nullptr : ::opendir(dir.c_str());
     if (!d)
         return out;
-    const bool is_fake = !xdg::test_hook("FLO_TEST_FAKE_GVFS").empty();
+    const std::string root = gvfs_root();
+    const bool check_mount = xdg::test_hook("FLO_TEST_FAKE_GVFS").empty() && !root.empty() &&
+                             clean_path(dir) == clean_path(root);
     while (dirent *e = ::readdir(d)) {
         const std::string name = e->d_name;
         if (name.empty() || name[0] == '.')
             continue;
         const std::string full = dir + "/" + name;
-        if (!is_fake && !platform::is_network_mount_active(full))
+        if (check_mount && !platform::is_network_mount_active(full))
             continue;
         out.push_back(gvfs_share(full, name));
         if (out.size() >= 256)
