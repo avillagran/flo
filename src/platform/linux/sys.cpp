@@ -1,12 +1,16 @@
 #include "platform/platform.h"
 
 #include "core/fsutil.h"
+#include "core/process.h"
+#include "core/xdg.h"
 
 #include <gio/gio.h>
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cerrno>
+#include <chrono>
 #include <climits>
 #include <csignal>
 #include <cstdio>
@@ -15,6 +19,7 @@
 #include <ctime>
 #include <fstream>
 #include <sstream>
+#include <thread>
 
 #include <fcntl.h>
 #include <linux/fs.h>
@@ -512,5 +517,71 @@ bool is_removable_mount_path(const std::string &path) {
 }
 
 const char *plugin_os() { return "linux"; }
+
+bool has_native_network_mounter() { return false; }
+
+NativeMountResult mount_network_uri(const std::string &, bool, const NativeMountAskPassword &) {
+    return {};
+}
+
+std::string network_mounts_root() {
+    std::string run = xdg::runtime_dir();
+    if (run.empty())
+        run = "/run/user/" + std::to_string(::getuid());
+    return run + "/gvfs";
+}
+
+bool is_network_mount_active(const std::string &) { return true; }
+
+namespace {
+std::string gio_reason(const ProcessResult &r) {
+    std::string line;
+    std::size_t start = 0;
+    while (start < r.err.size()) {
+        auto nl = r.err.find('\n', start);
+        std::string l = r.err.substr(start, nl == std::string::npos ? std::string::npos : nl - start);
+        while (!l.empty() && std::isspace(static_cast<unsigned char>(l.back())))
+            l.pop_back();
+        if (!l.empty())
+            line = l;
+        if (nl == std::string::npos)
+            break;
+        start = nl + 1;
+    }
+    if (line.compare(0, 5, "gio: ") == 0)
+        line = line.substr(5);
+    const auto sep = line.find(": ");
+    if (sep != std::string::npos) {
+        const std::string head = line.substr(0, sep);
+        if (head.find("://") != std::string::npos || (!head.empty() && head[0] == '/'))
+            line = line.substr(sep + 2);
+    }
+    if (line.size() > 300)
+        line.resize(300);
+    if (line.empty())
+        line = r.timed_out ? "gio didn't answer in time" : "gio failed";
+    return line;
+}
+} // namespace
+
+std::string unmount_network_share(const std::string &uri, const std::string &) {
+    if (xdg::find_program("gio").empty())
+        return "gio isn't installed";
+    for (int tries = 0;; ++tries) {
+        RunOptions opt;
+        opt.timeout_ms = 20000;
+        opt.max_output = 16 * 1024;
+        opt.set_env = {"LC_ALL=C"};
+        const ProcessResult r = run_process({"gio", "mount", "-u", uri}, opt);
+        if (r.ok())
+            return {};
+        const std::string reason = gio_reason(r);
+        if (reason.find("busy") == std::string::npos)
+            return reason;
+        if (tries >= 5)
+            return "The location is still in use: close the files open in it";
+        std::this_thread::sleep_for(std::chrono::milliseconds(300 * (tries + 1)));
+    }
+}
 
 } // namespace flo::platform

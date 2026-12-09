@@ -141,5 +141,33 @@ bool is_removable_mount_path(const std::string &path);
 // OS tag used in native release plugin archive names ("linux" or "macos").
 const char *plugin_os();
 
+// Platform-native network mounting (Linux delegates to GIO/GVfs; macOS mounts
+// sftp:// / ssh:// via rclone nfsmount or sshfs and smb:// via mount_smbfs).
+struct NativeMountPrompt {
+    std::string message;
+    std::string user;
+    bool needs_user = false;
+};
+struct NativeMountReply {
+    bool accepted = false;
+    std::string user;
+    std::string password;
+};
+using NativeMountAskPassword = std::function<NativeMountReply(const NativeMountPrompt &)>;
+
+struct NativeMountResult {
+    bool handled = false;
+    std::string local_path;
+    std::string landing;
+    std::string error;
+};
+
+bool has_native_network_mounter();
+NativeMountResult mount_network_uri(const std::string &uri, bool trusted_host,
+                                    const NativeMountAskPassword &ask_password);
+std::string network_mounts_root();
+bool is_network_mount_active(const std::string &path);
+std::string unmount_network_share(const std::string &uri, const std::string &path);
+
 } // namespace platform
 } // namespace flo

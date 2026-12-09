@@ -54,6 +54,7 @@ pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
 
 set(FLO_PLATFORM_CORE_SOURCES
   src/platform/macos/dbus_service.cpp
+  src/platform/macos/mounter.cpp
   src/platform/macos/portal_service.cpp
   src/platform/macos/sys.cpp
   src/platform/macos/watcher.cpp

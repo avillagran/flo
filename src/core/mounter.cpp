@@ -2,10 +2,13 @@
 #include "core/fsutil.h"
 #include "core/gmain_thread.h"
 #include "core/xdg.h"
+#include "platform/platform.h"
 
 #include <atomic>
-#include <sys/stat.h>
+#include <condition_variable>
 #include <mutex>
+#include <sys/stat.h>
+#include <thread>
 
 #include <gio/gio.h>
 
@@ -21,6 +24,17 @@ struct Mounter::Impl {
     uint64_t request_id = 0;
     uint64_t next_request = 1;
     MountCallbacks cb;
+
+    // Platform-native mount worker synchronization (e.g. macOS SFTP/SMB):
+    std::mutex native_mu;
+    std::condition_variable native_cv;
+    uint64_t native_req_id = 0;
+    bool native_waiting = false;
+    bool native_answered = false;
+    bool native_accepted = false;
+    bool native_destroyed = false;
+    std::string native_user;
+    std::string native_password;
 
     void post_request(const MountRequest &r) {
         auto f = cb.on_request;
@@ -106,6 +120,13 @@ Mounter::Mounter(EventQueue &queue) : impl_(std::make_shared<Impl>()) {
 
 Mounter::~Mounter() {
     auto impl = impl_;
+    {
+        std::lock_guard<std::mutex> lk(impl->native_mu);
+        impl->native_destroyed = true;
+        impl->native_answered = true;
+        impl->native_accepted = false;
+        impl->native_cv.notify_all();
+    }
     // A prompt nobody will answer would keep GVfs waiting.
     GMainThread::instance().invoke_sync([impl] {
         if (impl->op && impl->request_id)
@@ -238,6 +259,49 @@ bool Mounter::mount(const std::string &uri, bool trusted_host, MountCallbacks ca
             fake_mount(impl, uri, fake);
             return;
         }
+        if (platform::has_native_network_mounter()) {
+            std::thread([impl, uri, trusted_host] {
+                auto ask_pw = [impl](const platform::NativeMountPrompt &prompt) -> platform::NativeMountReply {
+                    uint64_t id = 0;
+                    {
+                        std::lock_guard<std::mutex> lk(impl->native_mu);
+                        if (impl->native_destroyed)
+                            return {};
+                        id = impl->next_request++;
+                        impl->native_req_id = id;
+                        impl->native_waiting = true;
+                        impl->native_answered = false;
+                        impl->native_accepted = false;
+                        impl->native_user.clear();
+                        impl->native_password.clear();
+                    }
+                    MountRequest r;
+                    r.id = id;
+                    r.kind = MountRequest::Password;
+                    r.message = prompt.message;
+                    r.user = prompt.user;
+                    r.needs_user = prompt.needs_user;
+                    impl->post_request(r);
+
+                    std::unique_lock<std::mutex> lk(impl->native_mu);
+                    impl->native_cv.wait(lk, [&] { return impl->native_answered || impl->native_destroyed; });
+                    platform::NativeMountReply rep;
+                    rep.accepted = impl->native_accepted && !impl->native_destroyed;
+                    rep.user = impl->native_user;
+                    rep.password = impl->native_password;
+                    impl->native_waiting = false;
+                    impl->native_req_id = 0;
+                    impl->native_password.clear();
+                    return rep;
+                };
+
+                const platform::NativeMountResult res = platform::mount_network_uri(uri, trusted_host, ask_pw);
+                GMainThread::instance().invoke([impl, res] {
+                    impl->complete(res.local_path, res.landing, res.error);
+                });
+            }).detach();
+            return;
+        }
         GFile *file = g_file_new_for_uri(uri.c_str());
         g_file_mount_enclosing_volume(
             file, G_MOUNT_MOUNT_NONE, impl->op, nullptr,
@@ -289,6 +353,17 @@ bool Mounter::mount(const std::string &uri, bool trusted_host, MountCallbacks ca
 void Mounter::reply_password(uint64_t request, const std::string &user, const std::string &password,
                              const std::string &domain) {
     auto impl = impl_;
+    {
+        std::lock_guard<std::mutex> lk(impl->native_mu);
+        if (impl->native_waiting && impl->native_req_id == request) {
+            impl->native_user = user;
+            impl->native_password = password;
+            impl->native_accepted = true;
+            impl->native_answered = true;
+            impl->native_cv.notify_all();
+            return;
+        }
+    }
     GMainThread::instance().invoke([impl, request, user, password, domain] {
         if (!impl->op || impl->request_id != request)
             return;
@@ -317,6 +392,15 @@ void Mounter::reply_choice(uint64_t request, int choice) {
 
 void Mounter::abort(uint64_t request) {
     auto impl = impl_;
+    {
+        std::lock_guard<std::mutex> lk(impl->native_mu);
+        if (impl->native_waiting && impl->native_req_id == request) {
+            impl->native_accepted = false;
+            impl->native_answered = true;
+            impl->native_cv.notify_all();
+            return;
+        }
+    }
     GMainThread::instance().invoke([impl, request] {
         if (!impl->op || impl->request_id != request)
             return;

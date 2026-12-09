@@ -1,6 +1,7 @@
 #include "platform/platform.h"
 
 #include "core/fsutil.h"
+#include "core/xdg.h"
 
 #include <gio/gio.h>
 
@@ -362,6 +363,10 @@ bool is_ignored_drive_mount(const MountInfo &m) {
                                                "/nix",    "/snap",    "/swap",    "/System", "/Library",
                                                "/private", "/dev"};
     if (m.root_path.compare(0, 2, "/.") == 0 || m.options.find("nobrowse") != std::string::npos)
+        return true;
+    // Flo's own network/plugin mounts (SFTP, SMB, Google Drive, Time Capsule)
+    // appear under Network, not duplicated under Devices.
+    if (path_inside(m.root_path, xdg::cache_home() + "/flo/mounts"))
         return true;
     for (const char *r : system_roots) {
         const std::string root = r;

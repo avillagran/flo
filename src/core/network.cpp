@@ -5,6 +5,7 @@
 #include "core/process.h"
 #include "core/uri.h"
 #include "core/xdg.h"
+#include "platform/platform.h"
 
 #include <algorithm>
 #include <cctype>
@@ -65,12 +66,7 @@ std::string parse_dropbox_status(const std::string &output) {
 
 std::string sftp_uri(const std::string &host) { return "sftp://" + host + "/"; }
 
-std::string gvfs_root() {
-    std::string run = xdg::runtime_dir();
-    if (run.empty())
-        run = "/run/user/" + std::to_string(::getuid());
-    return run + "/gvfs";
-}
+std::string gvfs_root() { return platform::network_mounts_root(); }
 
 std::string gvfs_sftp_path(const std::string &host) { return gvfs_root() + "/sftp:host=" + host; }
 
@@ -385,11 +381,15 @@ std::vector<GvfsShare> scan_gvfs(const std::string &dir) {
     DIR *d = dir.empty() ? nullptr : ::opendir(dir.c_str());
     if (!d)
         return out;
+    const bool is_fake = !xdg::test_hook("FLO_TEST_FAKE_GVFS").empty();
     while (dirent *e = ::readdir(d)) {
         const std::string name = e->d_name;
         if (name.empty() || name[0] == '.')
             continue;
-        out.push_back(gvfs_share(dir + "/" + name, name));
+        const std::string full = dir + "/" + name;
+        if (!is_fake && !platform::is_network_mount_active(full))
+            continue;
+        out.push_back(gvfs_share(full, name));
         if (out.size() >= 256)
             break;
     }
@@ -409,36 +409,6 @@ std::string gvfs_dir() {
     return is_dir(root) ? root : std::string();
 }
 
-// gio's error as one line, without its program prefix or the echoed URI.
-static std::string gio_reason(const ProcessResult &r) {
-    std::string line;
-    std::size_t start = 0;
-    while (start < r.err.size()) {
-        auto nl = r.err.find('\n', start);
-        std::string l = r.err.substr(start, nl == std::string::npos ? std::string::npos : nl - start);
-        while (!l.empty() && std::isspace(static_cast<unsigned char>(l.back())))
-            l.pop_back();
-        if (!l.empty())
-            line = l;
-        if (nl == std::string::npos)
-            break;
-        start = nl + 1;
-    }
-    if (line.compare(0, 5, "gio: ") == 0)
-        line = line.substr(5);
-    const auto sep = line.find(": ");
-    if (sep != std::string::npos) {
-        const std::string head = line.substr(0, sep);
-        if (head.find("://") != std::string::npos || (!head.empty() && head[0] == '/'))
-            line = line.substr(sep + 2);
-    }
-    if (line.size() > 300)
-        line.resize(300);
-    if (line.empty())
-        line = r.timed_out ? "gio didn't answer in time" : "gio failed";
-    return line;
-}
-
 std::string unmount_location(const GvfsShare &share) {
     const std::string fake = xdg::test_hook("FLO_TEST_FAKE_GVFS");
     if (!fake.empty()) {
@@ -449,23 +419,7 @@ std::string unmount_location(const GvfsShare &share) {
             fake + "/.unmounted-" + path_basename(share.path) + "-" + std::to_string(std::time(nullptr));
         return ::rename(share.path.c_str(), aside.c_str()) == 0 ? std::string() : "Couldn't disconnect";
     }
-    if (xdg::find_program("gio").empty())
-        return "gio isn't installed";
-    for (int tries = 0;; ++tries) {
-        RunOptions opt;
-        opt.timeout_ms = 20000;
-        opt.max_output = 16 * 1024;
-        opt.set_env = {"LC_ALL=C"};
-        const ProcessResult r = run_process({"gio", "mount", "-u", share.uri}, opt);
-        if (r.ok())
-            return {};
-        const std::string reason = gio_reason(r);
-        if (reason.find("busy") == std::string::npos)
-            return reason;
-        if (tries >= 5)
-            return "The location is still in use: close the files open in it";
-        std::this_thread::sleep_for(std::chrono::milliseconds(300 * (tries + 1)));
-    }
+    return platform::unmount_network_share(share.uri, share.path);
 }
 
 void Network::refresh_shares(std::function<void(std::vector<GvfsShare>)> done) {
