@@ -67,6 +67,10 @@
   "one": "%n server found on this network",
   "other": "%n servers found on this network"
  },
+ "%n skipped": {
+  "one": "%n skipped",
+  "other": "%n skipped"
+ },
  "%n thumbnails": {
   "one": "%n thumbnail",
   "other": "%n thumbnails"

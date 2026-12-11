@@ -68,6 +68,8 @@ struct OpProgress {
     double speed_bps = 0.0;    // smoothed bytes/sec
     double eta_seconds = -1.0; // < 0 when unknown
     bool scanning = false;
+    bool checking = false;
+    std::size_t skipped_items = 0;
     std::vector<PartProgress> parts;
 };
 

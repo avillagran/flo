@@ -1957,7 +1957,7 @@ void Pane::op_progress(const OpProgress &p) {
         disp_total_ = disp_file_ = disp_folder_ = 0.0;
         speed_hist_.clear();
     }
-    if (p.speed_bps > 0.0) {
+    if (p.speed_bps > 0.0 && !p.scanning && !p.checking) {
         if (speed_hist_.size() >= 36)
             speed_hist_.erase(speed_hist_.begin());
         speed_hist_.push_back(p.speed_bps);
@@ -2115,6 +2115,8 @@ void Pane::draw_copy_card() {
         label = fo::tr("Paused");
     else if (progress_.scanning)
         label = fo::tr("Scanning\xE2\x80\xA6");
+    else if (progress_.checking)
+        label = fo::tr("Checking\xE2\x80\xA6");
 
     // 1. Header row: animated status dot/spinner + summary + speed/ETA + expand toggle
     const int hy = card_y_ + 8;
@@ -2141,9 +2143,10 @@ void Pane::draw_copy_card() {
     int right_edge = expand_x_ - 10;
     if (!narrow) {
         std::string metrics;
-        if (progress_.speed_bps > 1.0 && !paused && !progress_.scanning)
+        if (progress_.speed_bps > 1.0 && !paused && !progress_.scanning && !progress_.checking)
             metrics = format_speed(progress_.speed_bps);
-        const std::string eta = !paused && !progress_.scanning ? format_eta(progress_.eta_seconds) : std::string();
+        const std::string eta =
+            !paused && !progress_.scanning && !progress_.checking ? format_eta(progress_.eta_seconds) : std::string();
         if (!eta.empty())
             metrics += (metrics.empty() ? "" : " \xC2\xB7 ") + eta;
         if (progress_.bytes_total > 0 && !progress_.scanning) {
@@ -2166,6 +2169,8 @@ void Pane::draw_copy_card() {
                               ? (std::to_string(progress_.items_done) + " / " + std::to_string(progress_.items_total))
                               : fo::trn("%n entries", int(progress_.items_done));
     std::string header = label + " \xC2\xB7 " + bytes + " \xC2\xB7 " + entries;
+    if (progress_.skipped_items > 0)
+        header += " \xC2\xB7 " + fo::trn("%n skipped", int(progress_.skipped_items));
     if (pending > 0)
         header += " \xC2\xB7 " + (narrow ? fo::trn("%n queued", int(pending)) : fo::trn("%n pending", int(pending)));
     fo::text::draw(header, cx + 32, hy, std::max(40, right_edge - (cx + 32)), 20, t.bright_foreground(),
@@ -2202,10 +2207,11 @@ void Pane::draw_copy_card() {
     std::string sub = progress_.current;
     if (!progress_.current_folder.empty() && progress_.current_folder != progress_.current)
         sub = progress_.current_folder + "/" + progress_.current;
-    if (progress_.file_bytes_total > 0 && !progress_.scanning)
+    if (progress_.file_bytes_total > 0 && !progress_.scanning && !progress_.checking)
         sub += " \xC2\xB7 " + si_size(progress_.file_bytes_done) + " / " + si_size(progress_.file_bytes_total);
     if (sub.empty())
-        sub = progress_.scanning ? fo::tr("Scanning\xE2\x80\xA6") : std::string();
+        sub = progress_.scanning ? fo::tr("Scanning\xE2\x80\xA6")
+                                 : (progress_.checking ? fo::tr("Checking\xE2\x80\xA6") : std::string());
     fo::text::draw(sub, cx + 12, sub_y, cw - 24, 18, t.dim(), fo::text::REGULAR, 10, FL_ALIGN_LEFT,
                    fo::text::Elide::Middle);
 

@@ -26,12 +26,14 @@ namespace {
 
 struct Ops {
     EventQueue q;
+    std::vector<OpProgress> progress;
     std::vector<OpResult> done;
     std::vector<OpConflict> conflicts;
     std::string undo_label, redo_label;
     FileOps ops;
     Ops()
-        : ops(q, FileOpsCallbacks{nullptr, [this](const OpConflict &c) { conflicts.push_back(c); },
+        : ops(q, FileOpsCallbacks{[this](const OpProgress &p) { progress.push_back(p); },
+                                  [this](const OpConflict &c) { conflicts.push_back(c); },
                                   [this](const OpResult &r) { done.push_back(r); },
                                   [this](const std::string &u, const std::string &r) {
                                       undo_label = u;
@@ -546,6 +548,9 @@ TEST(file_ops_multipart_progress_and_resume) {
     CHECK(!exists_nofollow(path_join(dst2, "FolderA (copy)")));
     CHECK(!exists_nofollow(path_join(dst2, "FolderA/one (copy).bin")));
     CHECK_EQ(read_file(path_join(dst2, "FolderA/two.bin")).size(), big.size());
+    CHECK(!progs.empty());
+    CHECK_EQ(progs.back().skipped_items, std::size_t(1));
+    CHECK(!progs.back().checking);
 }
 
 TEST(storage_kind_and_parallel_tree_size) {
@@ -633,6 +638,15 @@ TEST(file_ops_conflict_continue_rsync_merge) {
     const OpResult r = o.wait(id);
     CHECK(r.ok);
     CHECK_EQ(o.conflicts.size(), size_t(1));
+    CHECK(!o.progress.empty());
+    bool saw_checking = false;
+    for (const auto &p : o.progress) {
+        if (p.checking)
+            saw_checking = true;
+    }
+    CHECK(saw_checking);
+    CHECK_EQ(o.progress.back().skipped_items, std::size_t(2));
+    CHECK(!o.progress.back().checking);
 
     // Pre-existing matching files were skipped without rewriting.
     struct stat st_same_after{}, st_drive_after{};

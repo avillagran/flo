@@ -108,6 +108,11 @@
   "many": "%n servidores encontrados en esta red",
   "other": "%n servidores encontrados en esta red"
  },
+ "%n skipped": {
+  "one": "%n omitido",
+  "many": "%n omitidos",
+  "other": "%n omitidos"
+ },
  "%n thumbnails": {
   "one": "%n miniatura",
   "many": "%n miniaturas",
@@ -170,6 +175,7 @@
  "Change the application: Ctrl+Shift+O in the list": "Cambiar la aplicación: Ctrl+Shift+O en la lista",
  "Change view": "Cambiar vista",
  "Checking plugins…": "Comprobando complementos…",
+ "Checking…": "Verificando…",
  "Clear filter": "Limpiar filtro",
  "Clear pending": "Vaciar pendientes",
  "Clear selection": "Limpiar selección",
