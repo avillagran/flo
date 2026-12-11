@@ -2315,22 +2315,29 @@ void Pane::draw_copy_card() {
 
 void Pane::op_conflict(const OpConflict &c) {
     fo::DialogSpec s;
+    const bool can_continue = (c.source_is_dir == c.destination_is_dir);
     std::string name = path_basename(c.destination);
     s.title = fo::i18n::arg(fo::tr("%1 already exists"), quoted(name));
     s.message = fo::i18n::arg(c.destination_is_dir ? fo::tr("There's already a folder with this name in %1.")
                                                    : fo::tr("There's already a file with this name in %1."),
                               quoted(tilde(path_dirname(c.destination))));
+    if (can_continue)
+        s.message += std::string(" ") + fo::tr("Continue copies only missing or changed files.");
     s.message += std::string(" ") + fo::tr("Replacing moves it to the trash.");
-    s.buttons = {fo::tr("Skip"), fo::tr("Replace"), fo::tr("Keep Both")};
+    if (can_continue)
+        s.buttons = {fo::tr("Skip"), fo::tr("Replace"), fo::tr("Keep Both"), fo::tr("Continue")};
+    else
+        s.buttons = {fo::tr("Skip"), fo::tr("Replace"), fo::tr("Keep Both")};
     s.check = fo::tr("Apply to all");
     s.scrim_cancels = false;
     s.focus_field = -1;
     uint64_t op = c.op;
-    fo::Dialog::ask(win_, s, [this, op](const fo::DialogAnswer &a) {
-        ConflictChoice ch = a.button == 0   ? ConflictChoice::Skip
-                            : a.button == 1 ? ConflictChoice::Replace
-                            : a.button == 2 ? ConflictChoice::KeepBoth
-                                            : ConflictChoice::Cancel;
+    fo::Dialog::ask(win_, s, [this, op, can_continue](const fo::DialogAnswer &a) {
+        ConflictChoice ch = a.button == 0                       ? ConflictChoice::Skip
+                            : a.button == 1                     ? ConflictChoice::Replace
+                            : a.button == 2                     ? ConflictChoice::KeepBoth
+                            : (can_continue && a.button == 3)   ? ConflictChoice::Continue
+                                                                : ConflictChoice::Cancel;
         ops_->resolve_conflict(op, ch, a.checked);
     });
 }
@@ -2341,7 +2348,7 @@ void Pane::op_done(const OpResult &r) {
         was = false; // a cleared pending operation: the running one goes on
     } else {
         progress_on_ = false;
-        if (r.cancelled && r.resumable && ops_) {
+        if (r.resumable && ops_) {
             resumable_info_ = ops_->last_resumable();
             resumable_shown_ = resumable_info_.valid();
             relabel_card();

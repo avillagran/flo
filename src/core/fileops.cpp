@@ -232,7 +232,7 @@ struct Ctx {
     void error(const std::string &e) { result.errors.push_back(e); }
 };
 
-enum class Resolve { Proceed, Skip, Cancel };
+enum class Resolve { Proceed, Continue, Skip, Cancel };
 
 // Picks the destination name for `source` in `folder`, asking or trashing
 // the occupant as the policy says.
@@ -271,18 +271,25 @@ Resolve resolve_name(Ctx &ctx, const std::string &source, const std::string &fol
             switch (ctx.state->choice) {
             case ConflictChoice::Skip: policy = ConflictPolicy::Skip; break;
             case ConflictChoice::Replace: policy = ConflictPolicy::Replace; break;
+            case ConflictChoice::Continue: policy = ConflictPolicy::Continue; break;
             default: policy = ConflictPolicy::KeepBoth; break;
             }
             if (ctx.state->apply_all)
                 ctx.policy = policy;
         }
     }
-    // Replacing an item with itself (a copy into its own folder) keeps both.
-    if (policy == ConflictPolicy::Ask || (policy == ConflictPolicy::Replace && same_object))
+    // Replacing or continuing an item onto itself (copy into its own folder) keeps both.
+    if (policy == ConflictPolicy::Ask ||
+        ((policy == ConflictPolicy::Replace || policy == ConflictPolicy::Continue) && same_object))
+        policy = ConflictPolicy::KeepBoth;
+    // Cannot rsync-merge a folder onto a regular file or vice-versa.
+    if (policy == ConflictPolicy::Continue && have_src && (S_ISDIR(src.st_mode) != S_ISDIR(dst.st_mode)))
         policy = ConflictPolicy::KeepBoth;
     switch (policy) {
     case ConflictPolicy::Skip:
         return Resolve::Skip;
+    case ConflictPolicy::Continue:
+        return Resolve::Continue;
     case ConflictPolicy::Replace: {
         trash::Receipt receipt;
         std::string error;
@@ -408,23 +415,76 @@ struct PacedWriter {
     }
 };
 
+// Rsync-style check used in Continue / Resume mode: skip a destination regular
+// file when it already has the exact same byte size and its mtime is not older
+// than the source (within 2 s tolerance for SMB/FAT/Drive). This avoids
+// re-uploading already-copied files to remote mounts (like Google Drive) that
+// stamp upload time, while still re-copying partial/different-size files or
+// source files edited more recently than the destination.
+bool file_matches_for_continue(const struct stat &src, const struct stat &dst) {
+    if (!S_ISREG(dst.st_mode) || dst.st_size != src.st_size)
+        return false;
+    if (src.st_size == 0)
+        return true;
+    const long long src_s = static_cast<long long>(platform::stat_mtim(src).tv_sec);
+    const long long dst_s = static_cast<long long>(platform::stat_mtim(dst).tv_sec);
+    return dst_s >= src_s - 2;
+}
+
+// Publishes a completed temp file `part` to `folder/name`. In resume/continue
+// mode, if a stale or different-size regular file already sits at `folder/name`,
+// moves the old file to trash first (or atomically renames on remote mounts
+// without a usable trash) instead of creating a duplicate "(copy)" file.
+std::string publish_copied_file(Ctx &ctx, const std::string &src, const std::string &part, const std::string &folder,
+                                const std::string &name) {
+    std::string final_name = name;
+    for (int attempt = 0; attempt < 100; ++attempt) {
+        const std::string target = path_join(folder, final_name);
+        if (rename_noreplace(part, target) == 0)
+            return final_name;
+        if (errno != EEXIST) {
+            ctx.error("Couldn't place " + quoted(src) + ": " + std::strerror(errno));
+            return {};
+        }
+        if (ctx.resume_mode && attempt == 0) {
+            struct stat cur{};
+            if (::lstat(target.c_str(), &cur) == 0 && S_ISREG(cur.st_mode)) {
+                trash::Receipt receipt;
+                std::string trash_err;
+                const FileId cur_id{cur.st_dev, cur.st_ino, cur.st_mode};
+                if (trash::put(target, receipt, trash_err, &cur_id)) {
+                    ctx.entry.trashed.push_back(receipt);
+                    if (rename_noreplace(part, target) == 0)
+                        return final_name;
+                } else if (::rename(part.c_str(), target.c_str()) == 0) {
+                    return final_name;
+                }
+            }
+        }
+        final_name = free_name(folder, name);
+    }
+    return {};
+}
+
 // Copies a regular file's data into a hidden partial file in `folder`, then
-// publishes it under `name` without replacing anything. Returns the final
-// name, or "" (error recorded). On a race for the name it takes the next
-// free one.
+// publishes it under `name` without replacing anything (or updating stale
+// files in resume/continue mode). Returns the final name, or "" (error
+// recorded). On a race for the name it takes the next free one.
 std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, const std::string &folder,
-                      const std::string &name) {
+                      const std::string &name, bool *skipped = nullptr) {
+    if (skipped)
+        *skipped = false;
     const uint64_t file_total = static_cast<uint64_t>(std::max<off_t>(0, st.st_size));
     ctx.progress.file_bytes_done = 0;
     ctx.progress.file_bytes_total = file_total;
 
-    // In resume mode, skip already-finished files matching size and mtime (2 s tolerance for SMB/Drive).
+    // In continue/resume mode, skip already-finished files matching size and mtime.
     if (ctx.resume_mode) {
         struct stat existing{};
         const std::string dest_path = path_join(folder, name);
-        if (::lstat(dest_path.c_str(), &existing) == 0 && S_ISREG(existing.st_mode) &&
-            existing.st_size == st.st_size &&
-            std::llabs(static_cast<long long>(platform::stat_mtim(existing).tv_sec) - static_cast<long long>(platform::stat_mtim(st).tv_sec)) <= 2) {
+        if (::lstat(dest_path.c_str(), &existing) == 0 && file_matches_for_continue(st, existing)) {
+            if (skipped)
+                *skipped = true;
             ctx.add_bytes(file_total);
             ctx.report_progress();
             return name;
@@ -438,7 +498,7 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
                                                 std::to_string(g_part_counter++));
 
     // Fast path: path-based CoW clone (APFS clonefile on macOS).
-    if (!ctx.resume_mode) {
+    if (!ctx.resume_mode || !exists_nofollow(part)) {
         if (keep_for_resume)
             ::unlink(part.c_str());
         if (platform::clone_file_path(src, part)) {
@@ -447,16 +507,9 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
             ::utimensat(AT_FDCWD, part.c_str(), times, AT_SYMLINK_NOFOLLOW);
             ctx.add_bytes(file_total);
             ctx.report_progress();
-            std::string final_name = name;
-            for (int attempt = 0; attempt < 100; ++attempt) {
-                if (rename_noreplace(part, path_join(folder, final_name)) == 0)
-                    return final_name;
-                if (errno != EEXIST) {
-                    ctx.error("Couldn't place " + quoted(src) + ": " + std::strerror(errno));
-                    break;
-                }
-                final_name = free_name(folder, name);
-            }
+            const std::string published = publish_copied_file(ctx, src, part, folder, name);
+            if (!published.empty())
+                return published;
             ::unlink(part.c_str());
             return {};
         }
@@ -503,7 +556,7 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
     PacedWriter pacer(out, resume_offset);
 
     // Fast path: fd-based CoW clone (FICLONE on Linux Btrfs/XFS).
-    if (resume_offset == 0 && !ctx.resume_mode && platform::clone_file_fd(in, out)) {
+    if (resume_offset == 0 && platform::clone_file_fd(in, out)) {
         cloned = true;
         ctx.add_bytes(file_total);
         ctx.report_progress();
@@ -584,17 +637,10 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
         ok = false;
     }
     ::close(in);
-    std::string final_name = name;
     if (ok) {
-        for (int attempt = 0; attempt < 100; ++attempt) {
-            if (rename_noreplace(part, path_join(folder, final_name)) == 0)
-                return final_name;
-            if (errno != EEXIST) {
-                ctx.error("Couldn't place " + quoted(src) + ": " + std::strerror(errno));
-                break;
-            }
-            final_name = free_name(folder, name);
-        }
+        const std::string published = publish_copied_file(ctx, src, part, folder, name);
+        if (!published.empty())
+            return published;
     }
     // Keep partial file on cancel so Resume can continue mid-file; delete on error.
     if (!was_cancelled || !keep_for_resume)
@@ -604,9 +650,12 @@ std::string copy_file(Ctx &ctx, const std::string &src, const struct stat &st, c
 
 // Copies `src` (files, folders, links as links) to folder/name. Returns the
 // created name ("" when nothing was created). `ok` turns false on any error
-// or cancel inside.
+// or cancel inside. When `track_created_children` is true (merging into an
+// existing directory in Continue/Resume mode), each newly written child is
+// recorded individually for undo so Undo never trashes pre-existing files.
 std::string copy_entry(Ctx &ctx, const std::string &src, const std::string &folder, const std::string &name,
-                       bool &ok, int depth = 0, const std::string &rel_folder = {}) {
+                       bool &ok, int depth = 0, const std::string &rel_folder = {},
+                       bool track_created_children = false, bool *reused_root = nullptr) {
     struct stat st;
     if (::lstat(src.c_str(), &st) != 0) {
         ctx.error(quoted(src) + " is no longer there.");
@@ -631,12 +680,20 @@ std::string copy_entry(Ctx &ctx, const std::string &src, const std::string &fold
         }
         target[n] = '\0';
         if (ctx.resume_mode && exists_nofollow(path_join(folder, name))) {
+            if (depth == 0 && reused_root)
+                *reused_root = true;
             ctx.add_item();
             return name;
         }
         std::string final_name = name;
         for (int attempt = 0; attempt < 100; ++attempt) {
-            if (::symlink(target, path_join(folder, final_name).c_str()) == 0) {
+            const std::string dest_link = path_join(folder, final_name);
+            if (::symlink(target, dest_link.c_str()) == 0) {
+                if (track_created_children) {
+                    CreatedRecord rec;
+                    if (record_created(dest_link, rec))
+                        ctx.entry.created.push_back(rec);
+                }
                 ctx.add_item();
                 return final_name;
             }
@@ -649,11 +706,20 @@ std::string copy_entry(Ctx &ctx, const std::string &src, const std::string &fold
         return {};
     }
     if (S_ISREG(st.st_mode)) {
-        const std::string made = copy_file(ctx, src, st, folder, name);
-        if (made.empty())
+        bool skipped = false;
+        const std::string made = copy_file(ctx, src, st, folder, name, &skipped);
+        if (made.empty()) {
             ok = false;
-        else
+        } else {
+            if (skipped && depth == 0 && reused_root)
+                *reused_root = true;
+            if (!skipped && track_created_children) {
+                CreatedRecord rec;
+                if (record_created(path_join(folder, made), rec))
+                    ctx.entry.created.push_back(rec);
+            }
             ctx.add_item();
+        }
         return made;
     }
     if (!S_ISDIR(st.st_mode)) {
@@ -682,6 +748,8 @@ std::string copy_entry(Ctx &ctx, const std::string &src, const std::string &fold
     if (ctx.resume_mode && is_dir_nofollow(path_join(folder, name))) {
         made = true;
         reused_dir = true;
+        if (depth == 0 && reused_root)
+            *reused_root = true;
     } else {
         for (int attempt = 0; attempt < 100; ++attempt) {
             if (::mkdir(path_join(folder, final_name).c_str(), (st.st_mode & 07777) | 0700) == 0) {
@@ -700,6 +768,12 @@ std::string copy_entry(Ctx &ctx, const std::string &src, const std::string &fold
     }
     ctx.add_item();
     const std::string dest = path_join(folder, final_name);
+    if (!reused_dir && track_created_children) {
+        CreatedRecord rec;
+        if (record_created(dest, rec))
+            ctx.entry.created.push_back(rec);
+    }
+    const bool child_track = reused_dir;
     const std::string sub_rel = rel_folder.empty() ? final_name : (rel_folder + "/" + final_name);
     const std::string prev_folder = ctx.progress.current_folder;
     const std::size_t prev_fd = ctx.progress.folder_items_done;
@@ -714,7 +788,7 @@ std::string copy_entry(Ctx &ctx, const std::string &src, const std::string &fold
             ok = false;
             break;
         }
-        copy_entry(ctx, path_join(src, n), dest, n, ok, depth + 1, sub_rel);
+        copy_entry(ctx, path_join(src, n), dest, n, ok, depth + 1, sub_rel, child_track);
         ++ctx.progress.folder_items_done;
         ctx.progress.current_folder = sub_rel;
         ctx.report_progress();
@@ -819,6 +893,7 @@ void transfer(Ctx &ctx, const std::vector<std::string> &input, const std::string
             continue;
         }
         std::string name = path_basename(src);
+        bool continue_item = resume_mode;
         if (!resume_mode) {
             const Resolve r = resolve_name(ctx, src, folder, name);
             if (r == Resolve::Cancel)
@@ -828,10 +903,12 @@ void transfer(Ctx &ctx, const std::vector<std::string> &input, const std::string
                     ctx.progress.parts[idx].state = 2;
                 continue;
             }
+            if (r == Resolve::Continue)
+                continue_item = true;
         }
         const std::string dest = path_join(folder, name);
         const FileId src_id{st.st_dev, st.st_ino, st.st_mode};
-        if (move) {
+        if (move && !continue_item) {
             if (rename_noreplace(src, dest) == 0) {
                 ctx.entry.moved.push_back({src, dest, src_id});
                 ctx.result.created.push_back(dest);
@@ -851,15 +928,21 @@ void transfer(Ctx &ctx, const std::vector<std::string> &input, const std::string
             }
         }
         bool ok = true;
+        bool reused_root = false;
+        const bool prev_resume = ctx.resume_mode;
+        ctx.resume_mode = continue_item;
         ctx.sync_on_close = move;
         ctx.pending_syncs = 0;
-        const std::string made = copy_entry(ctx, src, folder, name, ok);
+        const std::string made = copy_entry(ctx, src, folder, name, ok, 0, {}, false, &reused_root);
         ctx.sync_on_close = false;
+        ctx.resume_mode = prev_resume;
         if (!made.empty()) {
             const std::string made_path = path_join(folder, made);
-            CreatedRecord rec;
-            if (record_created(made_path, rec))
-                ctx.entry.created.push_back(rec);
+            if (!reused_root) {
+                CreatedRecord rec;
+                if (record_created(made_path, rec))
+                    ctx.entry.created.push_back(rec);
+            }
             ctx.result.created.push_back(made_path);
         }
         if (idx < ctx.progress.parts.size())
@@ -885,8 +968,8 @@ void transfer(Ctx &ctx, const std::vector<std::string> &input, const std::string
         }
     }
     ctx.active_part = -1;
-    // Remember cancelled copy so the user can click Resume later.
-    if (ctx.state->cancel.cancelled() && (mode == 0 || resume_mode) && !paths.empty()) {
+    // Remember cancelled or interrupted (e.g. network drop) copy so the user can click Resume later.
+    if ((ctx.state->cancel.cancelled() || !ctx.result.errors.empty()) && (mode == 0 || resume_mode) && !paths.empty()) {
         std::lock_guard<std::mutex> lock(ctx.impl->mutex);
         ctx.impl->resumable = ResumableOp{OpKind::Copy, paths, folder, ctx.progress.bytes_done,
                                           ctx.progress.bytes_total, ctx.progress.items_done, ctx.progress.items_total};

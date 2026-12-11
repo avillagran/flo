@@ -577,3 +577,85 @@ TEST(storage_kind_and_parallel_tree_size) {
     const TreeSize stopped = tree_size(dir, cancelled);
     CHECK(!stopped.complete);
 }
+
+TEST(file_ops_conflict_continue_rsync_merge) {
+    const std::string d = private_dir("conflict-continue");
+    const std::string src = path_join(d, "src");
+    const std::string dst = path_join(d, "dst");
+    CHECK(make_dirs(path_join(src, "Photos/Trip"), 0755));
+    CHECK(make_dirs(path_join(src, "Videos"), 0755));
+    CHECK(make_dirs(path_join(dst, "Photos/Trip"), 0755));
+    CHECK(make_dirs(path_join(dst, "Videos"), 0755));
+
+    // Source files
+    write_file(path_join(src, "Photos/same.jpg"), "same-bytes-123");
+    write_file(path_join(src, "Photos/drive_mtime.jpg"), "uploaded-earlier");
+    write_file(path_join(src, "Photos/partial.jpg"), "full-complete-image-data");
+    write_file(path_join(src, "Photos/missing.jpg"), "never-copied-yet");
+    write_file(path_join(src, "Photos/Trip/nested_new.jpg"), "nested-new");
+    write_file(path_join(src, "Videos/clip.mov"), "complete-video-stream");
+
+    // Pre-existing destination state simulating an interrupted Time Capsule -> Drive copy:
+    // 1. same.jpg: identical size & mtime -> must be skipped (inode preserved)
+    write_file(path_join(dst, "Photos/same.jpg"), "same-bytes-123");
+    // 2. drive_mtime.jpg: identical size, destination mtime newer (remote mount stamped upload time) -> skipped
+    write_file(path_join(dst, "Photos/drive_mtime.jpg"), "uploaded-earlier");
+    {
+        struct timespec older[2] = {{1700000000, 0}, {1700000000, 0}};
+        ::utimensat(AT_FDCWD, path_join(src, "Photos/drive_mtime.jpg").c_str(), older, AT_SYMLINK_NOFOLLOW);
+    }
+    // 3. partial.jpg: truncated / different size -> must be updated cleanly in place (no "(copy)")
+    write_file(path_join(dst, "Photos/partial.jpg"), "full-part");
+    // 4. Videos/clip.mov: older destination with same size -> source newer by > 2s, must be updated
+    write_file(path_join(dst, "Videos/clip.mov"), "OLD-old-video-stream!");
+    {
+        struct timespec old_dst[2] = {{1600000000, 0}, {1600000000, 0}};
+        ::utimensat(AT_FDCWD, path_join(dst, "Videos/clip.mov").c_str(), old_dst, AT_SYMLINK_NOFOLLOW);
+    }
+
+    struct stat st_same_before{}, st_drive_before{};
+    CHECK_EQ(::lstat(path_join(dst, "Photos/same.jpg").c_str(), &st_same_before), 0);
+    CHECK_EQ(::lstat(path_join(dst, "Photos/drive_mtime.jpg").c_str(), &st_drive_before), 0);
+
+    Ops o;
+    const uint64_t id =
+        o.ops.copy({path_join(src, "Photos"), path_join(src, "Videos")}, dst, ConflictPolicy::Ask);
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (o.conflicts.empty() && std::chrono::steady_clock::now() < end) {
+        o.q.wait(25);
+        o.q.dispatch();
+    }
+    CHECK_EQ(o.conflicts.size(), size_t(1));
+    CHECK(o.conflicts[0].source_is_dir && o.conflicts[0].destination_is_dir);
+    // Answer Continue + Apply to all so Videos also continues without prompting again.
+    o.ops.resolve_conflict(id, ConflictChoice::Continue, true);
+
+    const OpResult r = o.wait(id);
+    CHECK(r.ok);
+    CHECK_EQ(o.conflicts.size(), size_t(1));
+
+    // Pre-existing matching files were skipped without rewriting.
+    struct stat st_same_after{}, st_drive_after{};
+    CHECK_EQ(::lstat(path_join(dst, "Photos/same.jpg").c_str(), &st_same_after), 0);
+    CHECK_EQ(::lstat(path_join(dst, "Photos/drive_mtime.jpg").c_str(), &st_drive_after), 0);
+    CHECK_EQ(st_same_after.st_ino, st_same_before.st_ino);
+    CHECK_EQ(st_drive_after.st_ino, st_drive_before.st_ino);
+
+    // Partial, newer, and missing files were copied cleanly with zero "(copy)" duplicates.
+    CHECK_EQ(read_file(path_join(dst, "Photos/partial.jpg")), std::string("full-complete-image-data"));
+    CHECK_EQ(read_file(path_join(dst, "Photos/missing.jpg")), std::string("never-copied-yet"));
+    CHECK_EQ(read_file(path_join(dst, "Photos/Trip/nested_new.jpg")), std::string("nested-new"));
+    CHECK_EQ(read_file(path_join(dst, "Videos/clip.mov")), std::string("complete-video-stream"));
+    CHECK(!exists_nofollow(path_join(dst, "Photos (copy)")));
+    CHECK(!exists_nofollow(path_join(dst, "Photos/partial (copy).jpg")));
+    CHECK(!exists_nofollow(path_join(dst, "Videos/clip (copy).mov")));
+
+    // Safe Undo: must ONLY undo newly added / replaced files and NEVER trash the pre-existing folder or files.
+    const OpResult u = o.wait(o.ops.undo());
+    CHECK(u.ok);
+    CHECK(exists_nofollow(path_join(dst, "Photos/same.jpg")));
+    CHECK(exists_nofollow(path_join(dst, "Photos/drive_mtime.jpg")));
+    CHECK(!exists_nofollow(path_join(dst, "Photos/missing.jpg")));
+    CHECK(!exists_nofollow(path_join(dst, "Photos/Trip/nested_new.jpg")));
+    CHECK_EQ(read_file(path_join(dst, "Photos/partial.jpg")), std::string("full-part"));
+}

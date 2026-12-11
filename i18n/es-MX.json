@@ -199,6 +199,8 @@
  "Connect…": "Conectar…",
  "Contents: %1": "Contenido: %1",
  "Context menu": "Menú contextual",
+ "Continue": "Continuar",
+ "Continue copies only missing or changed files.": "Continuar solo copia los archivos faltantes o modificados.",
  "Copied %n items": {
   "one": "%n elemento copiado",
   "many": "%n elementos copiados",

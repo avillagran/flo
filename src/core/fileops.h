@@ -37,9 +37,10 @@ enum class ConflictPolicy {
     KeepBoth, // Folio's default: the next free "(copy)" name
     Skip,
     Replace,  // the existing item goes to the trash first
+    Continue, // rsync-style merge: keep matching files, copy missing/changed
     Ask,      // FileOpsCallbacks::on_conflict, then resolve_conflict()
 };
-enum class ConflictChoice { KeepBoth, Skip, Replace, Cancel };
+enum class ConflictChoice { KeepBoth, Skip, Replace, Continue, Cancel };
 
 struct OpConflict {
     uint64_t op = 0;
