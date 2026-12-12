@@ -26,20 +26,22 @@ The sample photos are of Torres del Paine, Chile, from Wikimedia Commons
 
 ### What "low" means here
 
-Measured 2026-12-02 (fbe1472, release build, FLTK linked statically), PSS
+Measured 2026-12-04 (release build, FLTK linked statically, x86_64), PSS
 from `/proc/PID/smaps_rollup`:
 
 | Where | PSS |
 |---|---|
-| Private Xvfb, 1× screen, X11: open | ~17 MiB |
-| Same, grid of 50 photo thumbnails | ~18–25 MiB |
-| Omarchy on Wayland, 2× HiDPI screen (aarch64, 16 KiB pages): open, or in a folder of 462 pictures | ~46–47 MiB |
+| Private Xvfb, 1× screen, X11: open (Home, after trim) | ~11.1 MiB |
+| Same, folder of 50 photos (Groups / Grid) | ~11.5–11.6 MiB |
+| Same, 20,000-file folder | ~10.8 MiB |
+| Omarchy on Wayland, 2× HiDPI screen (aarch64, 16 KiB pages, measured 2026-12-02 before the size/PSS pass) | ~46–47 MiB |
 | CPU while idle | ~0.1 % (0.04 s in 30 s) |
-| Binary (stripped, x86_64) | 7 MB |
+| Binary (stripped, x86_64) | 2.8 MB (`flo-thumbnailer`: 64 KB) |
 
 At 2× scale, most of the Wayland figure is the window itself: each
 1100×760 window buffer is about 13 MiB at that scale, and the 16 KiB pages
-of that machine round everything up. More detail in [Memory](#memory).
+of that machine round everything up. More detail and before/after figures
+in [Memory](#memory).
 
 Flo started as the C++ successor of **Files**
 ([avillagran/files-rust](https://github.com/avillagran/files-rust)), the
@@ -191,6 +193,50 @@ Reported separately (child processes, gone when idle):
 
 For reference: a bare FLTK window is about 9 MiB.
 
+### Size, PSS and large-folder pass (vs. v0.0.2)
+
+Measured 2026-12-04 on the same x86_64 machine (Release build, static FLTK
+1.4.5, private Xvfb 1440×900 via `tools/gui-session.sh`, plus a synthetic
+20,000-file folder), comparing v0.0.2 (`ccf2a4b`) against the current build:
+
+| Metric | v0.0.2 (`ccf2a4b`) | Now | Change |
+|---|---:|---:|---:|
+| `flo` binary (stripped) | 7.0 MB | 2.8 MB | −60% |
+| `flo` `.text` / `.rodata` | 4.11 MiB / 2.04 MiB | 1.72 MiB / 0.57 MiB | −58% / −72% |
+| `flo-thumbnailer` binary (stripped) | 260 KB | 64 KB | −75% |
+| Direct shared libraries (`DT_NEEDED`) | 34 (11 unused) | 23 (0 unused) | −11 libs |
+| Home idle PSS (initial / after trim) | 13.5 MiB / 12.8 MiB | 11.4 MiB / 11.1 MiB | −16% / −13% |
+| `flo` binary pages in RAM (Home idle) | 4.63 MiB | 2.38 MiB | −49% |
+| 50-photo folder PSS (Groups / Grid) | 13.5 MiB / 13.6 MiB | 11.5 MiB / 11.6 MiB | −15% |
+| 20,000-file folder PSS (GUI, after 2.5 s) | 13.5 MiB | 10.8 MiB | −20% |
+| `sizeof(flo::Entry)` | 104 B | 80 B | −23% |
+| `sort_entries(kind)` on 20k files | 20.5 ms | 8.1 ms | 2.5× faster |
+| `NameFilter` on 20k files (`item_12*.jpg` / `1234` / `ext:jpg,png`) | 1.05 / 1.37 / 0.91 ms | 0.42 / 0.24 / 0.26 ms | 2.5–5.7× faster |
+
+What drove the numbers down:
+
+- **Compressed i18n catalogs**: all 50 translation JSONs are minified and
+  compressed at build time with `zlib` level 9 against a shared English-key
+  dictionary (1.92 MiB → 422 KiB in `.rodata`); only English and the active
+  language are decompressed on demand.
+- **Smaller code and clean links**: `-Os` + `-flto=auto`,
+  `-ffunction-sections -fdata-sections -Wl,--gc-sections`,
+  `-fno-exceptions -fno-asynchronous-unwind-tables` (with hot listing,
+  sorting, filtering and thumbnail loops kept at `-O2`), and
+  `-Wl,--as-needed`, which drops unused direct dependencies (`libEGL`,
+  `libwayland-egl`, `libGLdispatch`, `libSM`, `libICE`, `libXft`,
+  `libpangoxft`, etc.).
+- **Allocator and cache bounds**: `M_ARENA_MAX=2` and
+  `M_TRIM_THRESHOLD=64 KiB` alongside `M_MMAP_THRESHOLD=64 KiB`, deferred
+  initial network polling so startup paints first, startup `trim_soon()`,
+  and bounded thumbnail metadata maps.
+- **Large-folder fast paths**: an 8-byte `CompactString` for symlink
+  targets, a thread-local MIME extension cache, zero-allocation kind
+  sorting and name filtering on `std::string_view`, move-only listing
+  delivery, and O(N) 4-bucket age grouping in Groups view with a single
+  `day_midnight()` call instead of sorting with `localtime_r`/`mktime` per
+  comparison.
+
 The tour and the video come from `tools/demo-video.sh COLORS_TOML`: the same
 private Xvfb session, recorded with ffmpeg while it samples Flo's PSS every
 200 ms into `mem.tsv`. On a real Omarchy desktop at 2× scale (Wayland,
@@ -212,8 +258,8 @@ GitHub build provenance when `gh` is logged in) and installs into
 `~/.local` (override with `FLO_PREFIX`, or pass a tag like `v0.0.2`).
 
 Runtime libraries: GLib, cairo, pango, fontconfig, libdecor, Wayland,
-libxkbcommon, X11 (Xft, Xinerama, Xcursor, Xfixes, Xrender), libpng and
-libjpeg-turbo; `bsdtar` for compress and extract. Then Preferences →
+libxkbcommon, X11 (`Xinerama`, `Xcursor`, `Xfixes`), libpng, libjpeg-turbo
+and zlib; `bsdtar` for compress and extract. Then Preferences →
 Default applications → "Use Flo for everything" makes it the file manager,
 the file chooser and, on Omarchy, what Super+Shift+F opens.
 

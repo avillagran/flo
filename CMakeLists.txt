@@ -19,18 +19,58 @@ add_compile_definitions(FLO_VERSION="${PROJECT_VERSION}")
 
 find_package(PkgConfig REQUIRED)
 find_package(Threads REQUIRED)
+find_package(ZLIB REQUIRED)
 
 if(APPLE)
   include(cmake/macos.cmake)
 else()
   include(cmake/linux.cmake)
 endif()
-
 # Decoders only go into the thumbnail worker process, never into `flo`.
 pkg_check_modules(PNG REQUIRED IMPORTED_TARGET libpng)
 pkg_check_modules(JPEG REQUIRED IMPORTED_TARGET libjpeg)
 
 option(FLO_BUILD_TESTS "Build the core tests" ON)
+option(FLO_ENABLE_LTO "Enable link-time optimization for Release/MinSizeRel builds" ON)
+
+# Code-size and link hygiene for all product targets (tests keep exceptions
+# enabled for tests/harness.cpp).
+set(FLO_PRODUCT_COMPILE_OPTIONS "")
+set(FLO_PRODUCT_LINK_OPTIONS "")
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  list(APPEND FLO_PRODUCT_COMPILE_OPTIONS
+    -ffunction-sections
+    -fdata-sections
+    -fno-exceptions
+    -fno-asynchronous-unwind-tables
+    $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:-Os>
+  )
+  if(APPLE)
+    list(APPEND FLO_PRODUCT_LINK_OPTIONS -Wl,-dead_strip)
+  else()
+    list(APPEND FLO_PRODUCT_LINK_OPTIONS
+      -Wl,--gc-sections
+      -Wl,--as-needed
+    )
+  endif()
+  if(FLO_ENABLE_LTO)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+      set(_flo_lto_flag -flto=auto)
+    else()
+      set(_flo_lto_flag -flto)
+    endif()
+    list(APPEND FLO_PRODUCT_COMPILE_OPTIONS $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:${_flo_lto_flag}>)
+    list(APPEND FLO_PRODUCT_LINK_OPTIONS $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:${_flo_lto_flag}>)
+  endif()
+endif()
+
+function(flo_configure_product_target target)
+  target_compile_options(${target} PRIVATE ${FLO_PRODUCT_COMPILE_OPTIONS})
+  get_target_property(_type ${target} TYPE)
+  if(_type STREQUAL "EXECUTABLE")
+    target_link_options(${target} PRIVATE ${FLO_PRODUCT_LINK_OPTIONS})
+  endif()
+endfunction()
 
 # ---------------------------------------------------------------------------
 # flo-core: the non-UI core (no FLTK, no toolkit). See docs/CORE.md.
@@ -91,6 +131,19 @@ add_library(flo-core STATIC
 )
 target_include_directories(flo-core PUBLIC src)
 target_link_libraries(flo-core PUBLIC PkgConfig::GIO Threads::Threads)
+flo_configure_product_target(flo-core)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  # Keep hot listing, sorting, filtering and search loops at -O2 while the rest
+  # of the binary optimizes for code size (-Os) to minimize paged-in .text PSS.
+  set_source_files_properties(
+    src/core/entry.cpp
+    src/core/lister.cpp
+    src/core/name_filter.cpp
+    src/core/natural_sort.cpp
+    src/core/search.cpp
+    PROPERTIES COMPILE_OPTIONS "$<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:-O2>"
+  )
+endif()
 
 # ---------------------------------------------------------------------------
 # flo-thumbnailer: the sandboxed thumbnail worker process. It decodes JPEG
@@ -102,9 +155,11 @@ add_library(flo-thumbgen STATIC
   src/thumbnailer/png_write.cpp
 )
 target_link_libraries(flo-thumbgen PUBLIC flo-core PkgConfig::PNG PkgConfig::JPEG)
+flo_configure_product_target(flo-thumbgen)
 
 add_executable(flo-thumbnailer src/thumbnailer/main.cpp)
 target_link_libraries(flo-thumbnailer PRIVATE flo-thumbgen)
+flo_configure_product_target(flo-thumbnailer)
 
 # ---------------------------------------------------------------------------
 # flo: the application: the CLI (src/cli.cpp), the window and the preview
@@ -112,6 +167,7 @@ target_link_libraries(flo-thumbnailer PRIVATE flo-thumbgen)
 # ---------------------------------------------------------------------------
 add_executable(flo src/main.cpp src/cli.cpp)
 target_link_libraries(flo PRIVATE flo-core)
+flo_configure_product_target(flo)
 
 # ===========================================================================
 # FLTK for the GUI. The `flo` binary links FLTK statically by default
@@ -136,19 +192,27 @@ if(FLO_BUILD_GUI)
   set(FO_BUILD_TESTS OFF CACHE BOOL "" FORCE)
   set(FLTK_OMARCHY_SHARED_FLTK ${FLO_SHARED_FLTK} CACHE BOOL "" FORCE)
   add_subdirectory(third_party/lib-fltk-omarchy EXCLUDE_FROM_ALL)
+  flo_configure_product_target(fltk-omarchy)
   file(GLOB FLO_UI_SOURCES CONFIGURE_DEPENDS src/ui/*.cpp)
   target_sources(flo PRIVATE ${FLO_UI_SOURCES} ${FLO_PLATFORM_UI_SOURCES})
-  # Translation catalogs (i18n/<language>.json), embedded as read-only data.
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    set_source_files_properties(
+      src/ui/thumbs.cpp
+      PROPERTIES COMPILE_OPTIONS "$<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:-O2>"
+    )
+  endif()
+  # Translation catalogs (i18n/<language>.json), compressed with zlib and
+  # decompressed lazily for the active language only.
+  add_executable(flo-pack-catalogs cmake/pack_catalogs.cpp)
+  target_link_libraries(flo-pack-catalogs PRIVATE ZLIB::ZLIB)
   file(GLOB FLO_CATALOGS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/i18n/*.json)
   add_custom_command(
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/flo_catalogs.cpp
-    COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/i18n
-            -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/flo_catalogs.cpp
-            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed-catalogs.cmake
-    DEPENDS ${FLO_CATALOGS} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed-catalogs.cmake
-    COMMENT "Embedding translation catalogs")
+    COMMAND flo-pack-catalogs ${CMAKE_CURRENT_SOURCE_DIR}/i18n ${CMAKE_CURRENT_BINARY_DIR}/flo_catalogs.cpp
+    DEPENDS flo-pack-catalogs ${FLO_CATALOGS}
+    COMMENT "Compressing and embedding translation catalogs")
   target_sources(flo PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/flo_catalogs.cpp)
-  target_link_libraries(flo PRIVATE fltk-omarchy::fltk-omarchy)
+  target_link_libraries(flo PRIVATE fltk-omarchy::fltk-omarchy ZLIB::ZLIB)
   target_compile_definitions(flo PRIVATE FLO_HAVE_GUI=1)
 endif()
 

@@ -8,49 +8,53 @@ namespace flo {
 namespace {
 
 inline bool is_digit(unsigned char c) { return c >= '0' && c <= '9'; }
+inline unsigned char ascii_lower(unsigned char c) { return (c >= 'A' && c <= 'Z') ? static_cast<unsigned char>(c + 32) : c; }
 
 // Decodes one UTF-8 character at s[i], advancing i; invalid bytes come back
 // as themselves (0xDC00 + byte) so they still order deterministically.
-inline gunichar next_char(const std::string &s, std::size_t &i) {
+inline gunichar next_char(std::string_view s, std::size_t &i) {
     const unsigned char c = static_cast<unsigned char>(s[i]);
     if (c < 0x80) {
         ++i;
-        return (c >= 'A' && c <= 'Z') ? c + 32 : c;
+        return ascii_lower(c);
     }
-    const gunichar u = g_utf8_get_char_validated(s.c_str() + i, static_cast<gssize>(s.size() - i));
+    const char *p = s.data() + i;
+    const gunichar u = g_utf8_get_char_validated(p, static_cast<gssize>(s.size() - i));
     if (u == static_cast<gunichar>(-1) || u == static_cast<gunichar>(-2)) {
         ++i;
         return 0xDC00 + c;
     }
-    i = static_cast<std::size_t>(g_utf8_next_char(s.c_str() + i) - s.c_str());
+    i = static_cast<std::size_t>(g_utf8_next_char(p) - s.data());
     return g_unichar_tolower(u);
 }
 
-} // namespace
-
-int natural_compare(const std::string &a, const std::string &b) {
+int natural_compare_impl(std::string_view a, std::string_view b, bool byte_tiebreak) {
+    const std::size_t na = a.size(), nb = b.size();
+    const char *da = a.data(), *db = b.data();
     std::size_t i = 0, j = 0;
     int zeros_tie = 0;
-    while (i < a.size() && j < b.size()) {
-        const unsigned char ca = static_cast<unsigned char>(a[i]);
-        const unsigned char cb = static_cast<unsigned char>(b[j]);
+    while (i < na && j < nb) {
+        const unsigned char ca = static_cast<unsigned char>(da[i]);
+        const unsigned char cb = static_cast<unsigned char>(db[j]);
         if (is_digit(ca) && is_digit(cb)) {
             std::size_t si = i, sj = j;
-            while (si < a.size() && a[si] == '0')
+            while (si < na && da[si] == '0')
                 ++si;
-            while (sj < b.size() && b[sj] == '0')
+            while (sj < nb && db[sj] == '0')
                 ++sj;
             std::size_t ei = si, ej = sj;
-            while (ei < a.size() && is_digit(static_cast<unsigned char>(a[ei])))
+            while (ei < na && is_digit(static_cast<unsigned char>(da[ei])))
                 ++ei;
-            while (ej < b.size() && is_digit(static_cast<unsigned char>(b[ej])))
+            while (ej < nb && is_digit(static_cast<unsigned char>(db[ej])))
                 ++ej;
             const std::size_t la = ei - si, lb = ej - sj;
             if (la != lb)
                 return la < lb ? -1 : 1;
-            const int c = std::memcmp(a.data() + si, b.data() + sj, la);
-            if (c != 0)
-                return c < 0 ? -1 : 1;
+            if (la > 0) {
+                const int c = std::memcmp(da + si, db + sj, la);
+                if (c != 0)
+                    return c < 0 ? -1 : 1;
+            }
             // "007" and "7" are equal in value; fewer zeros first, but only
             // if nothing else differs.
             if (zeros_tie == 0 && (si - i) != (sj - j))
@@ -59,20 +63,38 @@ int natural_compare(const std::string &a, const std::string &b) {
             j = ej;
             continue;
         }
+        // Fast path for ASCII characters (avoids UTF-8 helper calls).
+        if (ca < 0x80 && cb < 0x80) {
+            const unsigned char la = ascii_lower(ca);
+            const unsigned char lb = ascii_lower(cb);
+            ++i;
+            ++j;
+            if (la != lb)
+                return la < lb ? -1 : 1;
+            continue;
+        }
         const gunichar ua = next_char(a, i);
         const gunichar ub = next_char(b, j);
         if (ua != ub)
             return ua < ub ? -1 : 1;
     }
-    if (i < a.size())
+    if (i < na)
         return 1;
-    if (j < b.size())
+    if (j < nb)
         return -1;
     if (zeros_tie)
         return zeros_tie;
+    if (!byte_tiebreak)
+        return 0;
     const int c = a.compare(b);
     return c < 0 ? -1 : (c > 0 ? 1 : 0);
 }
+
+} // namespace
+
+int natural_compare(std::string_view a, std::string_view b) { return natural_compare_impl(a, b, true); }
+
+int natural_compare_ci(std::string_view a, std::string_view b) { return natural_compare_impl(a, b, false); }
 
 std::string fold_case(const std::string &s) {
     bool ascii = true;

@@ -28,6 +28,8 @@ void ThumbImages::clear() {
         delete i.img;
     lru_.clear();
     index_.clear();
+    png_.clear();
+    none_.clear();
     bytes_ = 0;
 }
 
@@ -79,6 +81,8 @@ Fl_RGB_Image *ThumbImages::get(const std::string &path, const Entry &e, int requ
         ThumbnailCache::Hit hit;
         if (service_.lookup(path, request_px, hit)) {
             file = hit.path;
+            if (png_.size() >= 4096)
+                png_.clear();
             png_[skey] = file;
         }
     }
@@ -121,10 +125,15 @@ void ThumbImages::arrived(const std::string &skey, const ThumbnailResult &r) {
     auto it = pending_.find(skey);
     if (it == pending_.end())
         return;
-    if (r.status == ThumbnailStatus::Ready && !r.thumbnail.empty())
+    if (r.status == ThumbnailStatus::Ready && !r.thumbnail.empty()) {
+        if (png_.size() >= 4096)
+            png_.clear();
         png_[skey] = r.thumbnail;
-    else
+    } else {
+        if (none_.size() >= 4096)
+            none_.clear();
         none_[skey] = true;
+    }
     for (auto &w : it->second.waiters)
         if (!w->deleted())
             w->widget()->redraw();

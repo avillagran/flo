@@ -20,11 +20,12 @@ struct Listing {
     std::string error;          // a sentence for the window; empty on success
     int error_code = 0;         // errno behind `error`
     bool complete = true;       // false: a progressive snapshot, more to come
+    SortMode sort = SortMode::Name;
     uint64_t generation = 0;    // the request this answers
 
     std::string path_of(std::size_t i) const;
 };
-using ListingPtr = std::shared_ptr<const Listing>;
+using ListingPtr = std::shared_ptr<Listing>;
 
 struct ListOptions {
     bool show_hidden = false;

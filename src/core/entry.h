@@ -2,12 +2,74 @@
 #pragma once
 
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 #include <sys/stat.h>
 #include <sys/types.h>
 
 namespace flo {
+
+// An 8-byte nullable heap string for fields that are empty on almost every
+// Entry (such as symlink targets), saving 24 bytes per Entry compared to
+// std::string.
+class CompactString {
+public:
+    CompactString() = default;
+    ~CompactString() { delete[] ptr_; }
+    CompactString(const CompactString &o) { assign(o.c_str(), o.size()); }
+    CompactString(CompactString &&o) noexcept : ptr_(o.ptr_) { o.ptr_ = nullptr; }
+    CompactString &operator=(const CompactString &o) {
+        if (this != &o)
+            assign(o.c_str(), o.size());
+        return *this;
+    }
+    CompactString &operator=(CompactString &&o) noexcept {
+        if (this != &o) {
+            delete[] ptr_;
+            ptr_ = o.ptr_;
+            o.ptr_ = nullptr;
+        }
+        return *this;
+    }
+    CompactString &operator=(const std::string &s) {
+        assign(s.data(), s.size());
+        return *this;
+    }
+    CompactString &operator=(const char *s) {
+        assign(s ? s : "", s ? std::strlen(s) : 0);
+        return *this;
+    }
+
+    void clear() {
+        delete[] ptr_;
+        ptr_ = nullptr;
+    }
+    void assign(const char *s, std::size_t n) {
+        delete[] ptr_;
+        if (!s || n == 0) {
+            ptr_ = nullptr;
+            return;
+        }
+        ptr_ = new char[n + 1];
+        std::memcpy(ptr_, s, n);
+        ptr_[n] = '\0';
+    }
+    bool empty() const { return !ptr_ || ptr_[0] == '\0'; }
+    const char *c_str() const { return ptr_ ? ptr_ : ""; }
+    std::size_t size() const { return ptr_ ? std::strlen(ptr_) : 0; }
+    operator std::string() const { return ptr_ ? std::string(ptr_) : std::string(); }
+
+    bool operator==(const CompactString &o) const { return std::strcmp(c_str(), o.c_str()) == 0; }
+    bool operator!=(const CompactString &o) const { return !(*this == o); }
+    bool operator==(const char *s) const { return std::strcmp(c_str(), s ? s : "") == 0; }
+    bool operator!=(const char *s) const { return !(*this == s); }
+    bool operator==(const std::string &s) const { return s == c_str(); }
+    bool operator!=(const std::string &s) const { return s != c_str(); }
+
+private:
+    char *ptr_ = nullptr;
+};
 
 // Folio's coarse kinds (FolderModel::kindForMime), used for icons and the
 // "kind" sort.
@@ -24,9 +86,9 @@ const char *sort_mode_name(SortMode m);
 bool parse_sort_mode(const std::string &s, SortMode &out); // also accepts "newest"
 
 struct Entry {
-    std::string name;        // file name; for search results the path relative to the root
-    std::string link_target; // readlink() of a symlink, else empty
-    const char *mime = "";   // interned (g_intern_string), never freed
+    std::string name;          // file name; for search results the path relative to the root
+    CompactString link_target; // readlink() of a symlink, else empty (8 bytes)
+    const char *mime = "";     // interned (g_intern_string), never freed
     int64_t size = 0;        // bytes (0 for folders)
     int64_t mtime_ns = 0;    // modification time, ns since the epoch
     uint32_t mode = 0;       // st_mode of the entry itself (lstat)

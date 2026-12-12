@@ -42,6 +42,7 @@ Listing list_folder(const std::string &folder, const ListOptions &opt, const Can
     using clock = std::chrono::steady_clock;
     Listing out;
     out.folder = clean_path(folder);
+    out.sort = opt.sort;
     const int fd = ::open(out.folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (fd < 0) {
         out.error_code = errno;
@@ -63,6 +64,7 @@ Listing list_folder(const std::string &folder, const ListOptions &opt, const Can
 
     const auto start = clock::now();
     auto next_progress = start + std::chrono::milliseconds(opt.first_progress_ms);
+    out.entries.reserve(256);
     while (dirent *d = ::readdir(dir)) {
         if (cancel && cancel->cancelled())
             break;
@@ -83,6 +85,7 @@ Listing list_folder(const std::string &folder, const ListOptions &opt, const Can
             snap.folder = out.folder;
             snap.entries = out.entries;
             snap.complete = false;
+            snap.sort = opt.sort;
             sort_entries(snap.entries, opt.sort);
             progress(snap);
             next_progress = clock::now() + std::chrono::milliseconds(opt.progress_interval_ms);

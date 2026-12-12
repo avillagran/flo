@@ -85,7 +85,10 @@ void ColumnsView::list(Column &c) {
     Column *raw = &c;
     c.model.loading = true;
     c.lister->list(c.path, o, [raw](ListingPtr l) {
-        raw->model.entries = l->entries;
+        if (l.use_count() == 1)
+            raw->model.entries = std::move(l->entries);
+        else
+            raw->model.entries = l->entries;
         raw->model.error = l->error;
         raw->model.loading = !l->complete;
         raw->view->reload(true);

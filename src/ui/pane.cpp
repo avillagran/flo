@@ -356,14 +356,15 @@ void Pane::dual(bool on) {
 
 // Files' Groups order: the folders, then the files by age section (the
 // sort holds within each part); every other view keeps the plain sort.
-void Pane::order_for_view() {
+void Pane::order_for_view(bool already_sorted) {
     if (query_.size() || in_recents()) {
         int n = model_.count();
         int ends[5] = {0, n, n, n, n};
         grid_->groups(ends);
         return;
     }
-    sort_entries(model_.entries, sort_);
+    if (!already_sorted)
+        sort_entries(model_.entries, sort_);
     int folders = 0;
     while (folders < model_.count() && model_.entries[size_t(folders)].is_dir)
         ++folders;
@@ -373,17 +374,41 @@ void Pane::order_for_view() {
         grid_->groups(ends);
         return;
     }
-    int64_t now = int64_t(std::time(nullptr));
-    std::stable_sort(model_.entries.begin() + folders, model_.entries.end(), [now](const Entry &a, const Entry &b) {
-        return int(age_section(a.mtime_ns, now)) < int(age_section(b.mtime_ns, now));
-    });
+    const int n = model_.count();
+    const int64_t now = int64_t(std::time(nullptr));
+    const int64_t midnight = day_midnight(now);
+    const int64_t week_ago = now - 7 * 86400;
+    // O(N) stable 4-bucket partition by age section, with zero moves when the
+    // files are already ordered by bucket (the common single-bucket case).
+    int counts[4] = {0, 0, 0, 0};
+    int last_sec = -1;
+    bool ordered = true;
+    for (int i = folders; i < n; ++i) {
+        const int sec = int(age_section_at(model_.entries[size_t(i)].mtime_ns, midnight, week_ago));
+        ++counts[sec];
+        if (sec < last_sec)
+            ordered = false;
+        last_sec = sec;
+    }
+    if (!ordered) {
+        std::vector<Entry> buckets[4];
+        for (int s = 0; s < 4; ++s)
+            buckets[s].reserve(size_t(counts[s]));
+        for (int i = folders; i < n; ++i) {
+            const int sec = int(age_section_at(model_.entries[size_t(i)].mtime_ns, midnight, week_ago));
+            buckets[sec].push_back(std::move(model_.entries[size_t(i)]));
+        }
+        int dst = folders;
+        for (int s = 0; s < 4; ++s)
+            for (auto &e : buckets[s])
+                model_.entries[size_t(dst++)] = std::move(e);
+    }
     int ends[5];
     ends[0] = folders;
-    int i = folders;
+    int pos = folders;
     for (int sec = 0; sec < 4; ++sec) {
-        while (i < model_.count() && int(age_section(model_.entries[size_t(i)].mtime_ns, now)) == sec)
-            ++i;
-        ends[sec + 1] = i;
+        pos += counts[sec];
+        ends[sec + 1] = pos;
     }
     grid_->groups(ends);
 }
@@ -404,7 +429,7 @@ void Pane::navigate(const std::string &path, const std::string &select, bool his
         searcher_->cancel();
     query_.clear();
     filter_.clear();
-    all_.clear();
+    std::vector<Entry>().swap(all_);
     if (win_->active_pane() == this)
         win_->end_field(false);
     App::get().sizes().cancel();
@@ -614,17 +639,24 @@ void Pane::landed(ListingPtr l, bool keep) {
         src = &picked;
     }
     if (!same) {
+        const bool can_move = !win_->picking() && l.use_count() == 1;
         if (!filter_.empty()) {
-            all_ = *src;
+            if (can_move)
+                all_ = std::move(l->entries);
+            else
+                all_ = *src;
             NameFilter f(filter_);
             model_.entries.clear();
             for (const auto &e : all_)
                 if (f.matches(e))
                     model_.entries.push_back(e);
         } else {
-            model_.entries = *src;
+            if (can_move)
+                model_.entries = std::move(l->entries);
+            else
+                model_.entries = *src;
         }
-        order_for_view();
+        order_for_view(l->sort == sort_ && !in_recents());
     }
     model_.error = l->error;
     model_.loading = !l->complete;
@@ -632,16 +664,29 @@ void Pane::landed(ListingPtr l, bool keep) {
         v->reload(false);
     if ((!restore_marks_.empty() || !restore_current_.empty()) && l->complete) {
         v->clear_selection();
+        std::unordered_map<std::string, int> by_name;
+        if (restore_marks_.size() > 8) {
+            by_name.reserve(model_.entries.size());
+            for (int i = 0; i < model_.count(); ++i)
+                by_name.emplace(model_.entries[size_t(i)].name, i);
+        }
+        auto find_name = [&](const std::string &n) -> int {
+            if (!by_name.empty()) {
+                auto it = by_name.find(n);
+                return it != by_name.end() ? it->second : -1;
+            }
+            return model_.index_of_name(n);
+        };
         int first = -1;
         for (const auto &n : restore_marks_) {
-            int at = model_.index_of_name(n);
+            int at = find_name(n);
             if (at >= 0) {
                 v->select(at, true);
                 if (first < 0)
                     first = at;
             }
         }
-        int c = model_.index_of_name(restore_current_);
+        int c = find_name(restore_current_);
         if (c >= 0)
             v->set_current(c, restore_marks_.empty());
         else if (first >= 0)
@@ -650,7 +695,7 @@ void Pane::landed(ListingPtr l, bool keep) {
             v->set_current(model_.count() > 0 ? 0 : -1, true);
         if (c >= 0 && !restore_marks_.empty())
             for (const auto &n : restore_marks_)
-                if (int at = model_.index_of_name(n); at >= 0)
+                if (int at = find_name(n); at >= 0)
                     v->select(at, true);
         restore_marks_.clear();
         restore_current_.clear();
@@ -668,16 +713,29 @@ void Pane::landed(ListingPtr l, bool keep) {
         }
     } else if (keep) {
         v->clear_selection();
+        std::unordered_map<std::string, int> by_path;
+        if (keep_paths_.size() > 8) {
+            by_path.reserve(model_.entries.size());
+            for (int i = 0; i < model_.count(); ++i)
+                by_path.emplace(model_.path(i), i);
+        }
+        auto find_path = [&](const std::string &p) -> int {
+            if (!by_path.empty()) {
+                auto it = by_path.find(p);
+                return it != by_path.end() ? it->second : -1;
+            }
+            return model_.index_of_path(p);
+        };
         int first = -1;
         for (const auto &p : keep_paths_) {
-            int at = model_.index_of_path(p);
+            int at = find_path(p);
             if (at >= 0) {
                 v->select(at, true);
                 if (first < 0)
                     first = at;
             }
         }
-        int c = model_.index_of_path(cur_before);
+        int c = find_path(cur_before);
         if (c >= 0)
             v->set_current(c, false);
         else if (!keep_current_.empty() && cur_row >= 0 && model_.count() > 0)
@@ -2807,12 +2865,12 @@ void Pane::set_filter(const std::string &text) {
     for (int i : v->selection())
         sel.push_back(model_.path(i));
     if (filter_.empty() && !text.empty())
-        all_ = model_.entries;
+        all_ = std::move(model_.entries);
     filter_ = text;
     if (filter_.empty()) {
         if (!all_.empty() || model_.entries.empty())
             model_.entries = std::move(all_);
-        all_.clear();
+        std::vector<Entry>().swap(all_);
     } else {
         NameFilter f(filter_);
         model_.entries.clear();

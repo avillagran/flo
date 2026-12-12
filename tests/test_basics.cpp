@@ -11,6 +11,7 @@
 #include "core/xdg.h"
 
 #include <algorithm>
+#include <gio/gio.h>
 #include <glib.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -206,4 +207,48 @@ TEST(settings_keep_files_look_preferences) {
     write_file(d + "/bad.conf", "[view]\ncorners=wobbly\ntheme=neon\n");
     Settings bad = Settings::load(d + "/bad.conf");
     CHECK(bad.corners == "omarchy" && !bad.local_theme);
+}
+
+TEST(entry_compact_layout_mime_cache_and_kind_sort) {
+    CHECK(sizeof(Entry) <= 80);
+    CompactString a;
+    CHECK(a.empty() && a == "" && a == std::string());
+    a.assign("target/path", 11);
+    CHECK(!a.empty() && a == "target/path" && std::string(a) == "target/path");
+    CompactString b = a;
+    CHECK(b == a);
+    CompactString c = std::move(b);
+    CHECK(c == "target/path" && b.empty());
+    c.clear();
+    CHECK(c.empty());
+
+    // Extension cache must match GIO on ordinary and special filenames alike.
+    const char *names[] = {"photo.jpg", "PHOTO.JPG", "notes.txt", "CMakeLists.txt", "archive.tar.gz", "Makefile.am"};
+    for (const char *n : names) {
+        bool u = false;
+        const char *got = mime_for_name(n, &u);
+        gboolean gu = FALSE;
+        gchar *want = g_content_type_guess(n, nullptr, 0, &gu);
+        CHECK_EQ(std::string(got), std::string(want ? want : "application/octet-stream"));
+        CHECK(u == (gu != FALSE));
+        g_free(want);
+    }
+
+    // Kind sort orders by kind then case-insensitive extension, ties by name.
+    std::vector<Entry> v(4);
+    v[0].name = "b.PNG"; v[0].kind = Kind::Image;
+    v[1].name = "a.png"; v[1].kind = Kind::Image;
+    v[2].name = "z.jpg"; v[2].kind = Kind::Image;
+    v[3].name = "x.tar.gz"; v[3].kind = Kind::Archive;
+    sort_entries(v, SortMode::Kind);
+    CHECK_EQ(v[0].name, std::string("x.tar.gz"));
+    CHECK_EQ(v[1].name, std::string("z.jpg"));
+    CHECK_EQ(v[2].name, std::string("a.png"));
+    CHECK_EQ(v[3].name, std::string("b.PNG"));
+    sort_entries(v, SortMode::KindDesc);
+    CHECK_EQ(v[0].name, std::string("a.png"));
+    CHECK_EQ(v[1].name, std::string("b.PNG"));
+    CHECK_EQ(v[2].name, std::string("z.jpg"));
+    CHECK_EQ(v[3].name, std::string("x.tar.gz"));
+    CHECK_EQ(natural_compare_ci("PNG", "png"), 0);
 }

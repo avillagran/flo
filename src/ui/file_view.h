@@ -18,6 +18,17 @@ namespace flo::ui {
 
 // Files' date sections in Groups.
 enum class AgeSection { Today, ThisWeek, Earlier, Undated };
+int64_t day_midnight(int64_t now_s);
+inline AgeSection age_section_at(int64_t mtime_ns, int64_t midnight, int64_t week_ago) {
+    if (mtime_ns <= 0)
+        return AgeSection::Undated;
+    const int64_t s = mtime_ns / 1000000000;
+    if (s >= midnight)
+        return AgeSection::Today;
+    if (s >= week_ago)
+        return AgeSection::ThisWeek;
+    return AgeSection::Earlier;
+}
 AgeSection age_section(int64_t mtime_ns, int64_t now_s);
 
 class FileView : public fo::Collection {

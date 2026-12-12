@@ -60,20 +60,18 @@ void draw_folder_card(int x, int y, int w, int h, fo::Rgb fill, fo::Rgb edge, in
     fo::icon::draw_folder(x, y, w, h, fill, edge, edge_px);
 }
 
-AgeSection age_section(int64_t mtime_ns, int64_t now_s) {
-    if (mtime_ns <= 0)
-        return AgeSection::Undated;
+int64_t day_midnight(int64_t now_s) {
     std::time_t t = std::time_t(now_s);
     std::tm lt{};
     localtime_r(&t, &lt);
     lt.tm_hour = lt.tm_min = lt.tm_sec = 0;
-    int64_t midnight = int64_t(std::mktime(&lt));
-    int64_t s = mtime_ns / 1000000000;
-    if (s >= midnight)
-        return AgeSection::Today;
-    if (s >= now_s - 7 * 86400)
-        return AgeSection::ThisWeek;
-    return AgeSection::Earlier;
+    return int64_t(std::mktime(&lt));
+}
+
+AgeSection age_section(int64_t mtime_ns, int64_t now_s) {
+    if (mtime_ns <= 0)
+        return AgeSection::Undated;
+    return age_section_at(mtime_ns, day_midnight(now_s), now_s - 7 * 86400);
 }
 
 std::string relative_when(int64_t mtime_ns) {

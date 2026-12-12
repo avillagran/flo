@@ -11,6 +11,7 @@
 #include "core/entry.h"
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace flo {
@@ -33,6 +34,7 @@ private:
         std::vector<std::string> exts; // lowercased, without dots
         bool dirs = false;
     };
+    bool matches_view(std::string_view name, bool is_dir) const;
     std::vector<Word> words_;
     std::string error_;
 };

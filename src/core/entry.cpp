@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <cstring>
+#include <string_view>
+#include <unordered_map>
 
 #include <fcntl.h>
 #include <gio/gio.h>
@@ -12,6 +14,78 @@
 #include <unistd.h>
 
 namespace flo {
+
+namespace {
+
+inline unsigned char ascii_lower(unsigned char c) {
+    return (c >= 'A' && c <= 'Z') ? static_cast<unsigned char>(c + 32) : c;
+}
+
+inline bool iequals_lit(std::string_view s, const char *lit, std::size_t n) {
+    if (s.size() != n)
+        return false;
+    for (std::size_t i = 0; i < n; ++i)
+        if (ascii_lower(static_cast<unsigned char>(s[i])) != static_cast<unsigned char>(lit[i]))
+            return false;
+    return true;
+}
+
+// Zero-allocation extension view matching Entry::extension() semantics.
+std::string_view extension_view(const Entry &e) {
+    if (e.is_dir)
+        return {};
+    std::string_view base(e.name);
+    while (base.size() > 1 && base.back() == '/')
+        base.remove_suffix(1);
+    const std::size_t slash = base.rfind('/');
+    if (slash != std::string_view::npos)
+        base.remove_prefix(slash + 1);
+    std::size_t dot = base.rfind('.');
+    if (dot == std::string_view::npos || dot == 0)
+        return {};
+    if (dot > 4 && iequals_lit(base.substr(dot - 4, 4), ".tar", 4))
+        dot -= 4;
+    return base.substr(dot + 1);
+}
+
+// Alphabetical rank of kind_name(k):
+//   Archive(0), Audio(1), Folder(2), Image(3), Other(4), Pdf(5), Text(6), Video(7)
+inline uint8_t kind_sort_rank(Kind k) {
+    switch (k) {
+    case Kind::Archive: return 0;
+    case Kind::Audio:   return 1;
+    case Kind::Folder:  return 2;
+    case Kind::Image:   return 3;
+    case Kind::Other:   return 4;
+    case Kind::Pdf:     return 5;
+    case Kind::Text:    return 6;
+    case Kind::Video:   return 7;
+    }
+    return 4;
+}
+
+// Names whose MIME type in shared-mime-info depends on the stem, not only on
+// the extension (e.g. CMakeLists.txt, Makefile.*, thumbs.db, pom.xml).
+bool is_special_mime_stem(std::string_view stem) {
+    if (stem.size() == 3 && stem[0] >= '0' && stem[0] <= '9' && stem[1] >= '0' && stem[1] <= '9' && stem[2] >= '0' &&
+        stem[2] <= '9')
+        return true; // [0-9][0-9][0-9].vdr
+    static constexpr const char *kSpecial[] = {
+        "cmakelists", "cmakecache", "meson", "meson_options", "todo", "pom", "settings", "makefile",
+        "dockerfile", "sconscript", "thumbs", "ehthumbs", "ehthumbs_vista", "image", "video",
+        "tvthumb", "musicthumbs", "perf", "gmon", "cachegrind", "callgrind", "winmail", "project"};
+    for (const char *s : kSpecial)
+        if (iequals_lit(stem, s, std::strlen(s)))
+            return true;
+    return false;
+}
+
+struct CachedMime {
+    const char *mime;
+    bool uncertain;
+};
+
+} // namespace
 
 const char *kind_name(Kind k) {
     switch (k) {
@@ -99,6 +173,50 @@ std::string Entry::extension() const {
 }
 
 const char *mime_for_name(const std::string &name, bool *uncertain) {
+    // Fast path: cache single-extension names per thread so listing large
+    // folders avoids repeating g_content_type_guess() and GLib allocations.
+    std::string_view base(name);
+    const std::size_t slash = base.rfind('/');
+    if (slash != std::string_view::npos)
+        base.remove_prefix(slash + 1);
+    const std::size_t dot = base.rfind('.');
+    if (dot != std::string_view::npos && dot > 0 && base.find('.') == dot) {
+        const std::string_view ext = base.substr(dot + 1);
+        const std::string_view stem = base.substr(0, dot);
+        if (ext.size() >= 1 && ext.size() <= 8 && !is_special_mime_stem(stem)) {
+            char key_buf[12];
+            bool simple = true;
+            for (std::size_t i = 0; i < ext.size(); ++i) {
+                const unsigned char c = static_cast<unsigned char>(ext[i]);
+                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) {
+                    simple = false;
+                    break;
+                }
+                key_buf[i] = static_cast<char>(ascii_lower(c));
+            }
+            if (simple) {
+                thread_local std::unordered_map<std::string, CachedMime> cache;
+                std::string key(key_buf, ext.size());
+                auto it = cache.find(key);
+                if (it != cache.end()) {
+                    if (uncertain)
+                        *uncertain = it->second.uncertain;
+                    return it->second.mime;
+                }
+                gboolean unsure = FALSE;
+                std::string probe = "f." + key;
+                gchar *type = g_content_type_guess(probe.c_str(), nullptr, 0, &unsure);
+                const char *interned = g_intern_string(type ? type : "application/octet-stream");
+                g_free(type);
+                if (cache.size() >= 512)
+                    cache.clear();
+                cache.emplace(std::move(key), CachedMime{interned, unsure != FALSE});
+                if (uncertain)
+                    *uncertain = unsure != FALSE;
+                return interned;
+            }
+        }
+    }
     gboolean unsure = FALSE;
     gchar *type = g_content_type_guess(name.c_str(), nullptr, 0, &unsure);
     const char *mime = platform::mime_from_content_type(type);
@@ -213,10 +331,11 @@ bool entry_less(const Entry &a, const Entry &b, SortMode mode) {
         if (!a.is_dir) {
             const bool desc = mode == SortMode::KindDesc;
             if (a.kind != b.kind)
-                return (std::strcmp(kind_name(a.kind), kind_name(b.kind)) < 0) != desc;
-            const std::string ea = a.extension(), eb = b.extension();
-            if (ea != eb)
-                return (natural_compare(ea, eb) < 0) != desc;
+                return (kind_sort_rank(a.kind) < kind_sort_rank(b.kind)) != desc;
+            const std::string_view ea = extension_view(a), eb = extension_view(b);
+            const int ec = natural_compare_ci(ea, eb);
+            if (ec != 0)
+                return (ec < 0) != desc;
         }
         break;
     case SortMode::NameDesc:

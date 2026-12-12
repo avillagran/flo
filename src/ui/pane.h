@@ -221,7 +221,7 @@ private:
     void op_conflict(const OpConflict &c);
     void ask_mount(const MountRequest &r);
     void place_children();
-    void order_for_view(); // Groups: folders, then files by age section
+    void order_for_view(bool already_sorted = false); // Groups: folders, then files by age section
     void request_sizes();
     void sort_clicked(int column);
     std::vector<fo::SortHeader::Column> list_header_columns() const;

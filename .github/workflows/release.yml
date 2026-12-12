@@ -62,6 +62,8 @@ jobs:
           echo "$FLTK_SHA256  fltk-$FLTK_VERSION-source.tar.bz2" | sha256sum -c -
           tar xjf "fltk-$FLTK_VERSION-source.tar.bz2"
           cmake -S "fltk-$FLTK_VERSION" -B fltk-build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_FLAGS="-Os -ffunction-sections -fdata-sections" \
+            -DCMAKE_CXX_FLAGS="-Os -ffunction-sections -fdata-sections -fno-exceptions -fno-asynchronous-unwind-tables" \
             -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/fltk" -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
             -DFLTK_BUILD_SHARED_LIBS=OFF -DFLTK_BACKEND_WAYLAND=ON -DFLTK_BACKEND_X11=ON \
             -DFLTK_GRAPHICS_CAIRO=ON -DFLTK_USE_PANGO=ON -DFLTK_USE_SYSTEM_LIBDECOR=ON \
@@ -94,6 +96,7 @@ jobs:
           root="$RUNNER_TEMP/$name"
           install -Dm755 build/flo "$root/bin/flo"
           install -Dm755 build/flo-thumbnailer "$root/bin/flo-thumbnailer"
+          strip "$root/bin/flo" "$root/bin/flo-thumbnailer"
           install -Dm644 packaging/flo.desktop "$root/share/applications/flo.desktop"
           install -Dm644 packaging/flo.svg "$root/share/icons/hicolor/scalable/apps/flo.svg"
           install -Dm644 LICENSE "$root/LICENSE"
