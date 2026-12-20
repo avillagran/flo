@@ -4,7 +4,39 @@
 #include "core/uri.h"
 #include "core/xdg.h"
 
+#include <cctype>
+#include <cstdlib>
+
 namespace flo::terminal {
+
+namespace {
+
+std::vector<std::string> split_ws(const std::string &s) {
+    std::vector<std::string> out;
+    std::size_t i = 0;
+    while (i < s.size()) {
+        while (i < s.size() && std::isspace(static_cast<unsigned char>(s[i])))
+            ++i;
+        if (i >= s.size())
+            break;
+        const std::size_t start = i;
+        while (i < s.size() && !std::isspace(static_cast<unsigned char>(s[i])))
+            ++i;
+        out.push_back(s.substr(start, i - start));
+    }
+    return out;
+}
+
+bool xdg_terminal_exec_supports_dir(const std::string &program_path) {
+    // Only probe when `program_path` is a readable script on disk; virtual
+    // test paths default to supporting --dir=.
+    std::string text;
+    if (!read_file_capped(program_path, 64u << 10, text, false) || text.empty())
+        return true;
+    return text.find("--dir") != std::string::npos;
+}
+
+} // namespace
 
 std::string resolve_dir(const std::string &folder) {
     std::string p = folder;
@@ -32,13 +64,20 @@ std::vector<std::string> command_for(const std::string &program, const std::stri
     if (program.empty())
         return {};
     const std::string base = path_basename(program);
-    if (base == "omarchy-launch-terminal" || base == "xdg-terminal-exec")
+    if (base == "omarchy-launch-terminal")
         return {program, "--dir=" + dir};
+    if (base == "xdg-terminal-exec") {
+        if (xdg_terminal_exec_supports_dir(program))
+            return {program, "--dir=" + dir};
+        return {program};
+    }
     if (base == "ghostty" || base == "gnome-terminal" || base == "gnome-terminal-wrapper" ||
         base == "xfce4-terminal" || base == "tilix" || base == "terminator" || base == "kgx")
         return {program, "--working-directory=" + dir};
-    if (base == "alacritty" || base == "foot" || base == "footclient" || base == "ptyxis" ||
-        base == "blackbox" || base == "blackbox-terminal")
+    if (base == "ptyxis")
+        return {program, "--new-window", "--working-directory", dir};
+    if (base == "alacritty" || base == "foot" || base == "footclient" || base == "blackbox" ||
+        base == "blackbox-terminal")
         return {program, "--working-directory", dir};
     if (base == "kitty")
         return {program, "--directory", dir};
@@ -58,19 +97,31 @@ std::vector<std::string> linux_command(const std::string &dir,
         return {};
 
     if (omarchy_session && !find_program("uwsm-app").empty()) {
-        std::string omarchy = find_program("omarchy-launch-terminal");
-        if (omarchy.empty())
-            omarchy = find_program("/usr/share/omarchy/bin/omarchy-launch-terminal");
-        if (!omarchy.empty())
-            return command_for(omarchy, dir);
+        std::vector<std::string> candidates = {"omarchy-launch-terminal"};
+        if (const char *op = std::getenv("OMARCHY_PATH"); op && *op)
+            candidates.push_back(path_join(op, "bin/omarchy-launch-terminal"));
+        if (const std::string home = xdg::home(); !home.empty())
+            candidates.push_back(path_join(home, ".local/share/omarchy/bin/omarchy-launch-terminal"));
+        candidates.push_back("/usr/share/omarchy/bin/omarchy-launch-terminal");
+        for (const auto &c : candidates) {
+            if (std::string omarchy = find_program(c); !omarchy.empty())
+                return command_for(omarchy, dir);
+        }
     }
 
     if (std::string xte = find_program("xdg-terminal-exec"); !xte.empty())
         return command_for(xte, dir);
 
     if (!env_terminal.empty()) {
-        if (std::string t = find_program(env_terminal); !t.empty())
-            return command_for(t, dir);
+        const std::vector<std::string> parts = split_ws(env_terminal);
+        if (!parts.empty()) {
+            if (std::string t = find_program(parts[0]); !t.empty()) {
+                std::vector<std::string> cmd = command_for(t, dir);
+                if (parts.size() > 1)
+                    cmd.insert(cmd.begin() + 1, parts.begin() + 1, parts.end());
+                return cmd;
+            }
+        }
     }
 
     static const char *const kFallbacks[] = {

@@ -1,5 +1,6 @@
 #include "harness.h"
 
+#include "core/entry.h"
 #include "core/fsutil.h"
 #include "core/process.h"
 #include "core/updater.h"
@@ -50,7 +51,9 @@ TEST(updater_version_comparison_and_tag_validation) {
     CHECK(flo::updater::compare_versions("0.10.0", "0.2.9") > 0);
     CHECK(flo::updater::compare_versions("0.0.4-rc1", "0.0.4") < 0);
     CHECK(flo::updater::compare_versions("0.0.4", "0.0.4-rc1") > 0);
-    CHECK(flo::updater::compare_versions("0.0.4-rc2", "0.0.4-rc1") > 0);
+    CHECK(flo::updater::compare_versions("0.0.4-rc.10", "0.0.4-rc.2") > 0);
+    CHECK_EQ(flo::updater::compare_versions("0.0.4+build.1", "0.0.4+build.2"), 0);
+    CHECK(flo::updater::compare_versions("20261220999999.0.1", "0.0.4") > 0);
 }
 
 TEST(updater_redirect_url_and_bundle_detection) {
@@ -131,6 +134,21 @@ TEST(updater_can_self_update_detects_readonly_dir) {
         CHECK(!writable);
         CHECK(!reason.empty());
     }
+
+    // Refuse package-manager paths and CMake build directories.
+    CHECK(!flo::updater::can_self_update("/nix/store/abc-flo/bin/flo", reason));
+    CHECK(!flo::updater::can_self_update("/opt/homebrew/Cellar/flo/0.0.3/bin/flo", reason));
+    const std::string build_dir = flo::path_join(root, "build");
+    CHECK(flo::make_dirs(build_dir, 0755));
+    flo_test::write_file(flo::path_join(build_dir, "CMakeCache.txt"), "test");
+    const std::string build_exe = flo_test::write_file(flo::path_join(build_dir, "flo"), "bin");
+    CHECK(!flo::updater::can_self_update(build_exe, reason));
+
+    // stat_path("/") works cleanly.
+    flo::Entry root_entry;
+    CHECK(flo::stat_path("/", root_entry, flo::EntryOptions{false}));
+    CHECK_EQ(root_entry.name, "/");
+    CHECK(root_entry.is_dir);
 }
 
 TEST(updater_offline_verified_atomic_install) {
@@ -201,7 +219,36 @@ TEST(updater_offline_verified_atomic_install) {
     flo_test::write_file(flo::path_join(bad_repo, asset + ".sha256"),
                          "0000000000000000000000000000000000000000000000000000000000000000  " + asset + "\n");
     EnvGuard bad_guard("FLO_UPDATE_BASE_URL", "file://" + bad_repo);
-    CHECK(!flo::updater::install_update("v" + ver, target_flo, err));
-    CHECK(!err.empty());
-    CHECK_EQ(flo_test::read_file(target_flo), "NEW-FLO-9.8.7");
+    // Checksum pointing at another path (/dev/null) must be rejected even with a valid hash for /dev/null.
+    const std::string trick_repo = flo::path_join(root, "trick-repo");
+    CHECK(flo::make_dirs(trick_repo, 0755));
+    CHECK(flo::run_process({"cp", tar_path, flo::path_join(trick_repo, asset)}).ok());
+    flo_test::write_file(flo::path_join(trick_repo, asset + ".sha256"),
+                         "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /dev/null\n");
+    {
+        EnvGuard trick_guard("FLO_UPDATE_BASE_URL", "file://" + trick_repo);
+        CHECK(!flo::updater::install_update("v" + ver, target_flo, err));
+        CHECK(!err.empty());
+    }
+
+    // Archive containing a symlink must be rejected on Linux binary updates.
+    const std::string sym_src = flo::path_join(root, "sym-src");
+    const std::string sym_pkg = flo::path_join(sym_src, stem);
+    CHECK(flo::make_dirs(flo::path_join(sym_pkg, "bin"), 0755));
+    CHECK_EQ(::symlink("/etc/hostname", flo::path_join(sym_pkg, "bin/flo").c_str()), 0);
+    const std::string sym_repo = flo::path_join(root, "sym-repo");
+    CHECK(flo::make_dirs(sym_repo, 0755));
+    const std::string sym_tar = flo::path_join(sym_repo, asset);
+    CHECK(flo::run_process({"tar", "-czf", sym_tar, "-C", sym_src, stem}).ok());
+    flo::RunOptions sym_sha_opt;
+    sym_sha_opt.cwd = sym_repo;
+    const flo::ProcessResult sym_sha = flo::run_process(sha_cmd, sym_sha_opt);
+    CHECK(sym_sha.ok());
+    flo_test::write_file(sym_tar + ".sha256", sym_sha.out);
+    {
+        EnvGuard sym_guard("FLO_UPDATE_BASE_URL", "file://" + sym_repo);
+        CHECK(!flo::updater::install_update("v" + ver, target_flo, err));
+        CHECK(!err.empty());
+        CHECK_EQ(flo_test::read_file(target_flo), "NEW-FLO-9.8.7");
+    }
 }

@@ -188,14 +188,33 @@ bool spawn_detached(const std::vector<std::string> &argv, const std::string &cwd
     bool unset_libdecor = false;
     if (const char *ld = std::getenv("LIBDECOR_PLUGIN_DIR"); ld && std::strstr(ld, "/flo-libdecor-") != nullptr)
         unset_libdecor = true;
-    pid_t pid = fork();
-    if (pid < 0)
+
+    // Close-on-exec pipe carries grandchild execvp errno back to caller.
+    int errpipe[2] = {-1, -1};
+    if (pipe(errpipe) != 0)
         return false;
+    fcntl(errpipe[0], F_SETFD, FD_CLOEXEC);
+    fcntl(errpipe[1], F_SETFD, FD_CLOEXEC);
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(errpipe[0]);
+        close(errpipe[1]);
+        return false;
+    }
     if (pid == 0) {
+        close(errpipe[0]);
         // The grandchild runs the program in its own session; the child exits
         // at once so nothing is left for Flo to reap.
-        if (fork() != 0)
-            _exit(0);
+        pid_t gp = fork();
+        if (gp != 0) {
+            if (gp < 0) {
+                int e = errno;
+                (void)write(errpipe[1], &e, sizeof e);
+            }
+            close(errpipe[1]);
+            _exit(gp < 0 ? 1 : 0);
+        }
         setsid();
         signal(SIGPIPE, SIG_DFL);
         if (unset_libdecor)
@@ -206,15 +225,25 @@ bool spawn_detached(const std::vector<std::string> &argv, const std::string &cwd
             dup2(null, 1);
         }
         for (int fd = 3; fd < 1024; ++fd)
-            close(fd);
+            if (fd != errpipe[1])
+                close(fd);
         if (!cwd.empty() && chdir(cwd.c_str()) != 0 && !fallback_cwd.empty())
             (void)chdir(fallback_cwd.c_str());
         execvp(args[0], args.data());
+        int e = errno;
+        (void)write(errpipe[1], &e, sizeof e);
+        close(errpipe[1]);
         _exit(127);
     }
+    close(errpipe[1]);
     int status = 0;
     waitpid(pid, &status, 0);
-    return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+    int child_err = 0;
+    ssize_t n = read(errpipe[0], &child_err, sizeof child_err);
+    close(errpipe[0]);
+    if (!(WIFEXITED(status) && WEXITSTATUS(status) == 0))
+        return false;
+    return n == 0;
 }
 
 } // namespace flo::ui

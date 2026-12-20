@@ -116,11 +116,19 @@ void WakeFd::drain() const {
 }
 
 std::string executable_path() {
-    char buf[PATH_MAX];
-    const ssize_t n = ::readlink("/proc/self/exe", buf, sizeof buf - 1);
-    if (n <= 0)
-        return {};
-    return std::string(buf, static_cast<std::size_t>(n));
+    static const std::string cached = []() -> std::string {
+        char buf[PATH_MAX];
+        const ssize_t n = ::readlink("/proc/self/exe", buf, sizeof buf - 1);
+        if (n <= 0)
+            return {};
+        std::string p(buf, static_cast<std::size_t>(n));
+        constexpr const char *kDeleted = " (deleted)";
+        constexpr std::size_t kDeletedLen = 10;
+        if (p.size() > kDeletedLen && p.compare(p.size() - kDeletedLen, kDeletedLen, kDeleted) == 0)
+            p.resize(p.size() - kDeletedLen);
+        return p;
+    }();
+    return cached;
 }
 
 int rename_noreplace(int old_dirfd, const char *old_name, int new_dirfd, const char *new_name) {

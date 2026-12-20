@@ -276,6 +276,7 @@ public:
         shortcut("Right", [this] { step(1, true); });
         shortcut("Enter", [this] { open_default(path_); });
         shortcut("Ctrl+=", [this] { stage_->zoom_by(1.25); });
+        shortcut("Ctrl++", [this] { stage_->zoom_by(1.25); });
         shortcut("+", [this] { stage_->zoom_by(1.25); });
         shortcut("Ctrl+-", [this] { stage_->zoom_by(0.8); });
         shortcut("-", [this] { stage_->zoom_by(0.8); });

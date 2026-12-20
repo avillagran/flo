@@ -44,7 +44,17 @@ std::string type_description(const std::string &mime) {
 }
 
 void open_default(const std::string &path) {
-    spawn_detached({"/usr/bin/open", path}, path_dirname(path));
+    const std::string parent = path_dirname(path);
+    const std::string cwd = (!parent.empty() && parent[0] == '/' && is_dir(parent)) ? parent : xdg::home();
+    spawn_detached({"/usr/bin/open", path}, cwd);
+}
+
+static bool launch_macos_terminal_app(const std::string &app, const std::string &dir) {
+    if (app == "Alacritty")
+        return spawn_detached({"/usr/bin/open", "-na", app, "--args", "--working-directory", dir}, dir);
+    if (app == "WezTerm")
+        return spawn_detached({"/usr/bin/open", "-na", app, "--args", "start", "--cwd", dir}, dir);
+    return spawn_detached({"/usr/bin/open", "-a", app, dir}, dir);
 }
 
 bool open_terminal(const std::string &folder) {
@@ -53,11 +63,11 @@ bool open_terminal(const std::string &folder) {
         if (std::string prog = xdg::find_program(t); !prog.empty())
             return spawn_detached(terminal::command_for(prog, dir), dir);
         if (app_bundle_installed(t))
-            return spawn_detached({"/usr/bin/open", "-a", t, dir}, dir);
+            return launch_macos_terminal_app(t, dir);
     }
     for (const char *app : {"Ghostty", "iTerm", "Warp", "Alacritty", "kitty", "WezTerm"}) {
         if (app_bundle_installed(app))
-            return spawn_detached({"/usr/bin/open", "-a", app, dir}, dir);
+            return launch_macos_terminal_app(app, dir);
     }
     return spawn_detached({"/usr/bin/open", "-a", "Terminal", dir}, dir);
 }

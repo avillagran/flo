@@ -78,6 +78,21 @@ TEST(terminal_command_for_explicit_dir_flags) {
         CHECK_EQ(cmd[1], "--workdir");
         CHECK_EQ(cmd[2], dir);
     }
+    {
+        const auto cmd = flo::terminal::command_for("/usr/bin/ptyxis", dir);
+        CHECK_EQ(cmd.size(), std::size_t(4));
+        CHECK_EQ(cmd[1], "--new-window");
+        CHECK_EQ(cmd[2], "--working-directory");
+        CHECK_EQ(cmd[3], dir);
+    }
+    // Legacy xdg-terminal-exec script without --dir omits --dir=.
+    {
+        const std::string root = flo_test::private_dir("term-legacy-xte");
+        const std::string script = flo_test::write_file(flo::path_join(root, "xdg-terminal-exec"), "#!/bin/sh\nexec xterm\n");
+        const auto cmd = flo::terminal::command_for(script, dir);
+        CHECK_EQ(cmd.size(), std::size_t(1));
+        CHECK_EQ(cmd[0], script);
+    }
 }
 
 TEST(terminal_linux_command_precedence) {
@@ -109,17 +124,18 @@ TEST(terminal_linux_command_precedence) {
         CHECK_EQ(cmd[1], "--dir=" + dir);
     }
 
-    // Without xdg-terminal-exec, honors $TERMINAL with explicit dir flag.
+    // Without xdg-terminal-exec, honors $TERMINAL (including extra flags) with explicit dir flag.
     {
         auto find = fake_finder({
             {"kitty", "/usr/bin/kitty"},
             {"ghostty", "/usr/bin/ghostty"},
         });
-        const auto cmd = flo::terminal::linux_command(dir, find, "kitty", false);
-        CHECK_EQ(cmd.size(), std::size_t(3));
+        const auto cmd = flo::terminal::linux_command(dir, find, "kitty -1", false);
+        CHECK_EQ(cmd.size(), std::size_t(4));
         CHECK_EQ(cmd[0], "/usr/bin/kitty");
-        CHECK_EQ(cmd[1], "--directory");
-        CHECK_EQ(cmd[2], dir);
+        CHECK_EQ(cmd[1], "-1");
+        CHECK_EQ(cmd[2], "--directory");
+        CHECK_EQ(cmd[3], dir);
     }
 
     // Falls back to installed common terminals if neither wrapper nor $TERMINAL exists.

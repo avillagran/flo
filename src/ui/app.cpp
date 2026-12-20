@@ -34,6 +34,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <utility>
 
 namespace flo::ui {
@@ -644,8 +645,15 @@ int App::run(const std::string &folder, const std::string &select, bool restore)
     if (restart_requested_) {
         const std::string exe = executable_path();
         const std::string bundle = updater::macos_app_bundle_for(exe);
+        if (const char *ld = std::getenv("LIBDECOR_PLUGIN_DIR"); ld && std::strstr(ld, "/flo-libdecor-") != nullptr)
+            ::unsetenv("LIBDECOR_PLUGIN_DIR");
         if (!bundle.empty()) {
-            spawn_detached({"/usr/bin/open", "-n", bundle});
+            std::vector<std::string> cmd = {"/usr/bin/open", "-n", bundle};
+            if (!restart_folder_.empty()) {
+                cmd.push_back("--args");
+                cmd.push_back(restart_folder_);
+            }
+            spawn_detached(cmd);
         } else if (!exe.empty()) {
             std::vector<char *> argv;
             argv.push_back(const_cast<char *>(exe.c_str()));
@@ -653,6 +661,11 @@ int App::run(const std::string &folder, const std::string &select, bool restore)
                 argv.push_back(const_cast<char *>(restart_folder_.c_str()));
             argv.push_back(nullptr);
             ::execv(exe.c_str(), argv.data());
+            // Fallback if execv failed unexpectedly.
+            std::vector<std::string> cmd = {exe};
+            if (!restart_folder_.empty())
+                cmd.push_back(restart_folder_);
+            spawn_detached(cmd);
         }
     }
     return rc;
@@ -664,7 +677,8 @@ void App::notify_update_state() {
 }
 
 void App::check_for_updates(bool manual, MainWindow *source) {
-    if (portal_mode() || update_checking_ || update_state_.status == UpdateStatus::Downloading)
+    if (portal_mode() || update_checking_ || update_installing_ || update_state_.status == UpdateStatus::Downloading ||
+        update_state_.status == UpdateStatus::Ready)
         return;
     update_checking_ = true;
     auto info = std::make_shared<updater::UpdateInfo>();
@@ -674,6 +688,9 @@ void App::check_for_updates(bool manual, MainWindow *source) {
         [manual, info, err, ok] { *ok = updater::check_for_update(*info, *err, manual); },
         [this, manual, source, info, err, ok] {
             update_checking_ = false;
+            if (update_installing_ || update_state_.status == UpdateStatus::Downloading ||
+                update_state_.status == UpdateStatus::Ready)
+                return;
             auto alive_win = [this, source]() -> MainWindow * {
                 if (source && std::find(windows_.begin(), windows_.end(), source) != windows_.end())
                     return source;
@@ -701,7 +718,8 @@ void App::check_for_updates(bool manual, MainWindow *source) {
 }
 
 void App::start_update(MainWindow *source) {
-    if (update_state_.status == UpdateStatus::Downloading)
+    if (update_installing_ || update_state_.status == UpdateStatus::Downloading ||
+        update_state_.status == UpdateStatus::Ready)
         return;
     if (!update_state_.info.can_self_update) {
         if (!update_state_.info.release_url.empty())
@@ -716,6 +734,7 @@ void App::start_update(MainWindow *source) {
     const std::string tag = update_state_.info.tag;
     if (tag.empty())
         return;
+    update_installing_ = true;
     update_state_.status = UpdateStatus::Downloading;
     update_state_.error.clear();
     notify_update_state();
@@ -726,6 +745,7 @@ void App::start_update(MainWindow *source) {
     fo::tasks::run(
         [tag, exe, err, ok] { *ok = updater::install_update(tag, exe, *err); },
         [this, err, ok] {
+            update_installing_ = false;
             if (*ok) {
                 update_state_.status = UpdateStatus::Ready;
                 update_state_.error.clear();
@@ -738,7 +758,7 @@ void App::start_update(MainWindow *source) {
 }
 
 void App::dismiss_update() {
-    if (update_state_.status == UpdateStatus::Downloading)
+    if (update_installing_ || update_state_.status == UpdateStatus::Downloading)
         return;
     if (!update_state_.info.tag.empty() && update_state_.status != UpdateStatus::Ready)
         updater::dismiss_tag(update_state_.info.tag);
@@ -752,16 +772,40 @@ void App::restart_for_update(MainWindow *source) {
     MainWindow *w = (source && std::find(windows_.begin(), windows_.end(), source) != windows_.end())
                         ? source
                         : (windows_.empty() ? nullptr : windows_.front());
-    restart_folder_.clear();
-    if (w && !w->session_owner() && w->active_pane()) {
-        const std::string f = w->active_pane()->folder();
-        if (!f.empty() && f[0] == '/' && is_dir(f))
-            restart_folder_ = f;
+    auto finish_restart = [this, w] {
+        restart_folder_.clear();
+        if (w && std::find(windows_.begin(), windows_.end(), w) != windows_.end() && !w->session_owner() &&
+            w->active_pane()) {
+            const std::string f = w->active_pane()->folder();
+            if (!f.empty() && f[0] == '/' && is_dir(f))
+                restart_folder_ = f;
+        }
+        restart_requested_ = true;
+        std::vector<MainWindow *> open = windows_;
+        for (MainWindow *win : open)
+            win->hide();
+    };
+    bool ops_busy = false;
+    for (MainWindow *win : windows_) {
+        for (Pane *p : win->tab_panes())
+            if (p && p->ops_busy())
+                ops_busy = true;
+        if (Pane *d = win->pane(1); d && d->ops_busy())
+            ops_busy = true;
     }
-    restart_requested_ = true;
-    std::vector<MainWindow *> open = windows_;
-    for (MainWindow *win : open)
-        win->hide();
+    if (ops_busy && w) {
+        fo::Dialog::confirm(
+            w, fo::tr("File operations in progress"),
+            fo::tr("Copying or moving files is still running. Restarting now will interrupt those operations."),
+            fo::tr("Restart anyway"),
+            [finish_restart](bool ok) {
+                if (ok)
+                    finish_restart();
+            },
+            true);
+        return;
+    }
+    finish_restart();
 }
 
 } // namespace flo::ui

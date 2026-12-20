@@ -194,6 +194,7 @@ private:
     int network_jobs_ = 0;
     UpdateBannerState update_state_;
     bool update_checking_ = false;
+    bool update_installing_ = false;
     bool restart_requested_ = false;
     std::string restart_folder_;
 };

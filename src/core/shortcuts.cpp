@@ -122,6 +122,7 @@ const std::vector<Row> &nautilus() {
 
 const std::vector<Row> &alias_rows() {
     static const std::vector<Row> rows = {
+        {Cmd::Help, {"Ctrl+Shift+/"}},
         {Cmd::ZoomIn, {"Ctrl+="}},
         {Cmd::Preview, {"Shift+Space"}},
     };

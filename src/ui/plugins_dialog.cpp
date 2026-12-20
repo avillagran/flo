@@ -56,6 +56,7 @@ PluginsDialog *PluginsDialog::open(fo::Window *win, std::function<void(const std
     d->close_btn_->on_click([d] { d->close(); });
     d->fo::Layer::open(win);
     d->relayout();
+    d->take_focus();
     d->fade_in();
     d->reload_all(select_id);
     return d;
@@ -440,7 +441,8 @@ int PluginsDialog::handle(int event) {
             return 1;
         }
     }
-    return fo::Layer::handle(event);
+    const int r = fo::Layer::handle(event);
+    return r ? r : 1;
 }
 
 void PluginsDialog::draw() {

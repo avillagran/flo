@@ -726,7 +726,8 @@ void MainWindow::toggle_operation_bar() {
     Settings &s = App::get().settings();
     s.operation_bar = !s.operation_bar;
     App::get().save_settings();
-    layout();
+    for (MainWindow *w : App::get().windows())
+        w->layout();
 }
 
 // Files' operation_bar::reason, for what Flo has.
@@ -1377,7 +1378,9 @@ std::vector<fo::MenuItem> MainWindow::preferences_items() {
         MenuItem(fo::tr("Window"), "", nullptr, window).with_icon("monitor"),
         MenuItem(fo::tr("Appearance"), "", nullptr, look).with_icon("tag"),
         MenuItem(fo::tr("Session and help"), "", nullptr, help).with_icon("save"),
+#if !defined(__APPLE__)
         MenuItem(fo::tr("Default applications"), "", nullptr, defaults_items()).with_icon("external-link"),
+#endif
         MenuItem::separator(),
         MenuItem(fo::tr("Plugins\xE2\x80\xA6"), "", [this] { open_plugins(); }).with_icon("server"),
         MenuItem(fo::tr("Check for updates\xE2\x80\xA6"), "", [this] { App::get().check_for_updates(true, this); })
@@ -2381,8 +2384,11 @@ void MainWindow::cycle_focus(bool back) {
 bool MainWindow::intercept(int event) {
     if (event == FL_KEYBOARD && Fl::event_key() == FL_Tab && !modal_open() &&
         !(Fl::event_state() & (FL_CTRL | FL_ALT | FL_META))) {
-        if (dynamic_cast<Fl_Input_ *>(Fl::focus()))
+        Fl_Widget *f = Fl::focus();
+        if (dynamic_cast<Fl_Input_ *>(f))
             return false; // fields: Tab completes or moves on
+        if ((picker_bar_ && picker_bar_->contains(f)) || (update_bar_ && update_bar_->contains(f)))
+            return false; // keep Tab cycling inside bar controls
         cycle_focus(Fl::event_state() & FL_SHIFT);
         return true;
     }

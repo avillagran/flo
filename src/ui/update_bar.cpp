@@ -156,7 +156,7 @@ void UpdateBar::draw() {
                 icon = "check";
                 ic = t.green();
             } else if (state_.status == UpdateStatus::Error) {
-                icon = "warning";
+                icon = "triangle-alert";
                 ic = t.red();
             }
             fo::icon::draw(icon, ix, iy, 14, ic);

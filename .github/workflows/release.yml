@@ -90,8 +90,19 @@ jobs:
       - name: Package
         id: pkg
         run: |
-          version=$(sed -n 's/^project(flo VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
-          case "$GITHUB_REF" in refs/tags/v*) version=${GITHUB_REF#refs/tags/v} ;; *) version="$version-${GITHUB_SHA::7}" ;; esac
+          cmake_ver=$(sed -n 's/^project(flo VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          case "$GITHUB_REF" in
+            refs/tags/v*)
+              version=${GITHUB_REF#refs/tags/v}
+              if [ "$version" != "$cmake_ver" ]; then
+                echo "Error: tag v$version does not match CMakeLists.txt version $cmake_ver" >&2
+                exit 1
+              fi
+              ;;
+            *)
+              version="$cmake_ver-${GITHUB_SHA::7}"
+              ;;
+          esac
           name="flo-$version-linux-${{ matrix.arch }}"
           root="$RUNNER_TEMP/$name"
           install -Dm755 build/flo "$root/bin/flo"
@@ -162,5 +173,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
-            --title "Flo ${GITHUB_REF_NAME#v}" --generate-notes
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+              --title "Flo ${GITHUB_REF_NAME#v}" --generate-notes
+          fi

@@ -80,6 +80,7 @@ public:
     bool can_back() const { return !back_.empty(); }
     bool can_forward() const { return !forward_.empty(); }
     bool can_go_up() const;
+    bool ops_busy() const;
 
     // Going places.
     void navigate(const std::string &path, const std::string &select = {}, bool history = true);

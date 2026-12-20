@@ -218,7 +218,7 @@ void Pane::wire(FileView *v) {
             return true;
         }
         if ((v->layout() == fo::Collection::Layout::List || v->layout() == fo::Collection::Layout::Bands) &&
-            (k == FL_Right || k == FL_Left) && v->mode() != FileView::Mode::Column) {
+            (k == FL_Right || k == FL_Left)) {
             if (k == FL_Left) {
                 go_up();
             } else if (const Entry *e = current_entry(); e && e->is_dir) {
@@ -946,11 +946,17 @@ void Pane::open_index(int i) {
     open_path(model_.path(i));
 }
 
+bool Pane::ops_busy() const { return ops_ && ops_->busy(); }
+
 void Pane::open_path(const std::string &path) {
     if (path.empty())
         return;
     if (is_dir(path)) {
         navigate(path);
+        return;
+    }
+    if (!exists_nofollow(path)) {
+        fo::Toast::show(win_, fo::tr("This item is no longer available"), 3, fo::Toast::Error);
         return;
     }
     if (win_->picker_open(path))
@@ -1184,9 +1190,11 @@ void Pane::select_path(const std::string &path) {
 
 void Pane::focus_view() {
     win_->set_active(this);
-    files()->take_focus();
+    Fl_Widget *target = (view_ == View::Space && !dual_) ? static_cast<Fl_Widget *>(space_)
+                                                         : static_cast<Fl_Widget *>(files());
+    target->take_focus();
     // The window gives the keyboard back here when it regains the focus.
-    win_->remember_focus(files());
+    win_->remember_focus(target);
 }
 
 void Pane::selection_changed() {

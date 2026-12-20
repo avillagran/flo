@@ -10,6 +10,7 @@
 
 #include <cctype>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 
 namespace flo::ui {
@@ -33,10 +34,12 @@ std::string type_description(const std::string &mime) {
 }
 
 void open_default(const std::string &path) {
+    const std::string parent = path_dirname(path);
+    const std::string cwd = (!parent.empty() && parent[0] == '/' && is_dir(parent)) ? parent : xdg::home();
     if (!xdg::find_program("xdg-open").empty())
-        spawn_detached({"xdg-open", path}, path_dirname(path));
+        spawn_detached({"xdg-open", path}, cwd);
     else
-        spawn_detached({"gio", "open", path}, path_dirname(path));
+        spawn_detached({"gio", "open", path}, cwd);
 }
 
 bool open_terminal(const std::string &folder) {
@@ -87,10 +90,14 @@ bool launch_app(const std::string &id, const std::vector<std::string> &paths) {
     GList *files = nullptr;
     for (const auto &p : paths)
         files = g_list_append(files, g_file_new_for_path(p.c_str()));
+    GAppLaunchContext *ctx = g_app_launch_context_new();
+    if (const char *ld = std::getenv("LIBDECOR_PLUGIN_DIR"); ld && std::strstr(ld, "/flo-libdecor-") != nullptr)
+        g_app_launch_context_unsetenv(ctx, "LIBDECOR_PLUGIN_DIR");
     GError *err = nullptr;
-    bool ok = g_app_info_launch(G_APP_INFO(info), files, nullptr, &err);
+    bool ok = g_app_info_launch(G_APP_INFO(info), files, ctx, &err);
     if (err)
         g_error_free(err);
+    g_object_unref(ctx);
     g_list_free_full(files, g_object_unref);
     g_object_unref(info);
     return ok;

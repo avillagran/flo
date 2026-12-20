@@ -206,7 +206,8 @@ const char *mime_for_name(const std::string &name, bool *uncertain) {
                 gboolean unsure = FALSE;
                 std::string probe = "f." + key;
                 gchar *type = g_content_type_guess(probe.c_str(), nullptr, 0, &unsure);
-                const char *interned = g_intern_string(type ? type : "application/octet-stream");
+                const char *mime = platform::mime_from_content_type(type);
+                const char *interned = mime ? mime : g_intern_static_string("application/octet-stream");
                 g_free(type);
                 if (cache.size() >= 512)
                     cache.clear();
@@ -296,11 +297,25 @@ bool stat_entry(int dirfd, const std::string &name, Entry &e, const EntryOptions
 }
 
 bool stat_path(const std::string &path, Entry &e, const EntryOptions &opt) {
-    const std::string dir = path_dirname(path);
+    const std::string clean = clean_path(path);
+    if (clean == "/") {
+        struct stat st{};
+        if (::lstat("/", &st) != 0)
+            return false;
+        e = Entry{};
+        e.name = "/";
+        e.mode = st.st_mode;
+        e.is_dir = S_ISDIR(st.st_mode);
+        e.mtime_ns = timespec_ns(platform::stat_mtim(st));
+        e.mime = g_intern_static_string("inode/directory");
+        e.kind = Kind::Folder;
+        return true;
+    }
+    const std::string dir = path_dirname(clean);
     const int fd = ::open(dir.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (fd < 0)
         return false;
-    const bool ok = stat_entry(fd, path_basename(path), e, opt);
+    const bool ok = stat_entry(fd, path_basename(clean), e, opt);
     ::close(fd);
     return ok;
 }

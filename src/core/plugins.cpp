@@ -28,8 +28,10 @@ struct CatalogEntry {
 };
 
 const CatalogEntry kCatalog[] = {
+#if !defined(__APPLE__)
     {"timecapsule", "Apple Time Capsule",
      "Connect to Apple Time Capsule shares over legacy SMB1/NT1.", "server", true},
+#endif
     {"gdrive", "Google Drive",
      "Mount Google Drive and configure automatic folder sync via rclone.", "globe", false},
 };
@@ -255,12 +257,22 @@ std::string locate_manifest_dir(const std::string &stage_dir) {
 std::string plugins_dir() { return path_join(xdg::data_home(), "flo/plugins"); }
 
 std::string host_arch() {
+#if defined(__APPLE__)
+#if defined(__aarch64__) || defined(_M_ARM64)
+    return "arm64";
+#elif defined(__x86_64__) || defined(_M_X64)
+    return "x86_64";
+#else
+    return "unknown";
+#endif
+#else
 #if defined(__aarch64__) || defined(_M_ARM64)
     return "aarch64";
 #elif defined(__x86_64__) || defined(_M_X64)
     return "x86_64";
 #else
     return "unknown";
+#endif
 #endif
 }
 
