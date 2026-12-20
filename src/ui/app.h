@@ -17,7 +17,9 @@
 #include "core/process.h"
 #include "core/settings.h"
 #include "core/thumbnail_service.h"
+#include "core/updater.h"
 #include "core/watcher.h"
+#include "ui/update_bar.h"
 
 #include <functional>
 #include <memory>
@@ -144,8 +146,16 @@ public:
     bool clipboard_has_files() const { return !clip_paths_.empty(); }
     void clipboard_used_for_move(); // a cut was pasted: the clipboard empties
 
+    // Release update notifications and one-click self-update.
+    const UpdateBannerState &update_state() const { return update_state_; }
+    void check_for_updates(bool manual, MainWindow *source = nullptr);
+    void start_update(MainWindow *source = nullptr);
+    void dismiss_update();
+    void restart_for_update(MainWindow *source = nullptr);
+
 private:
     App() = default;
+    void notify_update_state();
     void places_changed();
     void start_network_poll();
     static void network_tick(void *);
@@ -182,6 +192,10 @@ private:
     bool plugin_refreshing_ = false;
     unsigned network_ticks_ = 0;
     int network_jobs_ = 0;
+    UpdateBannerState update_state_;
+    bool update_checking_ = false;
+    bool restart_requested_ = false;
+    std::string restart_folder_;
 };
 
 } // namespace flo::ui

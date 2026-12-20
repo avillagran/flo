@@ -24,6 +24,7 @@
 #include "ui/file_view.h"
 #include "ui/pane.h"
 #include "ui/picker.h"
+#include "ui/update_bar.h"
 #include "ui/util.h"
 
 #include "fltk-omarchy/app.h"
@@ -146,6 +147,15 @@ MainWindow::MainWindow(int W, int H, const std::string &folder, const std::strin
     build_header();
     move_area([this](int x, int y) { return free_header(x, y); });
     tab_strip_ = new fo::TabStrip(0, kHeader, W, kTabs);
+    update_bar_ = new UpdateBar(0, kTop, W, UpdateBar::kHeight);
+    update_bar_->on_action([this] {
+        const auto st = App::get().update_state().status;
+        if (st == UpdateStatus::Ready)
+            App::get().restart_for_update(this);
+        else
+            App::get().start_update(this);
+    });
+    update_bar_->on_dismiss([] { App::get().dismiss_update(); });
     rail_ = new fo::Sidebar(0, kTop, kRail, H - kTop - kStatus);
     rail_->rail(true, kRail, kRailWide);
     rail_->pinned(s.rail_pinned);
@@ -238,7 +248,7 @@ MainWindow::MainWindow(int W, int H, const std::string &folder, const std::strin
     rebuild_sidebar();
     update_tabs();
     update_header();
-    layout();
+    update_banner_changed();
     if (!select.empty())
         tabs_[0]->select_path(path_join(folder, select));
     Fl::add_timeout(0.5, pss_tick, this);
@@ -591,12 +601,20 @@ void MainWindow::layout() {
         return;
     const int W = w(), H = h();
     int rw = rail_->desired_width();
+    const int ub = update_bar_height();
+    const int top = kTop + ub;
     const int ob = opbar_height();
     const int pb = picker_bar_ ? PickerBar::kHeight : 0;
-    int body = std::max(40, H - kTop - kStatus - ob - pb);
+    int body = std::max(40, H - top - kStatus - ob - pb);
     if (picker_bar_)
         picker_bar_->resize(0, H - kStatus - pb, W, pb);
-    rail_->resize(0, kTop, rw, body);
+    if (ub) {
+        update_bar_->resize(0, kTop, W, ub);
+        update_bar_->show();
+    } else if (update_bar_) {
+        update_bar_->hide();
+    }
+    rail_->resize(0, top, rw, body);
     tab_strip_->resize(0, kHeader, W, kTabs);
     status_->resize(0, H - kStatus, W, kStatus);
     if (ob) {
@@ -608,20 +626,20 @@ void MainWindow::layout() {
     }
     bool insp = details_on_ && !dual_ && W >= 800;
     int iw = insp ? kInspector : 0;
-    details_->resize(W - kInspector, kTop, kInspector, body);
+    details_->resize(W - kInspector, top, kInspector, body);
     insp ? details_->show() : details_->hide();
     int cx = rw, cw = std::max(100, W - rw - iw);
     Pane *main = tabs_[size_t(tab_)];
     if (!dual_) {
-        main->resize(cx, kTop, cw, body);
+        main->resize(cx, top, cw, body);
     } else {
         int half = cw / 2;
-        main->resize(cx, kTop, half, body);
-        dual_->resize(cx + half + 1, kTop, cw - half - 1, body);
+        main->resize(cx, top, half, body);
+        dual_->resize(cx + half + 1, top, cw - half - 1, body);
     }
     for (Pane *p : tabs_)
         if (p != main)
-            p->resize(cx, kTop, cw, body);
+            p->resize(cx, top, cw, body);
 
     // The header (toolbar.rs): back/forward/up/refresh, the address, the controls.
     nav_->resize(12, 13, 138, 32);
@@ -673,12 +691,30 @@ void MainWindow::draw() {
     // Between the two panes of the dual view: a card-colored line.
     if (dual_ && !top_layer()) {
         const fo::Theme &t = fo::theme();
-        fo::paint::vline(dual_->x() - 1, kTop, h() - kTop - kStatus - opbar_height() -
-                                                   (picker_bar_ ? PickerBar::kHeight : 0), t.card());
+        const int top = top_y();
+        fo::paint::vline(dual_->x() - 1, top, h() - top - kStatus - opbar_height() -
+                                                  (picker_bar_ ? PickerBar::kHeight : 0), t.card());
     }
 }
 
 int MainWindow::handle(int event) { return fo::Window::handle(event); }
+
+int MainWindow::update_bar_height() const {
+    if (picker_ || !update_bar_)
+        return 0;
+    return App::get().update_state().status == UpdateStatus::Hidden ? 0 : UpdateBar::kHeight;
+}
+
+void MainWindow::update_banner_changed() {
+    if (!update_bar_)
+        return;
+    if (picker_) {
+        update_bar_->hide();
+    } else {
+        update_bar_->sync(App::get().update_state());
+    }
+    layout();
+}
 
 // --- Files' MC operation bar ------------------------------------------------------------
 
@@ -923,6 +959,8 @@ void MainWindow::language_changed() {
         dual_->relabel();
     rebuild_sidebar();
     details_->relabel();
+    if (update_bar_)
+        update_bar_->relabel();
     pane_moved(active_pane());
     update_status(); // the tip and the counts in the new language
     redraw();
@@ -1342,6 +1380,8 @@ std::vector<fo::MenuItem> MainWindow::preferences_items() {
         MenuItem(fo::tr("Default applications"), "", nullptr, defaults_items()).with_icon("external-link"),
         MenuItem::separator(),
         MenuItem(fo::tr("Plugins\xE2\x80\xA6"), "", [this] { open_plugins(); }).with_icon("server"),
+        MenuItem(fo::tr("Check for updates\xE2\x80\xA6"), "", [this] { App::get().check_for_updates(true, this); })
+            .with_icon("download"),
     };
 }
 
@@ -1350,6 +1390,8 @@ std::vector<fo::MenuItem> MainWindow::preferences_items() {
 void MainWindow::start_picker(std::shared_ptr<PickerSession> s) {
     picker_ = std::move(s);
     session_owner_ = false;
+    if (update_bar_)
+        update_bar_->hide();
     picker_->filter = picker_->req.current_filter >= 0 ? picker_->req.current_filter
                                                        : picker_->req.filters.empty() ? -1 : 0;
     begin();
@@ -2209,7 +2251,10 @@ void MainWindow::sidebar_context(const fo::SidebarRow &r, int x, int y) {
         }));
         if (r.section == marks_sec_)
             m.push_back(fo::MenuItem(fo::tr("Unpin"), "Ctrl+D", [this, id] { active_pane()->toggle_pin(id); }));
-        m.push_back(fo::MenuItem(fo::tr("Terminal here"), "Ctrl+.", [id] { open_terminal(id); }));
+        m.push_back(fo::MenuItem(fo::tr("Terminal here"), "Ctrl+.", [this, id] {
+            if (!open_terminal(id))
+                active_pane()->show_message(fo::tr("No terminal was found."));
+        }));
     }
     if (saved || share)
         network_menu(r, share, m);

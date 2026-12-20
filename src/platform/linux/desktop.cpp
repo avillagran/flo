@@ -2,6 +2,7 @@
 
 #include "core/fsutil.h"
 #include "core/process.h"
+#include "core/terminal.h"
 #include "core/xdg.h"
 
 #include <gio/gdesktopappinfo.h>
@@ -39,15 +40,16 @@ void open_default(const std::string &path) {
 }
 
 bool open_terminal(const std::string &folder) {
-    std::vector<std::vector<std::string>> tries = {{"xdg-terminal-exec"}};
-    if (const char *t = std::getenv("TERMINAL"); t && *t)
-        tries.push_back({t});
-    for (const char *t : {"alacritty", "kitty", "foot", "ghostty", "wezterm", "gnome-terminal", "konsole", "xterm"})
-        tries.push_back({t});
-    for (const auto &argv : tries)
-        if (!xdg::find_program(argv[0]).empty())
-            return spawn_detached(argv, folder);
-    return false;
+    const std::string dir = terminal::resolve_dir(folder);
+    const char *env_t = std::getenv("TERMINAL");
+    const bool omarchy_session =
+        !std::getenv("FLO_TEST_RUN") &&
+        (std::getenv("HYPRLAND_INSTANCE_SIGNATURE") || std::getenv("WAYLAND_DISPLAY"));
+    const std::vector<std::string> argv =
+        terminal::linux_command(dir, xdg::find_program, env_t ? std::string(env_t) : std::string(), omarchy_session);
+    if (argv.empty())
+        return false;
+    return spawn_detached(argv, dir);
 }
 
 std::vector<AppChoice> apps_for(const std::string &mime) {

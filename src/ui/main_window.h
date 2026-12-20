@@ -44,6 +44,7 @@ class Pane;
 class DetailsPane;
 struct PickerSession;
 class PickerBar;
+class UpdateBar;
 
 // Files' shortcut profiles: menu accelerators written with Files' chords,
 // printed as the active profile binds the same commands.
@@ -159,6 +160,7 @@ public:
     void update_status();
     void sizes_changed();
     void rebuild_sidebar();
+    void update_banner_changed();
     void language_changed(); // relabels everything set once
     void focus_sidebar();
     void cycle_focus(bool back); // Tab / Shift+Tab
@@ -223,6 +225,7 @@ private:
     fo::TextField *field_ = nullptr;
     fo::IconButton *field_ok_ = nullptr, *field_cancel_ = nullptr;
     fo::TabStrip *tab_strip_ = nullptr;
+    UpdateBar *update_bar_ = nullptr;
     fo::Sidebar *rail_ = nullptr;
     fo::StatusBar *status_ = nullptr;
     class OperationBar *opbar_ = nullptr;
@@ -234,6 +237,8 @@ private:
     std::string operation_reason(int i);
     void run_operation(int i);
     int opbar_height() const;
+    int update_bar_height() const;
+    int top_y() const { return kTop + update_bar_height(); }
     DetailsPane *details_ = nullptr;
 
     std::vector<Pane *> tabs_;

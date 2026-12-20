@@ -1,6 +1,7 @@
 #include "ui/util.h"
 
 #include "core/fsutil.h"
+#include "core/terminal.h"
 #include "core/xdg.h"
 
 #include <gio/gio.h>
@@ -47,17 +48,18 @@ void open_default(const std::string &path) {
 }
 
 bool open_terminal(const std::string &folder) {
+    const std::string dir = terminal::resolve_dir(folder);
     if (const char *t = std::getenv("TERMINAL"); t && *t) {
-        if (!xdg::find_program(t).empty())
-            return spawn_detached({t}, folder);
+        if (std::string prog = xdg::find_program(t); !prog.empty())
+            return spawn_detached(terminal::command_for(prog, dir), dir);
         if (app_bundle_installed(t))
-            return spawn_detached({"/usr/bin/open", "-a", t, folder}, folder);
+            return spawn_detached({"/usr/bin/open", "-a", t, dir}, dir);
     }
-    for (const char *app : {"Ghostty", "iTerm"}) {
+    for (const char *app : {"Ghostty", "iTerm", "Warp", "Alacritty", "kitty", "WezTerm"}) {
         if (app_bundle_installed(app))
-            return spawn_detached({"/usr/bin/open", "-a", app, folder}, folder);
+            return spawn_detached({"/usr/bin/open", "-a", app, dir}, dir);
     }
-    return spawn_detached({"/usr/bin/open", "-a", "Terminal", folder}, folder);
+    return spawn_detached({"/usr/bin/open", "-a", "Terminal", dir}, dir);
 }
 
 std::vector<AppChoice> apps_for(const std::string &) { return {}; }

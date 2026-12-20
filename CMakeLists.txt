@@ -118,12 +118,14 @@ add_library(flo-core STATIC
   src/core/shortcuts.cpp
   src/core/properties.cpp
   src/core/starred.cpp
+  src/core/terminal.cpp
   src/core/thumbnail_cache.cpp
   src/core/thumbnail_service.cpp
   src/core/thumbnailers.cpp
   src/core/trash.cpp
   src/core/tree_size.cpp
   src/core/undo.cpp
+  src/core/updater.cpp
   src/core/uri.cpp
   src/core/ws_discovery.cpp
   src/core/xdg.cpp

@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <map>
 
@@ -182,6 +183,11 @@ bool spawn_detached(const std::vector<std::string> &argv, const std::string &cwd
     for (const auto &a : argv)
         args.push_back(const_cast<char *>(a.c_str()));
     args.push_back(nullptr);
+    // Resolve fallback cwd and check Flo's private LIBDECOR_PLUGIN_DIR before fork.
+    const std::string fallback_cwd = xdg::home();
+    bool unset_libdecor = false;
+    if (const char *ld = std::getenv("LIBDECOR_PLUGIN_DIR"); ld && std::strstr(ld, "/flo-libdecor-") != nullptr)
+        unset_libdecor = true;
     pid_t pid = fork();
     if (pid < 0)
         return false;
@@ -192,6 +198,8 @@ bool spawn_detached(const std::vector<std::string> &argv, const std::string &cwd
             _exit(0);
         setsid();
         signal(SIGPIPE, SIG_DFL);
+        if (unset_libdecor)
+            unsetenv("LIBDECOR_PLUGIN_DIR");
         int null = open("/dev/null", O_RDWR | O_CLOEXEC);
         if (null >= 0) {
             dup2(null, 0);
@@ -199,8 +207,8 @@ bool spawn_detached(const std::vector<std::string> &argv, const std::string &cwd
         }
         for (int fd = 3; fd < 1024; ++fd)
             close(fd);
-        if (!cwd.empty() && chdir(cwd.c_str()) != 0)
-            _exit(127);
+        if (!cwd.empty() && chdir(cwd.c_str()) != 0 && !fallback_cwd.empty())
+            (void)chdir(fallback_cwd.c_str());
         execvp(args[0], args.data());
         _exit(127);
     }

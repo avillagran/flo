@@ -604,6 +604,14 @@ int App::run(const std::string &folder, const std::string &select, bool restore)
             spawn_detached({"omarchy-theme-set-icons"});
     }, nullptr);
 
+    // Deferred release update check (throttled every 6 h, off the UI thread).
+    const bool has_update_hook = !xdg::test_hook("FLO_UPDATE_TEST_TAG").empty();
+    if (!std::getenv("FLO_NO_UPDATE_CHECK") && (!std::getenv("FLO_TEST_RUN") || has_update_hook)) {
+        Fl::add_timeout(has_update_hook ? 0.2 : 3.5, [](void *d) {
+            static_cast<App *>(d)->check_for_updates(false);
+        }, this);
+    }
+
     // Single instance and "Show in folder" from other apps.
     DBusHandlers h;
     h.open_window = [this](const std::string &f, const std::string &s) { open_window(f, s); };
@@ -633,7 +641,127 @@ int App::run(const std::string &folder, const std::string &select, bool restore)
     network_.reset();
     watcher_.reset();
     Fl::remove_fd(queue_->fd());
+    if (restart_requested_) {
+        const std::string exe = executable_path();
+        const std::string bundle = updater::macos_app_bundle_for(exe);
+        if (!bundle.empty()) {
+            spawn_detached({"/usr/bin/open", "-n", bundle});
+        } else if (!exe.empty()) {
+            std::vector<char *> argv;
+            argv.push_back(const_cast<char *>(exe.c_str()));
+            if (!restart_folder_.empty())
+                argv.push_back(const_cast<char *>(restart_folder_.c_str()));
+            argv.push_back(nullptr);
+            ::execv(exe.c_str(), argv.data());
+        }
+    }
     return rc;
+}
+
+void App::notify_update_state() {
+    for (MainWindow *w : windows_)
+        w->update_banner_changed();
+}
+
+void App::check_for_updates(bool manual, MainWindow *source) {
+    if (portal_mode() || update_checking_ || update_state_.status == UpdateStatus::Downloading)
+        return;
+    update_checking_ = true;
+    auto info = std::make_shared<updater::UpdateInfo>();
+    auto err = std::make_shared<std::string>();
+    auto ok = std::make_shared<bool>(false);
+    fo::tasks::run(
+        [manual, info, err, ok] { *ok = updater::check_for_update(*info, *err, manual); },
+        [this, manual, source, info, err, ok] {
+            update_checking_ = false;
+            auto alive_win = [this, source]() -> MainWindow * {
+                if (source && std::find(windows_.begin(), windows_.end(), source) != windows_.end())
+                    return source;
+                return windows_.empty() ? nullptr : windows_.front();
+            };
+            if (!*ok) {
+                if (manual) {
+                    if (MainWindow *w = alive_win())
+                        fo::Toast::show(w, err->empty() ? fo::tr("Could not check for updates.") : *err, 4,
+                                        fo::Toast::Error);
+                }
+                return;
+            }
+            if (info->available) {
+                update_state_.status = UpdateStatus::Available;
+                update_state_.info = *info;
+                update_state_.error.clear();
+                notify_update_state();
+            } else if (manual) {
+                if (MainWindow *w = alive_win())
+                    fo::Toast::show(w, fo::i18n::arg(fo::tr("Flo %1 is up to date"), "v" + std::string(FLO_VERSION)),
+                                    3, fo::Toast::Info);
+            }
+        });
+}
+
+void App::start_update(MainWindow *source) {
+    if (update_state_.status == UpdateStatus::Downloading)
+        return;
+    if (!update_state_.info.can_self_update) {
+        if (!update_state_.info.release_url.empty())
+            open_default(update_state_.info.release_url);
+        MainWindow *w = (source && std::find(windows_.begin(), windows_.end(), source) != windows_.end())
+                            ? source
+                            : (windows_.empty() ? nullptr : windows_.front());
+        if (w && !update_state_.info.self_update_reason.empty())
+            fo::Toast::show(w, update_state_.info.self_update_reason, 4.5, fo::Toast::Info);
+        return;
+    }
+    const std::string tag = update_state_.info.tag;
+    if (tag.empty())
+        return;
+    update_state_.status = UpdateStatus::Downloading;
+    update_state_.error.clear();
+    notify_update_state();
+
+    auto err = std::make_shared<std::string>();
+    auto ok = std::make_shared<bool>(false);
+    const std::string exe = executable_path();
+    fo::tasks::run(
+        [tag, exe, err, ok] { *ok = updater::install_update(tag, exe, *err); },
+        [this, err, ok] {
+            if (*ok) {
+                update_state_.status = UpdateStatus::Ready;
+                update_state_.error.clear();
+            } else {
+                update_state_.status = UpdateStatus::Error;
+                update_state_.error = err->empty() ? std::string("Unknown error") : *err;
+            }
+            notify_update_state();
+        });
+}
+
+void App::dismiss_update() {
+    if (update_state_.status == UpdateStatus::Downloading)
+        return;
+    if (!update_state_.info.tag.empty() && update_state_.status != UpdateStatus::Ready)
+        updater::dismiss_tag(update_state_.info.tag);
+    update_state_.status = UpdateStatus::Hidden;
+    notify_update_state();
+}
+
+void App::restart_for_update(MainWindow *source) {
+    if (update_state_.status != UpdateStatus::Ready)
+        return;
+    MainWindow *w = (source && std::find(windows_.begin(), windows_.end(), source) != windows_.end())
+                        ? source
+                        : (windows_.empty() ? nullptr : windows_.front());
+    restart_folder_.clear();
+    if (w && !w->session_owner() && w->active_pane()) {
+        const std::string f = w->active_pane()->folder();
+        if (!f.empty() && f[0] == '/' && is_dir(f))
+            restart_folder_ = f;
+    }
+    restart_requested_ = true;
+    std::vector<MainWindow *> open = windows_;
+    for (MainWindow *win : open)
+        win->hide();
 }
 
 } // namespace flo::ui
