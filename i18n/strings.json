@@ -164,6 +164,10 @@
   "plural": true
  },
  {
+  "source": "%n skipped",
+  "plural": true
+ },
+ {
   "source": "%n thumbnails",
   "plural": true
  },
@@ -368,7 +372,15 @@
   "plural": false
  },
  {
+  "source": "Check for updates…",
+  "plural": false
+ },
+ {
   "source": "Checking plugins…",
+  "plural": false
+ },
+ {
+  "source": "Checking…",
   "plural": false
  },
  {
@@ -488,6 +500,14 @@
   "plural": false
  },
  {
+  "source": "Continue",
+  "plural": false
+ },
+ {
+  "source": "Continue copies only missing or changed files.",
+  "plural": false
+ },
+ {
   "source": "Copied %n items",
   "plural": true
  },
@@ -533,6 +553,14 @@
  },
  {
   "source": "Copying",
+  "plural": false
+ },
+ {
+  "source": "Copying or moving files is still running. Restarting now will interrupt those operations.",
+  "plural": false
+ },
+ {
+  "source": "Could not check for updates.",
   "plural": false
  },
  {
@@ -848,6 +876,10 @@
   "plural": false
  },
  {
+  "source": "File operations in progress",
+  "plural": false
+ },
+ {
   "source": "File · apparent %1",
   "plural": false
  },
@@ -869,6 +901,22 @@
  },
  {
   "source": "Filter with *.rs or ext:pdf,md and press %1 to mark the matches. %2 clears the selection.",
+  "plural": false
+ },
+ {
+  "source": "Flo %1 is available",
+  "plural": false
+ },
+ {
+  "source": "Flo %1 is available (update with your package manager)",
+  "plural": false
+ },
+ {
+  "source": "Flo %1 is installed · restart to apply",
+  "plural": false
+ },
+ {
+  "source": "Flo %1 is up to date",
   "plural": false
  },
  {
@@ -1700,6 +1748,10 @@
   "plural": false
  },
  {
+  "source": "Release notes",
+  "plural": false
+ },
+ {
   "source": "Reload",
   "plural": false
  },
@@ -1788,6 +1840,14 @@
   "plural": false
  },
  {
+  "source": "Restart",
+  "plural": false
+ },
+ {
+  "source": "Restart anyway",
+  "plural": false
+ },
+ {
   "source": "Restore",
   "plural": false
  },
@@ -1825,6 +1885,10 @@
  },
  {
   "source": "Resume transfer",
+  "plural": false
+ },
+ {
+  "source": "Retry",
   "plural": false
  },
  {
@@ -2300,6 +2364,10 @@
   "plural": false
  },
  {
+  "source": "This item is no longer available",
+  "plural": false
+ },
+ {
   "source": "thumbnails off",
   "plural": false
  },
@@ -2381,6 +2449,22 @@
  },
  {
   "source": "Up to 256 folders keep a view; forget one first.",
+  "plural": false
+ },
+ {
+  "source": "Update",
+  "plural": false
+ },
+ {
+  "source": "Update failed: %1",
+  "plural": false
+ },
+ {
+  "source": "Updating to Flo %1…",
+  "plural": false
+ },
+ {
+  "source": "Updating…",
   "plural": false
  },
  {
