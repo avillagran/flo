@@ -204,6 +204,10 @@
   "plural": false
  },
  {
+  "source": "About Flo",
+  "plural": false
+ },
+ {
   "source": "Accent",
   "plural": false
  },
@@ -313,6 +317,10 @@
  },
  {
   "source": "Borders: Square",
+  "plural": false
+ },
+ {
+  "source": "Built to be the fastest, lightest everyday file manager — native, multi-language, and made to measure for me. It is not trying to replace anyone else's file manager.",
   "plural": false
  },
  {
@@ -692,6 +700,10 @@
   "plural": false
  },
  {
+  "source": "Developed by",
+  "plural": false
+ },
+ {
   "source": "Device %1 · inode %2",
   "plural": false
  },
@@ -873,6 +885,10 @@
  },
  {
   "source": "File chooser: %1",
+  "plural": false
+ },
+ {
+  "source": "File manager, Light, lOw memory",
   "plural": false
  },
  {

@@ -139,6 +139,7 @@ public:
     // for a server; Enter connects through GVfs.
     void connect_server();
     void open_plugins(const std::string &select_id = {});
+    void open_about();
     void begin_filter(const std::string &text = {});
     void begin_search();
     void end_field(bool refocus = true);

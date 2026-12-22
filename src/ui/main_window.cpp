@@ -13,6 +13,7 @@
 #include "core/settings.h"
 #include "core/tree_size.h"
 #include "core/xdg.h"
+#include "ui/about_dialog.h"
 #include "ui/app.h"
 #include "ui/commands.h"
 #include "ui/connect_dialog.h"
@@ -995,6 +996,12 @@ void MainWindow::open_plugins(const std::string &select_id) {
         this, [this](const std::string &path) { active_pane()->navigate(path); }, select_id);
 }
 
+void MainWindow::open_about() {
+    if (field_mode_ != Field::None)
+        end_field(false);
+    AboutDialog::open(this);
+}
+
 // --- Files' Tab completion in the location field (path_edit.rs) -------------------
 
 bool MainWindow::path_key(int k) {
@@ -1385,6 +1392,7 @@ std::vector<fo::MenuItem> MainWindow::preferences_items() {
         MenuItem(fo::tr("Plugins\xE2\x80\xA6"), "", [this] { open_plugins(); }).with_icon("server"),
         MenuItem(fo::tr("Check for updates\xE2\x80\xA6"), "", [this] { App::get().check_for_updates(true, this); })
             .with_icon("download"),
+        MenuItem(fo::tr("About Flo"), "", [this] { open_about(); }).with_icon("info"),
     };
 }
 
