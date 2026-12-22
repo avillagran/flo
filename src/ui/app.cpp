@@ -606,11 +606,14 @@ int App::run(const std::string &folder, const std::string &select, bool restore)
     }, nullptr);
 
     // Deferred release update check (throttled every 6 h, off the UI thread).
-    const bool has_update_hook = !xdg::test_hook("FLO_UPDATE_TEST_TAG").empty();
-    if (!std::getenv("FLO_NO_UPDATE_CHECK") && (!std::getenv("FLO_TEST_RUN") || has_update_hook)) {
-        Fl::add_timeout(has_update_hook ? 0.2 : 3.5, [](void *d) {
-            static_cast<App *>(d)->check_for_updates(false);
-        }, this);
+    // Disabled completely in distro packages built with -DFLO_SELF_UPDATE=OFF.
+    if (updater::self_update_enabled()) {
+        const bool has_update_hook = !xdg::test_hook("FLO_UPDATE_TEST_TAG").empty();
+        if (!std::getenv("FLO_NO_UPDATE_CHECK") && (!std::getenv("FLO_TEST_RUN") || has_update_hook)) {
+            Fl::add_timeout(has_update_hook ? 0.2 : 3.5, [](void *d) {
+                static_cast<App *>(d)->check_for_updates(false);
+            }, this);
+        }
     }
 
     // Single instance and "Show in folder" from other apps.
@@ -677,8 +680,8 @@ void App::notify_update_state() {
 }
 
 void App::check_for_updates(bool manual, MainWindow *source) {
-    if (portal_mode() || update_checking_ || update_installing_ || update_state_.status == UpdateStatus::Downloading ||
-        update_state_.status == UpdateStatus::Ready)
+    if (!updater::self_update_enabled() || portal_mode() || update_checking_ || update_installing_ ||
+        update_state_.status == UpdateStatus::Downloading || update_state_.status == UpdateStatus::Ready)
         return;
     update_checking_ = true;
     auto info = std::make_shared<updater::UpdateInfo>();
@@ -718,7 +721,7 @@ void App::check_for_updates(bool manual, MainWindow *source) {
 }
 
 void App::start_update(MainWindow *source) {
-    if (update_installing_ || update_state_.status == UpdateStatus::Downloading ||
+    if (!updater::self_update_enabled() || update_installing_ || update_state_.status == UpdateStatus::Downloading ||
         update_state_.status == UpdateStatus::Ready)
         return;
     if (!update_state_.info.can_self_update) {

@@ -1404,8 +1404,10 @@ std::vector<fo::MenuItem> MainWindow::preferences_items() {
 #endif
         MenuItem::separator(),
         MenuItem(fo::tr("Plugins\xE2\x80\xA6"), "", [this] { open_plugins(); }).with_icon("server"),
+#if !defined(FLO_DISABLE_SELF_UPDATE)
         MenuItem(fo::tr("Check for updates\xE2\x80\xA6"), "", [this] { App::get().check_for_updates(true, this); })
             .with_icon("download"),
+#endif
         MenuItem(fo::tr("About Flo"), "", [this] { open_about(); }).with_icon("info"),
     };
 }

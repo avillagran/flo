@@ -661,11 +661,18 @@ std::string macos_app_bundle_for(const std::string &exe_path) {
 
 bool can_self_update(const std::string &exe_path, std::string &reason) {
     reason.clear();
+#if defined(FLO_DISABLE_SELF_UPDATE)
+    (void)exe_path;
+    reason = "Flo is managed by a package manager. Update it with your package manager.";
+    return false;
+#else
     if (exe_path.empty()) {
         reason = "Cannot locate the running Flo executable.";
         return false;
     }
-    if (exe_path.find("/Cellar/") != std::string::npos || exe_path.find("/nix/store/") != std::string::npos) {
+    const std::string clean_exe = clean_path(exe_path);
+    if (clean_exe.find("/Cellar/") != std::string::npos || clean_exe.find("/nix/store/") != std::string::npos ||
+        (clean_exe.rfind("/usr/", 0) == 0 && clean_exe.rfind("/usr/local/", 0) != 0)) {
         reason = "Flo is managed by a package manager. Update it with your package manager.";
         return false;
     }
@@ -690,6 +697,7 @@ bool can_self_update(const std::string &exe_path, std::string &reason) {
         return false;
     }
     return true;
+#endif
 }
 
 std::string state_path() { return path_join(xdg::state_home(), "flo/update-check.json"); }

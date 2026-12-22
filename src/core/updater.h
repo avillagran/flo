@@ -48,6 +48,15 @@ std::string release_asset_name(const std::string &version, const std::string &os
 // returns the .app bundle path; otherwise "".
 std::string macos_app_bundle_for(const std::string &exe_path);
 
+// Compile-time toggle: false when built with -DFLO_SELF_UPDATE=OFF (distro packages).
+constexpr bool self_update_enabled() {
+#if defined(FLO_DISABLE_SELF_UPDATE)
+    return false;
+#else
+    return true;
+#endif
+}
+
 // Checks whether this Flo installation can be replaced by the current user.
 // Returns false with a user-facing explanation for system/root-managed installs.
 bool can_self_update(const std::string &exe_path, std::string &reason);

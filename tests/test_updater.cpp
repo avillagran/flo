@@ -108,7 +108,7 @@ TEST(updater_check_and_dismiss_via_test_hook) {
     CHECK(info.available);
     CHECK_EQ(info.tag, "v9.9.9");
     CHECK_EQ(info.latest_version, "9.9.9");
-    CHECK(info.can_self_update);
+    CHECK_EQ(info.can_self_update, flo::updater::self_update_enabled());
 
     // Dismissing hides automatic checks, while manual force still shows it.
     flo::updater::dismiss_tag("v9.9.9");
@@ -125,17 +125,23 @@ TEST(updater_can_self_update_detects_readonly_dir) {
     const std::string exe = flo_test::write_file(flo::path_join(ro_dir, "flo"), "bin");
 
     std::string reason;
-    CHECK(flo::updater::can_self_update(exe, reason));
+    if (flo::updater::self_update_enabled()) {
+        CHECK(flo::updater::can_self_update(exe, reason));
+    } else {
+        CHECK(!flo::updater::can_self_update(exe, reason));
+        CHECK(!reason.empty());
+    }
 
     CHECK_EQ(::chmod(ro_dir.c_str(), 0555), 0);
     const bool writable = flo::updater::can_self_update(exe, reason);
     ::chmod(ro_dir.c_str(), 0755);
-    if (::geteuid() != 0) {
+    if (::geteuid() != 0 || !flo::updater::self_update_enabled()) {
         CHECK(!writable);
         CHECK(!reason.empty());
     }
 
-    // Refuse package-manager paths and CMake build directories.
+    // Refuse package-manager paths (/usr/*, Nix, Homebrew) and CMake build directories.
+    CHECK(!flo::updater::can_self_update("/usr/bin/flo", reason));
     CHECK(!flo::updater::can_self_update("/nix/store/abc-flo/bin/flo", reason));
     CHECK(!flo::updater::can_self_update("/opt/homebrew/Cellar/flo/0.0.3/bin/flo", reason));
     const std::string build_dir = flo::path_join(root, "build");
@@ -204,6 +210,12 @@ TEST(updater_offline_verified_atomic_install) {
 
     EnvGuard base_guard("FLO_UPDATE_BASE_URL", "file://" + repo_dir);
     std::string err;
+    if (!flo::updater::self_update_enabled()) {
+        CHECK(!flo::updater::install_update("v" + ver, target_flo, err));
+        CHECK(!err.empty());
+        CHECK_EQ(flo_test::read_file(target_flo), "OLD-FLO");
+        return;
+    }
     CHECK(flo::updater::install_update("v" + ver, target_flo, err));
     CHECK_EQ(err, "");
     CHECK_EQ(flo_test::read_file(target_flo), "NEW-FLO-9.8.7");

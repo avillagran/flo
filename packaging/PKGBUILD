@@ -3,12 +3,12 @@
 #   P=$PWD/../build/makepkg; mkdir -p $P
 #   BUILDDIR=$P/build PKGDEST=$P/pkg SRCDEST=$P/src makepkg
 pkgname=flo
-pkgver=0.0.5
+pkgver=0.0.6
 pkgrel=1
-pkgdesc="Files for Omarchy, rebuilt in C++: a lightweight, low-memory file manager"
+pkgdesc="Lightweight, low-memory file manager for Omarchy"
 arch=('x86_64' 'aarch64')
 url="https://github.com/avillagran/flo"
-license=('MIT')
+license=('MIT' 'ISC' 'LGPL-2.0-only WITH FLTK-exception')
 # FLTK links statically (libfltk.a), so fltk is only needed to build. These
 # are the libraries the flo binary and its static FLTK load at runtime.
 depends=(
@@ -48,7 +48,7 @@ sha256sums=()
 build() {
   cd "$startdir/.."
   git submodule update --init
-  cmake -S . -B build/pkg -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DFLO_BUILD_TESTS=OFF
+  cmake -S . -B build/pkg -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DFLO_BUILD_TESTS=OFF -DFLO_SELF_UPDATE=OFF
   cmake --build build/pkg
 }
 
@@ -56,6 +56,12 @@ package() {
   cd "$startdir/.."
   DESTDIR="$pkgdir" cmake --install build/pkg
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 third_party/lib-fltk-omarchy/LICENSE \
+    "$pkgdir/usr/share/licenses/$pkgname/lib-fltk-omarchy-LICENSE"
+  install -Dm644 third_party/lib-fltk-omarchy/third_party/folio/LICENSE \
+    "$pkgdir/usr/share/licenses/$pkgname/folio-LICENSE"
+  install -Dm644 third_party/lib-fltk-omarchy/third_party/lucide/LICENSE \
+    "$pkgdir/usr/share/licenses/$pkgname/lucide-LICENSE"
   install -Dm644 packaging/flo.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/flo.svg"
   install -Dm644 packaging/flo.desktop "$pkgdir/usr/share/applications/flo.desktop"
   # The desktop portal's file chooser backend (docs/PORTAL.md); used only

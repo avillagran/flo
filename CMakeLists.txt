@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(flo VERSION 0.0.5 LANGUAGES C CXX)
+project(flo VERSION 0.0.6 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -32,6 +32,10 @@ pkg_check_modules(JPEG REQUIRED IMPORTED_TARGET libjpeg)
 
 option(FLO_BUILD_TESTS "Build the core tests" ON)
 option(FLO_ENABLE_LTO "Enable link-time optimization for Release/MinSizeRel builds" ON)
+option(FLO_SELF_UPDATE "Enable GitHub release update checks and in-app self-update" ON)
+if(NOT FLO_SELF_UPDATE)
+  add_compile_definitions(FLO_DISABLE_SELF_UPDATE=1)
+endif()
 
 # Code-size and link hygiene for all product targets (tests keep exceptions
 # enabled for tests/harness.cpp).
