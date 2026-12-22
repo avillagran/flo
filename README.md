@@ -169,7 +169,7 @@ next and what is left out of this phase.
 - **flo-core** (`src/core/`, no FLTK): folder listing off the UI thread
   with natural order, live reload, Files' name filter, folder sizes without
   following links, search (plocate, then a live walk), the shared
-  freedesktop thumbnail cache with sandboxed `flo-thumbnailer` workers, file
+  freedesktop thumbnail cache with separate, resource-limited `flo-thumbnailer` workers, file
   operations that never overwrite (copy, move, paste, duplicate, rename, new
   folder, compress, extract) with undo and redo, the freedesktop trash,
   GNOME/KDE clipboard formats, places (Home and the XDG folders, GTK bookmarks,
@@ -307,6 +307,28 @@ and zlib; `bsdtar` for compress and extract. Then Preferences →
 Default applications → "Use Flo for everything" makes it the file manager,
 the file chooser and, on Omarchy, what Super+Shift+F opens.
 
+### Uninstalling
+
+Before uninstalling Flo, revert any opt-in desktop defaults from
+**Preferences → Default applications** (*Restore the previous file manager*,
+*Restore the previous file chooser*, and uncheck *Open Flo with
+Super+Shift+F*).
+
+- **Package install:** remove the package with `pacman -R flo`.
+- **Script install (`install.sh`):** remove `~/.local/bin/flo`,
+  `~/.local/bin/flo-thumbnailer`, `~/.local/share/applications/flo.desktop`,
+  `~/.local/share/icons/hicolor/scalable/apps/flo.svg`,
+  `~/.local/share/xdg-desktop-portal/portals/flo.portal`, and
+  `~/.local/share/dbus-1/services/org.freedesktop.impl.portal.desktop.flo.service`.
+- **User files left behind:** user-level Omarchy icon templates written at
+  startup (`~/.config/omarchy/icons/{papercraft,arcade}/flo.svg.tpl`),
+  optional plugins (`~/.local/share/flo/plugins`), settings
+  (`~/.config/flo`), and cached thumbnails/state (`~/.local/state/flo`) are
+  not removed automatically and can be deleted manually if no longer needed.
+  If you migrate from `install.sh` to the system package, remove the
+  `~/.local/bin/flo*` binaries and user-level portal/D-Bus files so they do
+  not shadow `/usr/bin/flo`.
+
 
 ## Plugins
 
@@ -325,7 +347,9 @@ Requires CMake 3.16+, a C++17 compiler, GLib/GIO, libpng and libjpeg-turbo,
 plus `bsdtar` (libarchive) at runtime for compress and extract. FLTK 1.4 is
 a build-time dependency only: the `flo` binary links `libfltk.a` statically
 by default, so the fltk package isn't needed at runtime
-(`-DFLO_SHARED_FLTK=ON` links the shared library instead).
+(`-DFLO_SHARED_FLTK=ON` links the shared library instead). Distribution
+packages pass `-DFLO_SELF_UPDATE=OFF` to compile out automatic GitHub
+update checks and in-app self-update when the package manager owns updates.
 
 ```sh
 git submodule update --init
