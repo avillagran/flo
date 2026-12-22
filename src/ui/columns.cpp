@@ -56,7 +56,7 @@ ColumnsView::Column *ColumnsView::make_column(const std::string &path) {
     // Clicking in another column goes there (a file: its folder, selected).
     c->view->on_selection_change([this, raw] {
         int i = raw->view->current();
-        if (i < 0 || !raw->view->selected(i) || Fl::event() != FL_PUSH)
+        if (i < 0 || !raw->view->selected(i) || Fl::event() != FL_PUSH || Fl::event_button() != FL_LEFT_MOUSE)
             return;
         std::string p = raw->model.path(i);
         // Later: navigating replaces this column.
@@ -173,7 +173,7 @@ void ColumnsView::selection_changed() {
         Column *raw = inside_.get();
         inside_->view->on_selection_change([this, raw] {
             int k = raw->view->current();
-            if (k < 0 || !raw->view->selected(k) || Fl::event() != FL_PUSH)
+            if (k < 0 || !raw->view->selected(k) || Fl::event() != FL_PUSH || Fl::event_button() != FL_LEFT_MOUSE)
                 return;
             std::string p = raw->model.path(k);
             defer([this, p] { pane_->show_item(p); });

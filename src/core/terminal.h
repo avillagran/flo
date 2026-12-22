@@ -25,4 +25,11 @@ std::vector<std::string> linux_command(const std::string &dir,
                                        const std::function<std::string(const std::string &)> &find_program,
                                        const std::string &env_terminal, bool omarchy_session);
 
+// Rewrites an `xdg-terminal-exec --dir=<dir> --print-cmd` command when it
+// invokes Ghostty with `--gtk-single-instance=true`, which drops
+// `--working-directory=` when a Ghostty daemon is already running.
+// Returns the rewritten argv, or empty if no rewrite is needed.
+std::vector<std::string> rewrite_ghostty_single_instance(const std::vector<std::string> &printed_cmd,
+                                                         const std::string &dir);
+
 } // namespace flo::terminal

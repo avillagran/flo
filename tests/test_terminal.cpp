@@ -50,8 +50,9 @@ TEST(terminal_command_for_explicit_dir_flags) {
     }
     {
         const auto cmd = flo::terminal::command_for("/usr/bin/ghostty", dir);
-        CHECK_EQ(cmd.size(), std::size_t(2));
-        CHECK_EQ(cmd[1], "--working-directory=" + dir);
+        CHECK_EQ(cmd.size(), std::size_t(3));
+        CHECK_EQ(cmd[1], "--gtk-single-instance=false");
+        CHECK_EQ(cmd[2], "--working-directory=" + dir);
     }
     {
         const auto cmd = flo::terminal::command_for("/usr/bin/alacritty", dir);
@@ -150,4 +151,29 @@ TEST(terminal_linux_command_precedence) {
 
     // Empty when no terminal exists.
     CHECK(flo::terminal::linux_command(dir, fake_finder({}), "", false).empty());
+}
+
+TEST(terminal_rewrite_ghostty_single_instance) {
+    const std::string dir = "/home/avillagran/Work/flo";
+    {
+        const auto out = flo::terminal::rewrite_ghostty_single_instance(
+            {"ghostty", "--gtk-single-instance=true", "--working-directory=" + dir}, dir);
+        CHECK_EQ(out.size(), std::size_t(3));
+        CHECK_EQ(out[0], "ghostty");
+        CHECK_EQ(out[1], "--gtk-single-instance=false");
+        CHECK_EQ(out[2], "--working-directory=" + dir);
+    }
+    // Adds --working-directory if omitted.
+    {
+        const auto out =
+            flo::terminal::rewrite_ghostty_single_instance({"/usr/bin/ghostty", "--gtk-single-instance=true"}, dir);
+        CHECK_EQ(out.size(), std::size_t(3));
+        CHECK_EQ(out[1], "--gtk-single-instance=false");
+        CHECK_EQ(out[2], "--working-directory=" + dir);
+    }
+    // Non-ghostty or already false: untouched (returns empty).
+    CHECK(flo::terminal::rewrite_ghostty_single_instance({"alacritty", "--working-directory", dir}, dir).empty());
+    CHECK(flo::terminal::rewrite_ghostty_single_instance(
+              {"ghostty", "--gtk-single-instance=false", "--working-directory=" + dir}, dir)
+              .empty());
 }

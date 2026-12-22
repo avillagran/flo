@@ -71,7 +71,9 @@ std::vector<std::string> command_for(const std::string &program, const std::stri
             return {program, "--dir=" + dir};
         return {program};
     }
-    if (base == "ghostty" || base == "gnome-terminal" || base == "gnome-terminal-wrapper" ||
+    if (base == "ghostty")
+        return {program, "--gtk-single-instance=false", "--working-directory=" + dir};
+    if (base == "gnome-terminal" || base == "gnome-terminal-wrapper" ||
         base == "xfce4-terminal" || base == "tilix" || base == "terminator" || base == "kgx")
         return {program, "--working-directory=" + dir};
     if (base == "ptyxis")
@@ -133,6 +135,32 @@ std::vector<std::string> linux_command(const std::string &dir,
             return command_for(p, dir);
     }
     return {};
+}
+
+std::vector<std::string> rewrite_ghostty_single_instance(const std::vector<std::string> &printed_cmd,
+                                                         const std::string &dir) {
+    if (printed_cmd.empty() || path_basename(printed_cmd[0]) != "ghostty")
+        return {};
+    bool has_single_instance = false;
+    bool has_workdir = false;
+    std::vector<std::string> out;
+    out.reserve(printed_cmd.size() + 2);
+    for (const auto &arg : printed_cmd) {
+        if (arg == "--gtk-single-instance=true" || arg == "--gtk-single-instance=detect" ||
+            arg == "--gtk-single-instance") {
+            has_single_instance = true;
+            out.push_back("--gtk-single-instance=false");
+            continue;
+        }
+        if (arg.compare(0, 20, "--working-directory=") == 0 || arg == "--working-directory")
+            has_workdir = true;
+        out.push_back(arg);
+    }
+    if (!has_single_instance)
+        return {};
+    if (!has_workdir)
+        out.push_back("--working-directory=" + dir);
+    return out;
 }
 
 } // namespace flo::terminal

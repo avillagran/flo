@@ -127,6 +127,7 @@ public:
     void toggle_dual();
     void open_split();
     void close_split();
+    void open_in_other_pane(Pane *from, const std::string &folder);
     bool details_visible() const { return details_on_; }
     void toggle_details();
 

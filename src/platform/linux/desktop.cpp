@@ -48,6 +48,45 @@ bool open_terminal(const std::string &folder) {
     const bool omarchy_session =
         !std::getenv("FLO_TEST_RUN") &&
         (std::getenv("HYPRLAND_INSTANCE_SIGNATURE") || std::getenv("WAYLAND_DISPLAY"));
+
+    // Ghostty's --gtk-single-instance=true ignores --working-directory= when
+    // connecting to an existing daemon, opening in $HOME instead of `dir`.
+    // Detect that via `xdg-terminal-exec --print-cmd` and launch Ghostty with
+    // `--gtk-single-instance=false` (preserving uwsm-app OOMPolicy on Omarchy).
+    if (!std::getenv("FLO_TEST_RUN")) {
+        if (std::string xte = xdg::find_program("xdg-terminal-exec"); !xte.empty()) {
+            RunOptions ro;
+            ro.timeout_ms = 2000;
+            const ProcessResult pr = run_process({xte, "--dir=" + dir, "--print-cmd"}, ro);
+            if (pr.ok() && !pr.out.empty()) {
+                std::vector<std::string> printed;
+                std::size_t pos = 0;
+                while (pos < pr.out.size()) {
+                    std::size_t nl = pr.out.find('\n', pos);
+                    std::string line = pr.out.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
+                    if (!line.empty() && line.back() == '\r')
+                        line.pop_back();
+                    if (!line.empty())
+                        printed.push_back(std::move(line));
+                    if (nl == std::string::npos)
+                        break;
+                    pos = nl + 1;
+                }
+                std::vector<std::string> rewritten = terminal::rewrite_ghostty_single_instance(printed, dir);
+                if (!rewritten.empty()) {
+                    if (omarchy_session) {
+                        if (std::string uwsm = xdg::find_program("uwsm-app"); !uwsm.empty()) {
+                            std::vector<std::string> wrapped = {uwsm, "-p", "OOMPolicy=continue", "--"};
+                            wrapped.insert(wrapped.end(), rewritten.begin(), rewritten.end());
+                            return spawn_detached(wrapped, dir);
+                        }
+                    }
+                    return spawn_detached(rewritten, dir);
+                }
+            }
+        }
+    }
+
     const std::vector<std::string> argv =
         terminal::linux_command(dir, xdg::find_program, env_t ? std::string(env_t) : std::string(), omarchy_session);
     if (argv.empty())

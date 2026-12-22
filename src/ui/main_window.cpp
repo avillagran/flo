@@ -584,6 +584,20 @@ void MainWindow::close_split() {
     pane_moved(tabs_[size_t(tab_)]);
 }
 
+void MainWindow::open_in_other_pane(Pane *from, const std::string &folder) {
+    if (folder.empty())
+        return;
+    if (!dual_)
+        open_split();
+    Pane *dest = from ? other_pane(from) : dual_;
+    if (!dest)
+        dest = dual_;
+    if (dest) {
+        dest->navigate(folder);
+        dest->focus_view();
+    }
+}
+
 void MainWindow::toggle_details() {
     details_on_ = !details_on_;
     App::get().settings().details_pane = details_on_;
@@ -2256,10 +2270,8 @@ void MainWindow::sidebar_context(const fo::SidebarRow &r, int x, int y) {
     if (local) {
         std::string id = r.id;
         m.push_back(fo::MenuItem(fo::tr("Open in a new tab"), "Ctrl+Enter", [this, id] { new_tab(id); }));
-        m.push_back(fo::MenuItem(fo::tr("Open in the other pane"), "F9", [this, id] {
-            open_split();
-            dual_->navigate(id);
-        }));
+        m.push_back(fo::MenuItem(fo::tr("Open in the other pane"), "F9",
+                                 [this, id] { open_in_other_pane(active_pane(), id); }));
         if (r.section == marks_sec_)
             m.push_back(fo::MenuItem(fo::tr("Unpin"), "Ctrl+D", [this, id] { active_pane()->toggle_pin(id); }));
         m.push_back(fo::MenuItem(fo::tr("Terminal here"), "Ctrl+.", [this, id] {

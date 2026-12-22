@@ -1828,6 +1828,13 @@ std::vector<fo::MenuItem> Pane::menu_for(int index, FolderModel *where, const st
         m.push_back(MenuItem(fo::tr("Empty Trash\xE2\x80\xA6"), "", [this] { empty_trash(); }));
     if (item) {
         m.push_back(MenuItem(fo::tr("Open focused item"), "Enter", [this, target] { open_path(target); }).with_icon("open"));
+        if (for_folder && !trash_view) {
+            m.push_back(MenuItem(fo::tr("Open in a new tab"), "Ctrl+Enter", [this, target] { win_->new_tab(target); })
+                            .with_icon("plus"));
+            m.push_back(MenuItem(fo::tr("Open in the other pane"), "F9",
+                                 [this, target] { win_->open_in_other_pane(this, target); })
+                            .with_icon("columns"));
+        }
         if (!for_folder && !trash_view) {
             auto apps = apps_for(e.mime);
             if (apps.size() > 1) {
@@ -1927,6 +1934,10 @@ std::vector<fo::MenuItem> Pane::menu_for(int index, FolderModel *where, const st
                              [this, target] { toggle_pin(target); }));
     if ((!item && !recents) || for_folder) {
         std::string dir = item ? target : folder;
+        if (!item && !trash_view)
+            m.push_back(MenuItem(fo::tr("Open in the other pane"), "F9",
+                                 [this, dir] { win_->open_in_other_pane(this, dir); })
+                            .with_icon("columns"));
         m.push_back(MenuItem(fo::tr("Terminal here"), "Ctrl+.", [this, dir] {
             if (!open_terminal(dir))
                 show_message(fo::tr("No terminal was found."));
