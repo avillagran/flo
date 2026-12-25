@@ -383,100 +383,167 @@ TEST(phone_plugin_end_to_end_loopback) {
     CHECK_EQ(connect_local(port), -1);
 }
 
-TEST(phone_plugin_detects_omarchy_link_control_sock_on_busy_port) {
-    const char *bin_env = std::getenv("FLO_PHONE_PLUGIN");
-    CHECK(bin_env != nullptr && *bin_env != '\0');
-    if (!bin_env || !*bin_env)
-        return;
+namespace {
 
-    // 1. Hold an ephemeral TCP port on 127.0.0.1 to trigger EADDRINUSE.
-    int busy_fd = ::socket(AF_INET, SOCK_STREAM, 0);
-    CHECK(busy_fd >= 0);
-    int yes = 1;
-    ::setsockopt(busy_fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof yes);
-    struct sockaddr_in sa = {};
-    sa.sin_family = AF_INET;
-    sa.sin_port = htons(0);
-    ::inet_pton(AF_INET, "127.0.0.1", &sa.sin_addr);
-    CHECK_EQ(::bind(busy_fd, reinterpret_cast<struct sockaddr *>(&sa), sizeof sa), 0);
-    CHECK_EQ(::listen(busy_fd, 4), 0);
-    socklen_t slen = sizeof sa;
-    CHECK_EQ(::getsockname(busy_fd, reinterpret_cast<struct sockaddr *>(&sa), &slen), 0);
-    const int busy_port = ntohs(sa.sin_port);
+// Stands in for Omarchy Link: holds a TCP port and answers web.open on a
+// control socket in a private runtime directory.
+struct FakeLink {
+    int tcp = -1, local = -1, session = -1, port = 0;
+    std::string runtime, request;
 
-    // 2. Create fake 0700 $XDG_RUNTIME_DIR/omarchy-link/control.sock answering peers.list.
-    const std::string rt_dir = private_dir("link-rt");
-    const std::string link_dir = path_join(rt_dir, "omarchy-link");
-    CHECK(make_dirs(link_dir, 0700));
-    ::chmod(link_dir.c_str(), 0700);
-    const std::string sock_path = path_join(link_dir, "control.sock");
-
-    int ufd = ::socket(AF_UNIX, SOCK_STREAM, 0);
-    CHECK(ufd >= 0);
-    struct sockaddr_un usa = {};
-    usa.sun_family = AF_UNIX;
-    if (sock_path.size() >= sizeof usa.sun_path) {
-        // A deep build directory: no socket fits there, for the test or for Flo.
-        std::printf("  skipped: %s is too long for a socket\n", sock_path.c_str());
-        ::close(ufd);
-        ::close(busy_fd);
-        return;
-    }
-    std::memcpy(usa.sun_path, sock_path.c_str(), sock_path.size() + 1);
-    CHECK_EQ(::bind(ufd, reinterpret_cast<struct sockaddr *>(&usa), sizeof usa), 0);
-    CHECK_EQ(::listen(ufd, 2), 0);
-
-    std::string received_req;
-    std::thread server([&] {
-        struct pollfd pfd = {ufd, POLLIN, 0};
-        if (::poll(&pfd, 1, 3000) > 0) {
-            int cfd = ::accept(ufd, nullptr, nullptr);
-            if (cfd >= 0) {
-                char buf[512];
-                ssize_t n = ::recv(cfd, buf, sizeof buf, 0);
-                if (n > 0)
-                    received_req.assign(buf, size_t(n));
-                const char *resp = "{\"ok\":true,\"result\":{\"peers\":[{\"id\":\"pin1\",\"name\":\"Xiaomi 15\","
-                                   "\"paired\":true,\"available\":true,\"seenSecondsAgo\":4,\"canReceive\":false}]}}\n";
-                (void)::send(cfd, resp, std::strlen(resp), 0);
-                ::close(cfd);
-            }
+    bool start() {
+        tcp = ::socket(AF_INET, SOCK_STREAM, 0);
+        struct sockaddr_in sa = {};
+        sa.sin_family = AF_INET;
+        ::inet_pton(AF_INET, "127.0.0.1", &sa.sin_addr);
+        socklen_t len = sizeof sa;
+        CHECK_EQ(::bind(tcp, reinterpret_cast<struct sockaddr *>(&sa), sizeof sa), 0);
+        CHECK_EQ(::listen(tcp, 8), 0);
+        CHECK_EQ(::getsockname(tcp, reinterpret_cast<struct sockaddr *>(&sa), &len), 0);
+        port = ntohs(sa.sin_port);
+        runtime = private_dir("rt");
+        CHECK(make_dirs(path_join(runtime, "omarchy-link"), 0700));
+        ::chmod(path_join(runtime, "omarchy-link").c_str(), 0700);
+        const std::string path = path_join(runtime, "omarchy-link/control.sock");
+        struct sockaddr_un ua = {};
+        ua.sun_family = AF_UNIX;
+        if (path.size() >= sizeof ua.sun_path) {
+            // A deep build directory: no socket fits there, for the test or for Flo.
+            std::printf("  skipped: %s is too long for a socket\n", path.c_str());
+            return false;
         }
-    });
+        std::memcpy(ua.sun_path, path.c_str(), path.size() + 1);
+        local = ::socket(AF_UNIX, SOCK_STREAM, 0);
+        CHECK_EQ(::bind(local, reinterpret_cast<struct sockaddr *>(&ua), sizeof ua), 0);
+        CHECK_EQ(::listen(local, 2), 0);
+        return true;
+    }
+    static bool readable(int fd) {
+        struct pollfd p = {fd, POLLIN, 0};
+        return ::poll(&p, 1, 3000) > 0;
+    }
+    void answer(const std::string &reply) {
+        if (!readable(local))
+            return;
+        session = ::accept(local, nullptr, nullptr);
+        char buf[256];
+        const ssize_t n = readable(session) ? ::recv(session, buf, sizeof buf, 0) : 0;
+        request.assign(buf, n > 0 ? size_t(n) : 0);
+        (void)::send(session, reply.data(), reply.size(), 0);
+    }
+    // Accepts one connection and gives it away, as Link does.
+    void hand_over() {
+        if (!readable(tcp))
+            return;
+        const int c = ::accept(tcp, nullptr, nullptr);
+        char byte = 'c';
+        struct iovec part = {&byte, 1};
+        union {
+            struct cmsghdr align;
+            char room[CMSG_SPACE(sizeof(int))];
+        } control = {};
+        struct msghdr msg = {};
+        msg.msg_iov = &part;
+        msg.msg_iovlen = 1;
+        msg.msg_control = control.room;
+        msg.msg_controllen = sizeof control.room;
+        struct cmsghdr *head = CMSG_FIRSTHDR(&msg);
+        head->cmsg_level = SOL_SOCKET;
+        head->cmsg_type = SCM_RIGHTS;
+        head->cmsg_len = CMSG_LEN(sizeof(int));
+        std::memcpy(CMSG_DATA(head), &c, sizeof c);
+        CHECK_EQ(::sendmsg(session, &msg, 0), ssize_t(1));
+        ::close(c);
+    }
+    void close_all() {
+        for (int *fd : {&tcp, &local, &session}) {
+            if (*fd >= 0)
+                ::close(*fd);
+            *fd = -1;
+        }
+    }
+    ~FakeLink() { close_all(); }
+};
 
-    plugins::PluginSession sess;
+plugins::SessionStartOptions link_options(const FakeLink &link) {
     plugins::SessionStartOptions opts;
     opts.bind_ip = "127.0.0.1";
-    opts.port = busy_port;
-    opts.extra_env = {"XDG_RUNTIME_DIR=" + rt_dir};
+    opts.port = link.port;
+    opts.extra_env = {"XDG_RUNTIME_DIR=" + link.runtime, "FLO_PHONE_MIN_FREE_BYTES=0"};
+    return opts;
+}
 
+} // namespace
+
+TEST(phone_plugin_shares_the_port_of_omarchy_link) {
+    const char *bin = std::getenv("FLO_PHONE_PLUGIN");
+    CHECK(bin != nullptr && *bin != '\0');
+    FakeLink link;
+    if (!bin || !*bin || !link.start())
+        return;
+    const std::string dest = private_dir("link-dst");
+    plugins::SessionStartOptions opts = link_options(link);
+    opts.dest = dest;
+    std::thread server([&] {
+        link.answer("{\"ok\":true,\"result\":{\"port\":" + std::to_string(link.port) + "}}\n");
+        link.hand_over();
+        link.hand_over();
+    });
+    plugins::PluginSession sess;
     std::string err;
-    CHECK(sess.start(bin_env, "transfer", opts, err));
+    CHECK(sess.start(bin, "transfer", opts, err));
+    plugins::SessionEvent ev;
+    CHECK(sess.wait_event(ev, 3000));
+    CHECK(ev.type == plugins::SessionEvent::Type::Ready);
+    CHECK_EQ(ev.port, link.port);
+    CHECK_EQ(link.request, std::string("{\"op\":\"web.open\"}\n"));
 
-    std::string notice_level, notice_text, closed_reason;
-    for (int i = 0; i < 8; ++i) {
-        plugins::SessionEvent ev;
-        if (!sess.wait_event(ev, 500))
-            break;
-        if (ev.type == plugins::SessionEvent::Type::Notice) {
-            notice_level = ev.level;
-            notice_text = ev.text;
-        } else if (ev.type == plugins::SessionEvent::Type::Closed) {
-            closed_reason = ev.reason;
-            break;
-        }
-    }
-
+    const std::string token = ev.url.substr(ev.url.rfind('/') + 1);
+    const std::string host = "127.0.0.1:" + std::to_string(link.port);
+    const HttpResp page = http_raw(link.port, "GET /s/" + token + " HTTP/1.1\r\nHost: " + host + "\r\n\r\n");
+    CHECK_EQ(page.status, 200);
+    CHECK(sess.wait_event(ev, 3000));
+    CHECK(ev.type == plugins::SessionEvent::Type::Connected);
+    CHECK_EQ(ev.peer_ip, std::string("127.0.0.1"));
+    CHECK_EQ(http_raw(link.port, "GET /s/wrong HTTP/1.1\r\nHost: " + host + "\r\n\r\n").status, 403);
     server.join();
-    ::close(ufd);
-    ::close(busy_fd);
-    sess.stop(1000);
 
-    CHECK(received_req.find("\"peers.list\"") != std::string::npos);
-    CHECK_EQ(notice_level, std::string("warn"));
-    CHECK(notice_text.find("Omarchy Link") != std::string::npos);
-    CHECK(notice_text.find("Xiaomi 15") != std::string::npos);
-    CHECK_EQ(closed_reason, std::string("Port in use by Omarchy Link"));
+    // Link going away ends the session, and says why.
+    link.close_all();
+    std::string notice, reason;
+    while (reason.empty() && sess.wait_event(ev, 3000)) {
+        if (ev.type == plugins::SessionEvent::Type::Notice)
+            notice = ev.text;
+        else if (ev.type == plugins::SessionEvent::Type::Closed)
+            reason = ev.reason;
+    }
+    CHECK(notice.find("Omarchy Link stopped") != std::string::npos);
+    CHECK_EQ(reason, std::string("Omarchy Link stopped"));
+}
+
+TEST(phone_plugin_explains_when_omarchy_link_cannot_share) {
+    const char *bin = std::getenv("FLO_PHONE_PLUGIN");
+    CHECK(bin != nullptr && *bin != '\0');
+    if (!bin || !*bin)
+        return;
+    for (const char *error : {"bad_request", "busy"}) {
+        FakeLink link;
+        if (!link.start())
+            return;
+        std::thread server([&] { link.answer(std::string("{\"ok\":false,\"error\":\"") + error + "\"}\n"); });
+        plugins::PluginSession sess;
+        std::string err;
+        CHECK(sess.start(bin, "transfer", link_options(link), err));
+        plugins::SessionEvent ev;
+        CHECK(sess.wait_event(ev, 3000));
+        server.join();
+        CHECK(ev.type == plugins::SessionEvent::Type::Notice);
+        const bool old = std::string(error) == "bad_request";
+        CHECK_EQ(ev.command, std::string(old ? "systemctl --user stop omarchy-link" : ""));
+        CHECK(ev.text.find(old ? "Update Omarchy Link" : "Another phone transfer") != std::string::npos);
+        CHECK(sess.wait_event(ev, 3000));
+        CHECK_EQ(ev.reason, std::string("Port in use by Omarchy Link"));
+    }
 }
 
 namespace {

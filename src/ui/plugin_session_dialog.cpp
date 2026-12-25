@@ -141,6 +141,9 @@ void PluginSessionDialog::start_session() {
     notice_level_.clear();
     notice_text_.clear();
     notice_command_.clear();
+    connected_peer_.clear();
+    url_.clear();
+    qr_.clear();
 
     // Start plugin session on main thread so PR_SET_PDEATHSIG tracks Flo.
     plugins::SessionStartOptions opts;
@@ -323,6 +326,8 @@ void PluginSessionDialog::apply_event(const plugins::SessionEvent &ev) {
         break;
     case plugins::SessionEvent::Type::Closed:
         ended_ = true;
+        url_.clear(); // nothing answers there any more
+        qr_.clear();
         if (!ev.reason.empty() && notice_text_.empty()) {
             notice_level_ = "info";
             notice_text_ = ev.reason;
@@ -354,7 +359,7 @@ void PluginSessionDialog::update_buttons() {
             copy_command_btn_->hide();
     }
     if (retry_btn_) {
-        if (failed_to_start())
+        if (ended_)
             retry_btn_->show();
         else
             retry_btn_->hide();
@@ -595,7 +600,7 @@ void PluginSessionDialog::draw() {
 
     // Privacy footer
     const std::string priv = "Trusted networks only (plain HTTP) \xE2\x80\x94 stops automatically when closed.";
-    fo::text::draw(priv, left, cy_ + ch_ - kPad - kButtonH, std::max(100, right - left - (failed_to_start() ? 214 : 110)), kButtonH, t.dim(),
+    fo::text::draw(priv, left, cy_ + ch_ - kPad - kButtonH, std::max(100, right - left - (ended_ ? 214 : 110)), kButtonH, t.dim(),
                    fo::text::REGULAR, 10);
 
     draw_children();

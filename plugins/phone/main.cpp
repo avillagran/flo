@@ -1,8 +1,9 @@
 // flo-plugin-phone: standalone C++17 2-way LAN phone transfer plugin for Flo.
 //
 // Zero runtime dependencies beyond libc/libstdc++ and POSIX sockets.
-// Shared port: TCP 8420 (shared with Omarchy Link; override via FLO_PHONE_PORT
-// or OMARCHY_LINK_PORT; tests may pass "port": 0 in init JSON).
+// Shared port: TCP 8420 (override via FLO_PHONE_PORT or OMARCHY_LINK_PORT;
+// tests may pass "port": 0 in init JSON). While Omarchy Link runs it owns the
+// port and hands us each plain HTTP connection, unread, over its local socket.
 //
 // Security highlights:
 // - 128-bit CSPRNG URL token + single-claim HttpOnly SameSite=Strict cookie + IP pin
@@ -807,46 +808,32 @@ Firewall firewall_for(const UfwState &u, const NetIface &on, int port) {
     return some_devices ? Firewall::Unknown : Firewall::Blocked;
 }
 
-struct LinkPeer {
-    std::string id;
-    std::string name;
-    bool paired = false;
-    bool available = false;
-    bool has_seen = false;
-    int64_t seen_seconds_ago = 0;
-    bool can_receive = false;
-};
-
-struct LinkControlResult {
-    bool running = false;
-    std::vector<LinkPeer> peers;
-};
-
-LinkControlResult query_omarchy_link_peers() {
-    LinkControlResult res;
+// Connects to Omarchy Link's local socket. -1 when it is not running, or when
+// the socket is not this user's own.
+int connect_omarchy_link() {
     const char *rt = std::getenv("XDG_RUNTIME_DIR");
     if (!rt || *rt != '/')
-        return res;
+        return -1;
     const uid_t my_uid = ::geteuid();
     const std::string dir = std::string(rt) + "/omarchy-link";
     const std::string sock_path = dir + "/control.sock";
 
     struct stat dst = {};
     if (::lstat(dir.c_str(), &dst) != 0 || !S_ISDIR(dst.st_mode) || dst.st_uid != my_uid || (dst.st_mode & 0077) != 0)
-        return res;
+        return -1;
     struct stat sst = {};
     if (::lstat(sock_path.c_str(), &sst) != 0 || !S_ISSOCK(sst.st_mode) || sst.st_uid != my_uid)
-        return res;
+        return -1;
 
     struct sockaddr_un sa = {};
     if (sock_path.size() >= sizeof(sa.sun_path))
-        return res;
+        return -1;
     sa.sun_family = AF_UNIX;
     std::memcpy(sa.sun_path, sock_path.c_str(), sock_path.size() + 1);
 
     int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
     if (fd < 0)
-        return res;
+        return -1;
     ::fcntl(fd, F_SETFD, FD_CLOEXEC);
     int fl = ::fcntl(fd, F_GETFL, 0);
     ::fcntl(fd, F_SETFL, fl | O_NONBLOCK);
@@ -854,14 +841,14 @@ LinkControlResult query_omarchy_link_peers() {
     if (::connect(fd, reinterpret_cast<struct sockaddr *>(&sa), sizeof sa) != 0) {
         if (errno != EINPROGRESS) {
             ::close(fd);
-            return res;
+            return -1;
         }
         struct pollfd pfd = {fd, POLLOUT, 0};
         int so_err = 0;
         socklen_t slen = sizeof so_err;
         if (::poll(&pfd, 1, 300) <= 0 || ::getsockopt(fd, SOL_SOCKET, SO_ERROR, &so_err, &slen) != 0 || so_err != 0) {
             ::close(fd);
-            return res;
+            return -1;
         }
     }
 
@@ -871,84 +858,116 @@ LinkControlResult query_omarchy_link_peers() {
     socklen_t clen = sizeof cred;
     if (::getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &cred, &clen) != 0 || cred.uid != my_uid) {
         ::close(fd);
-        return res;
+        return -1;
     }
 #elif defined(__APPLE__)
     uid_t euid = 0;
     gid_t egid = 0;
     if (::getpeereid(fd, &euid, &egid) != 0 || euid != my_uid) {
         ::close(fd);
-        return res;
+        return -1;
     }
 #endif
 
-    static const char kReq[] = "{\"op\":\"peers.list\"}\n";
-    size_t sent = 0;
-    while (sent < sizeof(kReq) - 1) {
-        struct pollfd pfd = {fd, POLLOUT, 0};
-        if (::poll(&pfd, 1, 300) <= 0) {
-            ::close(fd);
-            return res;
-        }
-        ssize_t n = ::send(fd, kReq + sent, (sizeof(kReq) - 1) - sent, 0);
-        if (n <= 0) {
-            if (n < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK))
-                continue;
-            ::close(fd);
-            return res;
-        }
-        sent += size_t(n);
-    }
-    (void)::shutdown(fd, SHUT_WR);
+    return fd;
+}
 
+struct LinkWeb {
+    bool running = false;
+    int fd = -1; // open while Link gives us its web connections
+    int port = 0;
+    std::string error; // "busy", or "bad_request" from a Link without web sessions
+};
+
+// Asks Link for the plain HTTP connections of its port. The session lasts as
+// long as the socket stays open, so a crash here ends it too.
+LinkWeb open_link_web() {
+    LinkWeb res;
+    const int fd = connect_omarchy_link();
+    if (fd < 0)
+        return res;
+    static const char kReq[] = "{\"op\":\"web.open\"}\n";
     std::string line;
-    char buf[4096];
-    while (line.size() < 32768) {
-        struct pollfd pfd = {fd, POLLIN, 0};
-        if (::poll(&pfd, 1, 300) <= 0)
-            break;
-        ssize_t n = ::recv(fd, buf, sizeof buf, 0);
-        if (n <= 0) {
-            if (n < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK))
+    if (::send(fd, kReq, sizeof(kReq) - 1, 0) == ssize_t(sizeof(kReq) - 1)) {
+        // One byte at a time: the next message already carries a connection.
+        char ch = 0;
+        while (line.size() < 4096) {
+            struct pollfd pfd = {fd, POLLIN, 0};
+            if (::poll(&pfd, 1, 1500) <= 0)
+                break;
+            const ssize_t n = ::recv(fd, &ch, 1, 0);
+            if (n < 0 && (errno == EINTR || errno == EAGAIN))
                 continue;
-            break;
+            if (n <= 0 || ch == '\n')
+                break;
+            line.push_back(ch);
         }
-        line.append(buf, size_t(n));
-        size_t nl = line.find('\n');
-        if (nl != std::string::npos) {
-            line.resize(nl);
-            break;
+    }
+    JVal j;
+    if (JParser(line).parse(j) && j.type == JVal::Type::Obj) {
+        res.running = true;
+        const JVal *r = j.get("result");
+        const JVal *port = r ? r->get("port") : nullptr;
+        if (j.boolean("ok", false) && port && port->type == JVal::Type::Int && port->i > 0 && port->i <= 65535) {
+            res.fd = fd;
+            res.port = int(port->i);
+            return res;
         }
+        res.error = j.str("error");
     }
     ::close(fd);
+    return res;
+}
 
-    JVal j;
-    if (!JParser(line).parse(j) || j.type != JVal::Type::Obj)
-        return res;
-    if (!j.boolean("ok", false))
-        return res;
-
-    res.running = true;
-    const JVal *r = j.get("result");
-    const JVal *peers = r ? r->get("peers") : nullptr;
-    if (peers && peers->type == JVal::Type::Arr) {
-        for (const auto &pv : peers->arr) {
-            if (pv.type != JVal::Type::Obj)
-                continue;
-            LinkPeer lp;
-            lp.id = pv.str("id");
-            lp.name = pv.str("name");
-            lp.paired = pv.boolean("paired", false);
-            lp.available = pv.boolean("available", false);
-            if (const JVal *sv = pv.get("seenSecondsAgo"); sv && sv->type == JVal::Type::Int) {
-                lp.has_seen = true;
-                lp.seen_seconds_ago = sv->i;
-            }
-            lp.can_receive = pv.boolean("canReceive", false);
-            res.peers.push_back(std::move(lp));
+// The next connection Link handed over: its descriptor, -1 when there is none
+// now, -2 when Link is gone.
+int receive_connection(int link_fd) {
+    for (;;) {
+        char byte = 0;
+        struct iovec part = {&byte, 1};
+        union {
+            struct cmsghdr align;
+            char room[CMSG_SPACE(sizeof(int))];
+        } control = {};
+        struct msghdr msg = {};
+        msg.msg_iov = &part;
+        msg.msg_iovlen = 1;
+        msg.msg_control = control.room;
+        msg.msg_controllen = sizeof control.room;
+        const ssize_t n = ::recvmsg(link_fd, &msg, 0);
+        if (n < 0 && errno == EINTR)
+            continue;
+        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))
+            return -1;
+        if (n <= 0)
+            return -2;
+        const struct cmsghdr *head = CMSG_FIRSTHDR(&msg);
+        if (head && head->cmsg_level == SOL_SOCKET && head->cmsg_type == SCM_RIGHTS &&
+            head->cmsg_len == CMSG_LEN(sizeof(int))) {
+            int fd = -1;
+            std::memcpy(&fd, CMSG_DATA(head), sizeof fd);
+            return fd;
         }
     }
-    return res;
+}
+
+// Link listens on IPv6 too, where a phone's address reads ::ffff:192.168.1.5.
+std::string address_of_peer(int fd) {
+    struct sockaddr_storage ss = {};
+    socklen_t len = sizeof ss;
+    char out[INET6_ADDRSTRLEN] = {};
+    if (::getpeername(fd, reinterpret_cast<struct sockaddr *>(&ss), &len) != 0)
+        return {};
+    if (ss.ss_family == AF_INET) {
+        ::inet_ntop(AF_INET, &reinterpret_cast<struct sockaddr_in *>(&ss)->sin_addr, out, sizeof out);
+    } else if (ss.ss_family == AF_INET6) {
+        const auto &a = reinterpret_cast<struct sockaddr_in6 *>(&ss)->sin6_addr;
+        if (IN6_IS_ADDR_V4MAPPED(&a))
+            ::inet_ntop(AF_INET, a.s6_addr + 12, out, sizeof out);
+        else
+            ::inet_ntop(AF_INET6, &a, out, sizeof out);
+    }
+    return out;
 }
 
 // ===========================================================================
@@ -1130,7 +1149,8 @@ struct ServerState {
     std::vector<NetIface> ifaces;
     std::string active_ip;
     int active_port = kDefaultPort;
-    int listen_fd = -1;
+    int listen_fd = -1;    // our own listener, or Link's local socket
+    bool via_link = false; // listen_fd is Link's
 
     UfwState ufw;
 
@@ -2050,22 +2070,19 @@ int run_session() {
     int bind_err = 0;
     st.listen_fd = bind_listener(st.active_ip, desired_port, st.active_port, bind_err);
     if (st.listen_fd < 0 && bind_err == EADDRINUSE && desired_port > 0) {
-        const LinkControlResult link = query_omarchy_link_peers();
-        if (link.running) {
-            std::string avail_name;
-            for (const auto &p : link.peers) {
-                if (p.paired && p.available && !p.name.empty()) {
-                    avail_name = p.name;
-                    break;
-                }
-            }
-            // Note: peers with canReceive == false are never offered as targets.
-            std::string msg = "Port " + std::to_string(desired_port) + " is in use by Omarchy Link";
-            if (!avail_name.empty())
-                msg += " (" + avail_name + " online; file transfer not available yet)";
-            msg += ". Stop it from a terminal, then try again:";
-            emit_notice("warn", msg, "systemctl --user stop omarchy-link");
+        const LinkWeb link = open_link_web();
+        if (link.fd >= 0) {
+            st.listen_fd = link.fd;
+            st.active_port = link.port;
+            st.via_link = true;
+        } else if (link.running) {
+            const bool busy = link.error == "busy";
+            emit_notice("warn", busy ? "Another phone transfer is open. Close it, then try again."
+                                     : "Port " + std::to_string(desired_port) + " belongs to Omarchy Link, and this "
+                                       "version of it cannot share it. Update Omarchy Link, or stop it and try again:",
+                        busy ? "" : "systemctl --user stop omarchy-link");
             emit_closed("Port in use by Omarchy Link");
+            return 1;
         } else {
             const std::string port = std::to_string(desired_port);
             std::string find_it = "lsof -nP -iTCP:" + port + " -sTCP:LISTEN";
@@ -2075,8 +2092,8 @@ int run_session() {
             emit_notice("error", "Port " + port + " is in use by another program. Close it, then try again. To see which one:",
                         find_it);
             emit_closed("Port in use");
+            return 1;
         }
-        return 1;
     }
     if (st.listen_fd < 0) {
         emit_notice("error", "Could not listen on " + st.active_ip + ":" + std::to_string(desired_port) + " (" +
@@ -2163,12 +2180,15 @@ int run_session() {
                         if (allowed && nip != st.active_ip) {
                             int nport = desired_port;
                             int berr = 0;
-                            int nfd = bind_listener(nip, desired_port, nport, berr);
+                            // Link already listens on every network.
+                            int nfd = st.via_link ? st.listen_fd : bind_listener(nip, desired_port, nport, berr);
                             if (nfd >= 0) {
-                                ::close(st.listen_fd);
-                                st.listen_fd = nfd;
+                                if (!st.via_link) {
+                                    ::close(st.listen_fd);
+                                    st.listen_fd = nfd;
+                                    st.active_port = nport;
+                                }
                                 st.active_ip = nip;
-                                st.active_port = nport;
                                 st.paired = false;
                                 st.paired_ip.clear();
                                 st.claim_secret.clear();
@@ -2186,11 +2206,14 @@ int run_session() {
             break;
 
         // 2. Accept new connections
-        if (pfds[1].revents & POLLIN) {
+        if (pfds[1].revents & (POLLIN | POLLHUP)) {
             for (;;) {
-                struct sockaddr_in csa = {};
-                socklen_t clen = sizeof csa;
-                int cfd = ::accept(st.listen_fd, reinterpret_cast<struct sockaddr *>(&csa), &clen);
+                const int cfd = st.via_link ? receive_connection(st.listen_fd) : ::accept(st.listen_fd, nullptr, nullptr);
+                if (cfd == -2) { // Link stopped; transfers under way go on
+                    ::close(st.listen_fd);
+                    st.listen_fd = -1;
+                    emit_notice("warn", "Omarchy Link stopped, so no new phone can connect. Try again.");
+                }
                 if (cfd < 0)
                     break;
                 if (clients.size() >= kMaxClients) {
@@ -2200,11 +2223,9 @@ int run_session() {
                 int cf = ::fcntl(cfd, F_GETFL, 0);
                 ::fcntl(cfd, F_SETFL, cf | O_NONBLOCK);
                 ::fcntl(cfd, F_SETFD, FD_CLOEXEC);
-                char ipbuf[INET_ADDRSTRLEN] = {};
-                ::inet_ntop(AF_INET, &csa.sin_addr, ipbuf, sizeof ipbuf);
                 auto cc = std::make_unique<ClientConn>();
                 cc->fd = cfd;
-                cc->peer_ip = ipbuf;
+                cc->peer_ip = address_of_peer(cfd);
                 clients.push_back(std::move(cc));
             }
         }
@@ -2239,6 +2260,11 @@ int run_session() {
         clients.erase(std::remove_if(clients.begin(), clients.end(),
                                      [](const std::unique_ptr<ClientConn> &c) { return c->mode == ClientConn::Mode::Done; }),
                       clients.end());
+
+        if (st.listen_fd < 0 && clients.empty()) {
+            emit_closed("Omarchy Link stopped");
+            running = false;
+        }
 
         // 4. Idle & max lifetime timeouts (never interrupt active transfers)
         bool active_xfer = false;
