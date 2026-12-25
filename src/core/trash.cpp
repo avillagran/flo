@@ -118,6 +118,13 @@ std::vector<std::string> trash_dirs() {
 }
 
 bool in_trash(const std::string &path) {
+    // Every trash but the home one is a ".Trash" or ".Trash-UID" folder at
+    // the top of a mount: other paths need no look at the mounts. The window
+    // asks this for every folder it shows.
+    if (path_inside(path, home_trash() + "/files"))
+        return true;
+    if (path.find("/.Trash") == std::string::npos)
+        return false;
     for (const auto &d : trash_dirs())
         if (path_inside(path, d + "/files"))
             return true;

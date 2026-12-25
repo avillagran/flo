@@ -64,12 +64,13 @@ static std::size_t cap_for(int pixels) {
 
 bool ThumbnailCache::lookup(const std::string &file, const struct stat &st, int pixels, Hit &hit) const {
     const std::string uri = path_to_uri(file);
+    const std::string key = key_for_uri(uri); // an MD5: once, not per size
     static const int sizes[] = {128, 256, 512, 1024};
     const int want = bucket_pixels(bucket_for(pixels));
     for (int px : sizes) {
         if (px < want)
             continue;
-        const std::string candidate = path_for_uri(uri, px);
+        const std::string candidate = root_ + "/" + bucket_for(px) + "/" + key;
         PngMeta meta;
         if (read_png_meta(candidate, cap_for(px), px, meta) && thumbnail_matches(meta, uri, st)) {
             hit.path = candidate;

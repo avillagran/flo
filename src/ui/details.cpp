@@ -15,6 +15,7 @@
 
 #include "core/tree_size.h"
 
+#include "fltk-omarchy/anim.h"
 #include "fltk-omarchy/i18n.h"
 #include "fltk-omarchy/icons.h"
 #include "fltk-omarchy/paint.h"
@@ -121,6 +122,7 @@ void DetailsPane::resize(int X, int Y, int W, int H) { Fl_Widget::resize(X, Y, W
 
 void DetailsPane::relabel() {
     path_.clear();
+    remote_folder_.clear();
     has_ = false;
     show_from(pane_);
 }
@@ -135,20 +137,35 @@ void DetailsPane::show_from(Pane *pane) {
     if (e)
         entry_ = *e;
     trashed_ = has_ && in_trash_folder(path_) && path_dirname(path_) == trash::home_trash() + "/files";
+    // Asking reads the mount table: once per folder, not for every frame.
+    if (has_) {
+        std::string folder = path_dirname(path_);
+        if (folder != remote_folder_) {
+            remote_ = network_location(path_);
+            remote_folder_ = std::move(folder);
+        }
+    }
     if (!same)
         describe();
-    redraw();
+    // Held arrow keys arrive faster than the monitor shows frames.
+    const double dt = fo::anim::now_ms() - last_draw_ms_;
+    if (fo::anim::enabled() && dt > 0.0 && dt < (1000.0 / fo::anim::refresh_hz()) - 0.5)
+        fo::anim::request_frame(this);
+    else
+        redraw();
 }
 
 void DetailsPane::describe() {
     facts_ = std::make_shared<Facts>();
-    if (!has_)
+    const uint64_t gen = ++generation_;
+    if (!has_ || (!trashed_ && (entry_.is_dir || entry_.kind != Kind::Image))) {
+        facts_->ready = true; // nothing to look up
         return;
+    }
     auto facts = facts_;
     std::string path = path_;
     Kind kind = entry_.kind;
     bool is_dir = entry_.is_dir, trashed = trashed_;
-    uint64_t gen = ++generation_;
     fo::tasks::run(
         [facts, path, kind, is_dir, trashed] {
             if (trashed) {
@@ -251,6 +268,7 @@ int DetailsPane::handle(int event) {
 }
 
 void DetailsPane::draw() {
+    last_draw_ms_ = fo::anim::now_ms();
     const fo::Theme &t = fo::theme();
     fo::paint::fill(x(), y(), w(), h(), t.background());
     fo::paint::vline(x(), y(), h(), t.card());
@@ -267,7 +285,7 @@ void DetailsPane::draw() {
     const Facts &f = *facts_;
     // The preview tile.
     fo::paint::round_fill(ix, ty, iw, ph, r, t.card());
-    const bool allow_preview = App::get().settings().thumbnails && !network_location(path_);
+    const bool allow_preview = App::get().settings().thumbnails && !remote_;
     Fl_RGB_Image *img = nullptr;
     if (!entry_.is_dir && allow_preview)
         img = App::get().thumbs().get(path_, entry_, 256, iw, ph, false, this);

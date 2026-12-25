@@ -111,16 +111,21 @@ struct EntryOptions {
 
 // Fills `e` for `name` inside the directory open as `dirfd` (lstat, then stat
 // for symlinks). Returns false when the entry vanished.
+bool stat_entry(int dirfd, const char *name, std::size_t name_len, Entry &e, const EntryOptions &opt);
 bool stat_entry(int dirfd, const std::string &name, Entry &e, const EntryOptions &opt);
 // The same for an absolute path.
 bool stat_path(const std::string &path, Entry &e, const EntryOptions &opt);
 
 // Content type by name, and by content when uncertain and allowed. Interned.
+const char *mime_for_name_sv(std::string_view name, bool *uncertain = nullptr);
 const char *mime_for_name(const std::string &name, bool *uncertain = nullptr);
+const char *mime_for_file(int dirfd, const char *name, std::size_t name_len, const struct stat &st, bool sniff);
 const char *mime_for_file(int dirfd, const std::string &name, const struct stat &st, bool sniff);
 
 // Folders first, then by `mode`, ties by natural name order (stable).
 void sort_entries(std::vector<Entry> &entries, SortMode mode);
+// The same when the first `sorted` entries are already in that order.
+void sort_entries_from(std::vector<Entry> &entries, std::size_t sorted, SortMode mode);
 bool entry_less(const Entry &a, const Entry &b, SortMode mode);
 
 } // namespace flo

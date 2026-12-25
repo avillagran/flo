@@ -112,6 +112,8 @@ void UpdateBar::relabel() {
 }
 
 void UpdateBar::layout_children() {
+    if (state_.status == UpdateStatus::Hidden)
+        return; // relabel() lays it out when it has something to show
     const int pad = 12, gap = 6, bh = 26, by = y() + (h() - bh) / 2;
     int right = x() + w() - pad;
     if (dismiss_btn_->visible()) {

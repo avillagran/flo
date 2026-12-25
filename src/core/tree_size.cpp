@@ -112,44 +112,33 @@ TreeSize walk_parallel_ssd(int root_fd, dev_t dev, const std::atomic<bool> &canc
 
     auto list_dir = [&](int dfd) {
         auto pinned = std::make_shared<OpenDir>(dfd);
-        // Duplicate fd for fdopendir so OpenDir owns the original descriptor cleanly.
-        int dup_fd = ::fcntl(dfd, F_DUPFD_CLOEXEC, 0);
-        if (dup_fd < 0) {
-            s.unreadable.fetch_add(1, std::memory_order_relaxed);
-            return;
-        }
-        DIR *d = ::fdopendir(dup_fd);
-        if (!d) {
-            ::close(dup_fd);
-            s.unreadable.fetch_add(1, std::memory_order_relaxed);
-            return;
-        }
+        platform::DirScanner scanner(dfd, false);
         uint64_t local_bytes = 0, local_files = 0, local_folders = 0;
         std::vector<DirTask> subdirs;
-        while (struct dirent *de = ::readdir(d)) {
+        const char *name = nullptr;
+        std::size_t nlen = 0;
+        unsigned char dtype = 0;
+        while (scanner.next(name, nlen, dtype)) {
             if (cancel.load(std::memory_order_relaxed) || s.stopped.load(std::memory_order_relaxed)) {
                 s.stopped.store(true, std::memory_order_relaxed);
                 break;
             }
-            if (!std::strcmp(de->d_name, ".") || !std::strcmp(de->d_name, ".."))
-                continue;
             if (s.seen.fetch_add(1, std::memory_order_relaxed) + 1 > max_entries) {
                 s.stopped.store(true, std::memory_order_relaxed);
                 break;
             }
             struct stat st{};
-            if (::fstatat(dfd, de->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0)
+            if (::fstatat(dfd, name, &st, AT_SYMLINK_NOFOLLOW) != 0)
                 continue;
             local_bytes += uint64_t(st.st_size);
             if (S_ISDIR(st.st_mode)) {
                 ++local_folders;
                 if (st.st_dev == dev)
-                    subdirs.push_back(DirTask{pinned, de->d_name});
+                    subdirs.push_back(DirTask{pinned, std::string(name, nlen)});
             } else {
                 ++local_files;
             }
         }
-        ::closedir(d);
         s.bytes.fetch_add(local_bytes, std::memory_order_relaxed);
         s.files.fetch_add(local_files, std::memory_order_relaxed);
         s.folders.fetch_add(local_folders, std::memory_order_relaxed);

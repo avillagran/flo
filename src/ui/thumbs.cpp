@@ -72,6 +72,12 @@ Fl_RGB_Image *ThumbImages::get(const std::string &path, const Entry &e, int requ
         lru_.splice(lru_.begin(), lru_, it->second);
         return it->second->img;
     }
+    // A worker is making it: arrived() says when to look again. Every redraw
+    // until then would read the cache folder for nothing.
+    if (auto asked = pending_.find(skey); asked != pending_.end() && asked->second.ticket != 0) {
+        want(asked->second, who);
+        return nullptr;
+    }
     // The thumbnail is known (or already in the shared cache): scale it now.
     auto png = png_.find(skey);
     std::string file;
@@ -103,13 +109,7 @@ Fl_RGB_Image *ThumbImages::get(const std::string &path, const Entry &e, int requ
     }
     // Ask the workers (once per source), and remember who wants it.
     Pending &p = pending_[skey];
-    p.wanted_at = fo::anim::now_ms();
-    bool known = false;
-    for (auto &w : p.waiters)
-        if (!w->deleted() && w->widget() == who)
-            known = true;
-    if (!known && who)
-        p.waiters.push_back(std::make_unique<Fl_Widget_Tracker>(who));
+    want(p, who);
     if (p.ticket == 0) {
         p.ticket = service_.request(path, request_px,
                                     [this, skey](const ThumbnailResult &r) { arrived(skey, r); }, e.mime);
@@ -119,6 +119,15 @@ Fl_RGB_Image *ThumbImages::get(const std::string &path, const Entry &e, int requ
         }
     }
     return nullptr;
+}
+
+void ThumbImages::want(Pending &p, Fl_Widget *who) {
+    p.wanted_at = fo::anim::now_ms();
+    for (auto &w : p.waiters)
+        if (!w->deleted() && w->widget() == who)
+            return;
+    if (who)
+        p.waiters.push_back(std::make_unique<Fl_Widget_Tracker>(who));
 }
 
 void ThumbImages::arrived(const std::string &skey, const ThumbnailResult &r) {
@@ -134,9 +143,11 @@ void ThumbImages::arrived(const std::string &skey, const ThumbnailResult &r) {
             none_.clear();
         none_[skey] = true;
     }
-    for (auto &w : it->second.waiters)
-        if (!w->deleted())
-            w->widget()->redraw();
+    // Without a thumbnail the row keeps the badge it shows already.
+    if (png_.count(skey))
+        for (auto &w : it->second.waiters)
+            if (!w->deleted())
+                fo::anim::request_frame(w->widget());
     pending_.erase(it);
     App::get().trim_soon();
 }

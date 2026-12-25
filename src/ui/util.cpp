@@ -1,6 +1,7 @@
 #include "ui/util.h"
 
 #include "core/fsutil.h"
+#include "core/row_index.h"
 #include "core/trash.h"
 #include "core/uri.h"
 #include "core/xdg.h"
@@ -43,19 +44,11 @@ std::string FolderModel::path(int i) const {
 }
 
 int FolderModel::index_of_name(const std::string &name) const {
-    for (size_t i = 0; i < entries.size(); ++i)
-        if (entries[i].name == name || display_name(entries[i]) == name)
-            return int(i);
-    return -1;
+    return find_row_by_name(entries, name);
 }
 
 int FolderModel::index_of_path(const std::string &p) const {
-    if (p.empty())
-        return -1;
-    for (int i = 0; i < count(); ++i)
-        if (path(i) == p)
-            return i;
-    return -1;
+    return find_row_by_path(entries, base, p);
 }
 
 std::string display_name(const Entry &e) {

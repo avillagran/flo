@@ -30,6 +30,37 @@ inline bool iequals_lit(std::string_view s, const char *lit, std::size_t n) {
     return true;
 }
 
+inline bool istarts_with_lit(std::string_view s, const char *lit, std::size_t n) {
+    if (s.size() < n)
+        return false;
+    for (std::size_t i = 0; i < n; ++i)
+        if (ascii_lower(static_cast<unsigned char>(s[i])) != static_cast<unsigned char>(lit[i]))
+            return false;
+    return true;
+}
+
+// Names without a dot that shared-mime-info may know: a superset of its rules,
+// which ignores case. Any other such name can only be told by its content, and
+// asking GIO for it means a scan of every glob under a global lock.
+bool is_special_dotless_mime(std::string_view base) {
+    if (base.empty())
+        return false;
+    const char back = base.back();
+    if (back == '~' || back == '%' || back == '#')
+        return true;
+    if (base.size() >= 2 && base[base.size() - 2] == ',' && back == 'v')
+        return true;
+    if (istarts_with_lit(base, "readme", 6))
+        return true;
+    static constexpr const char *kExact[] = {
+        "makefile", "gnumakefile", "dockerfile", "cmakelists", "sconstruct", "sconscript", "meson",
+        "authors", "changelog", "copying", "credits", "install", "core", "cacerts", "dicomdir", "rmail"};
+    for (const char *s : kExact)
+        if (iequals_lit(base, s, std::strlen(s)))
+            return true;
+    return false;
+}
+
 // Zero-allocation extension view matching Entry::extension() semantics.
 std::string_view extension_view(const Entry &e) {
     if (e.is_dir)
@@ -172,15 +203,22 @@ std::string Entry::extension() const {
     return ext;
 }
 
-const char *mime_for_name(const std::string &name, bool *uncertain) {
-    // Fast path: cache single-extension names per thread so listing large
-    // folders avoids repeating g_content_type_guess() and GLib allocations.
+const char *mime_for_name_sv(std::string_view name, bool *uncertain) {
+    // Fast path: cache single-extension names per thread and short-circuit
+    // ordinary dotless names so listing large folders avoids repeating
+    // g_content_type_guess(), GLib allocations and global xdgmime lock contention.
     std::string_view base(name);
     const std::size_t slash = base.rfind('/');
     if (slash != std::string_view::npos)
         base.remove_prefix(slash + 1);
     const std::size_t dot = base.rfind('.');
-    if (dot != std::string_view::npos && dot > 0 && base.find('.') == dot) {
+    if (dot == std::string_view::npos) {
+        if (!is_special_dotless_mime(base)) {
+            if (uncertain)
+                *uncertain = true;
+            return g_intern_static_string("application/octet-stream");
+        }
+    } else if (dot > 0 && base.find('.') == dot) {
         const std::string_view ext = base.substr(dot + 1);
         const std::string_view stem = base.substr(0, dot);
         if (ext.size() >= 1 && ext.size() <= 8 && !is_special_mime_stem(stem)) {
@@ -218,17 +256,22 @@ const char *mime_for_name(const std::string &name, bool *uncertain) {
             }
         }
     }
+    std::string owned(name);
     gboolean unsure = FALSE;
-    gchar *type = g_content_type_guess(name.c_str(), nullptr, 0, &unsure);
+    gchar *type = g_content_type_guess(owned.c_str(), nullptr, 0, &unsure);
     const char *mime = platform::mime_from_content_type(type);
     const char *interned = mime ? mime : g_intern_static_string("application/octet-stream");
     g_free(type);
     if (uncertain)
-        *uncertain = unsure;
+        *uncertain = unsure != FALSE;
     return interned;
 }
 
-const char *mime_for_file(int dirfd, const std::string &name, const struct stat &st, bool sniff) {
+const char *mime_for_name(const std::string &name, bool *uncertain) {
+    return mime_for_name_sv(std::string_view(name), uncertain);
+}
+
+const char *mime_for_file(int dirfd, const char *name, std::size_t name_len, const struct stat &st, bool sniff) {
     if (S_ISDIR(st.st_mode))
         return g_intern_static_string("inode/directory");
     if (!S_ISREG(st.st_mode)) {
@@ -239,7 +282,7 @@ const char *mime_for_file(int dirfd, const std::string &name, const struct stat 
         return g_intern_static_string("application/octet-stream");
     }
     bool uncertain = false;
-    const char *by_name = mime_for_name(name, &uncertain);
+    const char *by_name = mime_for_name_sv(std::string_view(name, name_len), &uncertain);
     if (st.st_size == 0)
         return std::strcmp(by_name, "application/octet-stream") == 0 ? g_intern_static_string("application/x-zerosize")
                                                                      : by_name;
@@ -247,7 +290,7 @@ const char *mime_for_file(int dirfd, const std::string &name, const struct stat 
         return by_name;
     // Unknown by name (no or an unknown extension): look at the first bytes,
     // without following links and without blocking on a FIFO swapped in.
-    const int fd = ::openat(dirfd, name.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY);
+    const int fd = ::openat(dirfd, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY);
     if (fd < 0)
         return by_name;
     unsigned char buf[1024];
@@ -259,28 +302,32 @@ const char *mime_for_file(int dirfd, const std::string &name, const struct stat 
     if (n <= 0)
         return by_name;
     gboolean unsure = FALSE;
-    gchar *type = g_content_type_guess(name.c_str(), buf, static_cast<gsize>(n), &unsure);
+    gchar *type = g_content_type_guess(name, buf, static_cast<gsize>(n), &unsure);
     const char *mime = platform::mime_from_content_type(type);
     const char *interned = mime ? mime : by_name;
     g_free(type);
     return interned;
 }
 
-bool stat_entry(int dirfd, const std::string &name, Entry &e, const EntryOptions &opt) {
+const char *mime_for_file(int dirfd, const std::string &name, const struct stat &st, bool sniff) {
+    return mime_for_file(dirfd, name.c_str(), name.size(), st, sniff);
+}
+
+bool stat_entry(int dirfd, const char *name, std::size_t name_len, Entry &e, const EntryOptions &opt) {
     struct stat st;
-    if (::fstatat(dirfd, name.c_str(), &st, AT_SYMLINK_NOFOLLOW) != 0)
+    if (::fstatat(dirfd, name, &st, AT_SYMLINK_NOFOLLOW) != 0)
         return false;
-    e.name = name;
+    e.name.assign(name, name_len);
     e.mode = st.st_mode;
-    e.hidden = !name.empty() && name[0] == '.';
+    e.hidden = name_len > 0 && name[0] == '.';
     e.is_link = S_ISLNK(st.st_mode);
     struct stat target = st;
     if (e.is_link) {
         char buf[4096];
-        const ssize_t n = ::readlinkat(dirfd, name.c_str(), buf, sizeof buf - 1);
+        const ssize_t n = ::readlinkat(dirfd, name, buf, sizeof buf - 1);
         if (n >= 0)
             e.link_target.assign(buf, static_cast<std::size_t>(n));
-        if (::fstatat(dirfd, name.c_str(), &target, 0) != 0) {
+        if (::fstatat(dirfd, name, &target, 0) != 0) {
             e.broken_link = true;
             target = st;
         }
@@ -291,9 +338,13 @@ bool stat_entry(int dirfd, const std::string &name, Entry &e, const EntryOptions
     if (e.broken_link)
         e.mime = g_intern_static_string("inode/symlink");
     else
-        e.mime = mime_for_file(dirfd, name, target, opt.sniff && !e.is_link);
+        e.mime = mime_for_file(dirfd, name, name_len, target, opt.sniff && !e.is_link);
     e.kind = kind_for_mime(e.mime);
     return true;
+}
+
+bool stat_entry(int dirfd, const std::string &name, Entry &e, const EntryOptions &opt) {
+    return stat_entry(dirfd, name.c_str(), name.size(), e, opt);
 }
 
 bool stat_path(const std::string &path, Entry &e, const EntryOptions &opt) {
@@ -315,7 +366,8 @@ bool stat_path(const std::string &path, Entry &e, const EntryOptions &opt) {
     const int fd = ::open(dir.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (fd < 0)
         return false;
-    const bool ok = stat_entry(fd, path_basename(clean), e, opt);
+    const std::string base = path_basename(clean);
+    const bool ok = stat_entry(fd, base.c_str(), base.size(), e, opt);
     ::close(fd);
     return ok;
 }
@@ -361,9 +413,14 @@ bool entry_less(const Entry &a, const Entry &b, SortMode mode) {
     return natural_compare(a.name, b.name) < 0;
 }
 
-void sort_entries(std::vector<Entry> &entries, SortMode mode) {
-    std::stable_sort(entries.begin(), entries.end(),
-                     [mode](const Entry &a, const Entry &b) { return entry_less(a, b, mode); });
+void sort_entries_from(std::vector<Entry> &entries, std::size_t sorted, SortMode mode) {
+    const auto less = [mode](const Entry &a, const Entry &b) { return entry_less(a, b, mode); };
+    const auto tail = entries.begin() + static_cast<std::ptrdiff_t>(std::min(sorted, entries.size()));
+    std::stable_sort(tail, entries.end(), less);
+    if (tail != entries.begin())
+        std::inplace_merge(entries.begin(), tail, entries.end(), less);
 }
+
+void sort_entries(std::vector<Entry> &entries, SortMode mode) { sort_entries_from(entries, 0, mode); }
 
 } // namespace flo

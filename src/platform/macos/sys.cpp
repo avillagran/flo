@@ -324,18 +324,25 @@ void configure_allocator() {}
 void trim_heap() {}
 void prepare_gui_env() {}
 
-DirScanner::DirScanner(int dir_fd) : fd_(dir_fd) {
+DirScanner::DirScanner(int dir_fd, bool own_fd) : fd_(dir_fd), own_fd_(own_fd) {
     if (fd_ >= 0) {
-        impl_ = ::fdopendir(fd_);
-        if (impl_)
-            fd_ = -1; // closedir() owns the fd
+        const int use_fd = own_fd ? fd_ : ::fcntl(fd_, F_DUPFD_CLOEXEC, 0);
+        if (use_fd >= 0) {
+            impl_ = ::fdopendir(use_fd);
+            if (impl_) {
+                if (own_fd)
+                    fd_ = -1; // closedir() owns the fd
+            } else if (!own_fd) {
+                ::close(use_fd);
+            }
+        }
     }
 }
 
 DirScanner::~DirScanner() {
     if (impl_)
         ::closedir(static_cast<DIR *>(impl_));
-    if (fd_ >= 0)
+    if (own_fd_ && fd_ >= 0)
         ::close(fd_);
 }
 

@@ -673,3 +673,30 @@ TEST(file_ops_conflict_continue_rsync_merge) {
     CHECK(!exists_nofollow(path_join(dst, "Photos/Trip/nested_new.jpg")));
     CHECK_EQ(read_file(path_join(dst, "Photos/partial.jpg")), std::string("full-part"));
 }
+
+TEST(file_ops_progress_follows_the_clock_with_many_sources) {
+    // Each report carries every source, so one per source is quadratic:
+    // copying 20,000 marked files spent most of its time on reports.
+    const std::string dir = private_dir("progress"), dst = private_dir("progress-dst");
+    std::vector<std::string> paths;
+    for (int i = 0; i < 600; ++i)
+        paths.push_back(write_file(dir + "/f" + std::to_string(i), "x"));
+    EventQueue q;
+    bool done = false;
+    long events = 0;
+    FileOpsCallbacks cb;
+    cb.on_progress = [&](const OpProgress &) { ++events; };
+    cb.on_done = [&](const OpResult &) { done = true; };
+    FileOps ops(q, cb);
+    const auto start = std::chrono::steady_clock::now();
+    ops.copy(paths, dst);
+    auto ms = [&] {
+        return long(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
+    };
+    while (!done && ms() < 60000) {
+        q.wait(100);
+        q.dispatch();
+    }
+    CHECK(done);
+    CHECK(events <= ms() / 80 + 8); // one per 80 ms, and the changes of phase
+}

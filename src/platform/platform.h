@@ -138,7 +138,7 @@ void prepare_gui_env();
 // allocations per directory); macOS wraps fdopendir/readdir.
 class DirScanner {
 public:
-    explicit DirScanner(int dir_fd);
+    explicit DirScanner(int dir_fd, bool own_fd = true);
     ~DirScanner();
     DirScanner(const DirScanner &) = delete;
     DirScanner &operator=(const DirScanner &) = delete;
@@ -148,6 +148,7 @@ public:
 
 private:
     int fd_ = -1;
+    bool own_fd_ = true;
     void *impl_ = nullptr;
     std::size_t pos_ = 0;
     std::size_t end_ = 0;

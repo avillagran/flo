@@ -212,11 +212,22 @@ private:
     bool recall_listing();
     void landed(ListingPtr listing, bool keep);
     void count_folders();
+    void carry_counts(std::vector<Entry> &entries) const;
     void watch();
     void unwatch();
     void build_crumbs();
     void after_folder_change();
     void selection_changed();
+    // While one lives, changing marks row by row doesn't report each change
+    // (every report counts the whole selection). The holder calls
+    // selection_changed() once afterwards.
+    struct SelectionBatch {
+        explicit SelectionBatch(Pane &p) : pane(p) { ++pane.selecting_; }
+        ~SelectionBatch() { --pane.selecting_; }
+        SelectionBatch(const SelectionBatch &) = delete;
+        SelectionBatch &operator=(const SelectionBatch &) = delete;
+        Pane &pane;
+    };
     void op_done(const OpResult &r);
     void op_progress(const OpProgress &p);
     void op_conflict(const OpConflict &c);
@@ -301,6 +312,8 @@ private:
     std::string query_;
     bool searching_ = false;
     bool showing_cached_ = false; // a remembered listing, being re-read
+    bool carry_counts_ = false;   // a live reload: unchanged folders keep their item counts
+    int selecting_ = 0;           // SelectionBatch holders
     bool password_given_ = false; // a mount password was just answered
     std::string inline_password_;  // from the typed URI, for one request
 

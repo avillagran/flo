@@ -9,6 +9,7 @@
 #include "core/places.h"
 #include "core/plugins.h"
 #include "core/recents.h"
+#include "core/row_index.h"
 #include "core/shortcuts.h"
 #include "core/starred.h"
 #include "core/trash.h"
@@ -310,16 +311,21 @@ void Pane::set_view(View v, bool remember) {
         order_for_view();
     FileView *now = files();
     if (now != old || reorder) {
-        now->reload(true);
-        now->set_current(-1, true);
-        for (const auto &p : sel_paths) {
-            int at = model_.index_of_path(p);
-            if (at >= 0)
-                now->select(at, true);
+        {
+            SelectionBatch batch(*this);
+            now->reload(true);
+            now->set_current(-1, true);
+            const RowIndex rows(model_.entries, model_.base, sel_paths.size());
+            for (const auto &p : sel_paths) {
+                int at = rows.path(p);
+                if (at >= 0)
+                    now->select(at, true);
+            }
+            int c = rows.path(cur_path);
+            if (c >= 0)
+                now->set_current(c, false);
         }
-        int c = model_.index_of_path(cur_path);
-        if (c >= 0)
-            now->set_current(c, false);
+        selection_changed();
     }
     if (v == View::Columns && !dual_)
         columns_->sync();
@@ -470,6 +476,7 @@ void Pane::navigate(const std::string &path, const std::string &select, bool his
     build_crumbs();
     unwatch();
     after_folder_change();
+    carry_counts_ = false;
     list_now(false);
 }
 
@@ -630,6 +637,8 @@ void Pane::landed(ListingPtr l, bool keep) {
         showing_cached_ = false;
         same = l->error.empty() && same_listing(model_.entries, l->entries);
     }
+    if (carry_counts_)
+        carry_counts(l->entries);
     // The file chooser's filter (picker mode): what it doesn't accept
     // stays out of the listing.
     std::vector<Entry> picked;
@@ -665,30 +674,19 @@ void Pane::landed(ListingPtr l, bool keep) {
     if (!same)
         v->reload(false);
     if ((!restore_marks_.empty() || !restore_current_.empty()) && l->complete) {
+        SelectionBatch batch(*this);
         v->clear_selection();
-        std::unordered_map<std::string, int> by_name;
-        if (restore_marks_.size() > 8) {
-            by_name.reserve(model_.entries.size());
-            for (int i = 0; i < model_.count(); ++i)
-                by_name.emplace(model_.entries[size_t(i)].name, i);
-        }
-        auto find_name = [&](const std::string &n) -> int {
-            if (!by_name.empty()) {
-                auto it = by_name.find(n);
-                return it != by_name.end() ? it->second : -1;
-            }
-            return model_.index_of_name(n);
-        };
+        const RowIndex rows(model_.entries, model_.base, restore_marks_.size());
         int first = -1;
         for (const auto &n : restore_marks_) {
-            int at = find_name(n);
+            int at = rows.name(n);
             if (at >= 0) {
                 v->select(at, true);
                 if (first < 0)
                     first = at;
             }
         }
-        int c = find_name(restore_current_);
+        int c = rows.name(restore_current_);
         if (c >= 0)
             v->set_current(c, restore_marks_.empty());
         else if (first >= 0)
@@ -697,7 +695,7 @@ void Pane::landed(ListingPtr l, bool keep) {
             v->set_current(model_.count() > 0 ? 0 : -1, true);
         if (c >= 0 && !restore_marks_.empty())
             for (const auto &n : restore_marks_)
-                if (int at = find_name(n); at >= 0)
+                if (int at = rows.name(n); at >= 0)
                     v->select(at, true);
         restore_marks_.clear();
         restore_current_.clear();
@@ -714,30 +712,19 @@ void Pane::landed(ListingPtr l, bool keep) {
             v->clear_selection();
         }
     } else if (keep) {
+        SelectionBatch batch(*this);
         v->clear_selection();
-        std::unordered_map<std::string, int> by_path;
-        if (keep_paths_.size() > 8) {
-            by_path.reserve(model_.entries.size());
-            for (int i = 0; i < model_.count(); ++i)
-                by_path.emplace(model_.path(i), i);
-        }
-        auto find_path = [&](const std::string &p) -> int {
-            if (!by_path.empty()) {
-                auto it = by_path.find(p);
-                return it != by_path.end() ? it->second : -1;
-            }
-            return model_.index_of_path(p);
-        };
+        const RowIndex rows(model_.entries, model_.base, keep_paths_.size());
         int first = -1;
         for (const auto &p : keep_paths_) {
-            int at = find_path(p);
+            int at = rows.path(p);
             if (at >= 0) {
                 v->select(at, true);
                 if (first < 0)
                     first = at;
             }
         }
-        int c = find_path(cur_before);
+        int c = rows.path(cur_before);
         if (c >= 0)
             v->set_current(c, false);
         else if (!keep_current_.empty() && cur_row >= 0 && model_.count() > 0)
@@ -762,6 +749,24 @@ void Pane::landed(ListingPtr l, bool keep) {
     place_children();
     selection_changed();
     redraw();
+}
+
+// A folder's own time changes when something is added to it or removed, so
+// after a live reload the folders with the same time hold as many items as
+// before. Counting all of them again for one new file would read them all.
+void Pane::carry_counts(std::vector<Entry> &entries) const {
+    const std::vector<Entry> &old = filter_.empty() ? model_.entries : all_;
+    std::size_t folders = 0;
+    for (const auto &e : entries)
+        folders += e.is_dir;
+    const RowIndex rows(old, folder_, folders);
+    for (auto &e : entries) {
+        if (!e.is_dir || e.item_count >= 0)
+            continue;
+        const int at = rows.name(e.name);
+        if (at >= 0 && old[size_t(at)].is_dir && old[size_t(at)].mtime_ns == e.mtime_ns)
+            e.item_count = old[size_t(at)].item_count;
+    }
 }
 
 void Pane::remember_listing() {
@@ -810,12 +815,14 @@ void Pane::count_folders() {
     lister_->count_items(
         folders, hidden_,
         [this](std::vector<FolderSummary> batch) {
+            // Counting never moves rows, so one index serves the batch.
+            const RowIndex rows(model_.entries, model_.base, batch.size());
+            const RowIndex all(all_, folder_, filter_.empty() ? 0 : batch.size());
             for (auto &b : batch) {
                 if (!filter_.empty())
-                    for (auto &e : all_)
-                        if (path_join(folder_, e.name) == b.folder)
-                            e.item_count = b.count;
-                int at = model_.index_of_path(b.folder);
+                    if (int k = all.path(b.folder); k >= 0)
+                        all_[size_t(k)].item_count = b.count;
+                int at = rows.path(b.folder);
                 if (at < 0)
                     continue;
                 model_.entries[size_t(at)].item_count = b.count;
@@ -841,6 +848,7 @@ void Pane::watch() {
         if (weak.expired() || !query_.empty())
             return;
         reload(true);
+        carry_counts_ = true;
     };
     auto id_out = std::make_shared<int>(0);
     fo::tasks::run(
@@ -874,6 +882,7 @@ void Pane::reload(bool keep) {
         keep_current_ = model_.path(v->current());
     }
     model_.loading = true;
+    carry_counts_ = false;
     files()->sync_spinner();
     files()->redraw();
     list_now(keep);
@@ -1200,6 +1209,8 @@ void Pane::focus_view() {
 }
 
 void Pane::selection_changed() {
+    if (selecting_ > 0)
+        return; // SelectionBatch: whoever holds it reports the change once
     if (dual_)
         redraw(); // the footer's marks
     if (view_ == View::Columns)
@@ -2910,18 +2921,22 @@ void Pane::set_filter(const std::string &text) {
                 model_.entries.push_back(e);
     }
     order_for_view();
-    v->reload(true);
-    v->set_current(-1, true);
-    for (const auto &p : sel) {
-        int at = model_.index_of_path(p);
-        if (at >= 0)
-            v->select(at, true);
+    {
+        SelectionBatch batch(*this);
+        v->reload(true);
+        v->set_current(-1, true);
+        const RowIndex rows(model_.entries, model_.base, sel.size());
+        for (const auto &p : sel) {
+            int at = rows.path(p);
+            if (at >= 0)
+                v->select(at, true);
+        }
+        int c = rows.path(cur);
+        if (c >= 0)
+            v->set_current(c, false);
+        else if (model_.count() > 0 && !filter_.empty())
+            v->set_current(0, true);
     }
-    int c = model_.index_of_path(cur);
-    if (c >= 0)
-        v->set_current(c, false);
-    else if (model_.count() > 0 && !filter_.empty())
-        v->set_current(0, true);
     v->empty_text(empty_label());
     if (view_ == View::Space && !dual_)
         space_->sync();
@@ -2939,25 +2954,34 @@ void Pane::select_filtered() {
     set_filter("");
     win_->end_field(false);
     FileView *v = files();
-    v->clear_selection();
-    int first = -1;
-    for (const auto &p : marks) {
-        int at = model_.index_of_path(p);
-        if (at >= 0) {
-            v->select(at, true);
-            if (first < 0)
-                first = at;
+    {
+        SelectionBatch batch(*this);
+        v->clear_selection();
+        const RowIndex rows(model_.entries, model_.base, marks.size());
+        int first = -1;
+        for (const auto &p : marks) {
+            int at = rows.path(p);
+            if (at >= 0) {
+                v->select(at, true);
+                if (first < 0)
+                    first = at;
+            }
         }
+        if (first >= 0)
+            v->set_current(first, false);
     }
-    if (first >= 0)
-        v->set_current(first, false);
+    selection_changed();
     focus_view();
 }
 
 void Pane::invert_selection() {
     FileView *v = files();
-    for (int i = 0; i < model_.count(); ++i)
-        v->select(i, !v->selected(i));
+    {
+        SelectionBatch batch(*this);
+        for (int i = 0; i < model_.count(); ++i)
+            v->select(i, !v->selected(i));
+    }
+    selection_changed();
 }
 
 void Pane::clear_selection() {

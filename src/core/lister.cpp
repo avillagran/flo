@@ -4,10 +4,14 @@
 #include "platform/platform.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <cstring>
+#include <limits>
 #include <thread>
+#include <utility>
+#include <vector>
 
 #include <dirent.h>
 #include <fcntl.h>
@@ -37,8 +41,25 @@ static std::string error_text(int err) {
 // FUSE (GVfs, sshfs), NFS and SMB: reading file heads would crawl.
 static bool remote_fd(int fd) { return platform::is_remote_fd(fd); }
 
-Listing list_folder(const std::string &folder, const ListOptions &opt, const CancelToken *cancel,
-                    const std::function<void(const Listing &)> &progress) {
+namespace {
+
+using ProgressFn = std::function<void(Listing &&)>;
+
+// Big folders on an SSD are read by a few threads: the time goes in one
+// fstatat() per file, which the kernel answers in parallel. Below this many
+// entries starting the threads costs more than they save.
+constexpr std::size_t kThreadedEntries = 1024;
+constexpr unsigned kListThreads = 4;
+constexpr std::size_t kChunk = 256;
+
+// The names of a folder, one after another in a single buffer.
+struct NameSlab {
+    std::vector<char> chars;
+    std::vector<std::pair<std::size_t, std::size_t>> at; // offset, length
+};
+
+Listing list_folder_impl(const std::string &folder, const ListOptions &opt, const CancelToken *cancel,
+                         const ProgressFn &progress) {
     using clock = std::chrono::steady_clock;
     Listing out;
     out.folder = clean_path(folder);
@@ -49,67 +70,149 @@ Listing list_folder(const std::string &folder, const ListOptions &opt, const Can
         out.error = error_text(errno);
         return out;
     }
-    DIR *dir = ::fdopendir(fd);
-    if (!dir) {
-        out.error_code = errno;
-        out.error = error_text(errno);
-        ::close(fd);
-        return out;
-    }
-    EntryOptions eopt;
-    eopt.sniff = opt.sniff && !remote_fd(fd);
+    platform::DirScanner scanner(fd); // owns fd, open until the end
+    const bool remote = remote_fd(fd);
+    const bool sniff = opt.sniff && !remote;
     // Sniffing reads a file head; a huge folder of extensionless files
     // shouldn't turn into thousands of reads.
-    std::size_t sniff_budget = 2000;
+    std::atomic<int> sniff_budget{2000};
+    const auto stopped = [&] { return cancel && cancel->cancelled(); };
+    auto next_progress = clock::now() + std::chrono::milliseconds(opt.first_progress_ms);
+    std::size_t sorted = 0; // entries already in order, from the last snapshot
 
-    const auto start = clock::now();
-    auto next_progress = start + std::chrono::milliseconds(opt.first_progress_ms);
-    out.entries.reserve(256);
-    while (dirent *d = ::readdir(dir)) {
-        if (cancel && cancel->cancelled())
-            break;
-        const char *n = d->d_name;
-        if (n[0] == '.' && (n[1] == '\0' || (n[1] == '.' && n[2] == '\0')))
-            continue;
-        if (!opt.show_hidden && n[0] == '.')
-            continue;
-        Entry e;
-        eopt.sniff = eopt.sniff && sniff_budget > 0;
-        if (!stat_entry(fd, n, e, eopt))
-            continue; // vanished between readdir and stat
+    const auto read_entry = [&](const char *name, std::size_t len, Entry &e) {
+        EntryOptions eopt;
+        eopt.sniff = sniff && sniff_budget.load(std::memory_order_relaxed) > 0;
+        if (!stat_entry(fd, name, len, e, eopt))
+            return false; // vanished between listing and stat
         if (eopt.sniff && e.kind == Kind::Other)
-            --sniff_budget;
+            sniff_budget.fetch_sub(1, std::memory_order_relaxed);
+        return true;
+    };
+    const auto snapshot = [&] {
+        sort_entries_from(out.entries, sorted, opt.sort);
+        sorted = out.entries.size();
+        Listing snap;
+        snap.folder = out.folder;
+        snap.entries = out.entries;
+        snap.complete = false;
+        snap.sort = opt.sort;
+        progress(std::move(snap));
+        next_progress = clock::now() + std::chrono::milliseconds(opt.progress_interval_ms);
+    };
+    const auto read_one = [&](const char *name, std::size_t len) {
+        Entry e;
+        if (!read_entry(name, len, e))
+            return;
         out.entries.push_back(std::move(e));
-        if (progress && (out.entries.size() & 63) == 0 && clock::now() >= next_progress) {
-            Listing snap;
-            snap.folder = out.folder;
-            snap.entries = out.entries;
-            snap.complete = false;
-            snap.sort = opt.sort;
-            sort_entries(snap.entries, opt.sort);
-            progress(snap);
-            next_progress = clock::now() + std::chrono::milliseconds(opt.progress_interval_ms);
+        if (progress && (out.entries.size() & 63) == 0 && clock::now() >= next_progress)
+            snapshot();
+    };
+
+    // Only the first names are held back, to tell a big folder from a small
+    // one; a slow or remote folder shows its rows as they are read.
+    NameSlab names;
+    const char *n = nullptr;
+    std::size_t len = 0;
+    unsigned char type = 0;
+    bool more = true;
+    const auto collect = [&](std::size_t limit) {
+        while (names.at.size() < limit && !stopped() && (more = scanner.next(n, len, type))) {
+            if (!opt.show_hidden && n[0] == '.')
+                continue;
+            names.at.emplace_back(names.chars.size(), len);
+            names.chars.insert(names.chars.end(), n, n + len + 1);
         }
+    };
+    if (!remote)
+        collect(kThreadedEntries);
+    unsigned threads = 1;
+    if (names.at.size() >= kThreadedEntries) {
+        if (opt.threads > 0)
+            threads = opt.threads;
+        else if (platform::storage_kind(out.folder) == platform::StorageKind::SolidState)
+            threads = std::min(kListThreads, std::max(1u, std::thread::hardware_concurrency()));
+        if (threads > 1)
+            collect(std::numeric_limits<std::size_t>::max());
     }
-    ::closedir(dir);
-    sort_entries(out.entries, opt.sort);
+
+    const std::size_t total = names.at.size();
+    out.entries.reserve(std::max<std::size_t>(total, 256));
+    if (threads <= 1) {
+        for (std::size_t i = 0; i < total && !stopped(); ++i)
+            read_one(names.chars.data() + names.at[i].first, names.at[i].second);
+        while (more && !stopped() && (more = scanner.next(n, len, type)))
+            if (opt.show_hidden || n[0] != '.')
+                read_one(n, len);
+        sort_entries_from(out.entries, sorted, opt.sort);
+        return out;
+    }
+
+    // Each round runs until every name is read or a snapshot is due.
+    std::vector<char> valid(total);
+    for (std::size_t from = 0; from < total && !stopped();) {
+        const std::size_t base = out.entries.size();
+        out.entries.resize(base + (total - from));
+        std::atomic<std::size_t> cursor{from};
+        const auto work = [&] {
+            // A chunk taken is always finished, so what is read has no holes.
+            do {
+                const std::size_t a = cursor.fetch_add(kChunk, std::memory_order_relaxed);
+                for (std::size_t i = a; i < std::min(total, a + kChunk); ++i)
+                    valid[i] = read_entry(names.chars.data() + names.at[i].first, names.at[i].second,
+                                          out.entries[base + (i - from)]);
+                if (a >= total)
+                    break;
+            } while (!stopped() && !(progress && clock::now() >= next_progress));
+        };
+        std::vector<std::thread> pool;
+        pool.reserve(threads);
+        while (pool.size() + 1 < threads)
+            pool.emplace_back(work);
+        work();
+        for (std::thread &t : pool)
+            t.join();
+        const std::size_t to = std::min(total, cursor.load());
+        std::size_t kept = base;
+        for (std::size_t i = from; i < to; ++i)
+            if (valid[i]) {
+                Entry &e = out.entries[base + (i - from)];
+                if (&e != &out.entries[kept])
+                    out.entries[kept] = std::move(e);
+                ++kept;
+            }
+        out.entries.resize(kept);
+        from = to;
+        if (progress && from < total && !stopped())
+            snapshot();
+    }
+    sort_entries_from(out.entries, sorted, opt.sort);
     return out;
 }
 
+} // namespace
+
+Listing list_folder(const std::string &folder, const ListOptions &opt, const CancelToken *cancel,
+                    const std::function<void(const Listing &)> &progress) {
+    if (!progress)
+        return list_folder_impl(folder, opt, cancel, {});
+    return list_folder_impl(folder, opt, cancel, [&](Listing &&snap) { progress(snap); });
+}
+
 int count_items(const std::string &folder, bool show_hidden) {
-    DIR *dir = ::opendir(folder.c_str());
-    if (!dir)
+    const int fd = ::open(folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0)
         return -1;
+    platform::DirScanner scanner(fd, true);
     int count = 0;
-    while (dirent *d = ::readdir(dir)) {
-        const char *n = d->d_name;
-        if (n[0] == '.' && (n[1] == '\0' || (n[1] == '.' && n[2] == '\0')))
-            continue;
+    const char *n = nullptr;
+    std::size_t nlen = 0;
+    unsigned char dtype = 0;
+    while (scanner.next(n, nlen, dtype)) {
         if (!show_hidden && n[0] == '.')
             continue;
         ++count;
     }
-    ::closedir(dir);
     return count;
 }
 
@@ -132,11 +235,6 @@ FolderSummary summarize_folder(const std::string &folder, bool show_hidden, int 
     const int fd = ::open(folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (fd < 0)
         return out;
-    DIR *dir = ::fdopendir(fd);
-    if (!dir) {
-        ::close(fd);
-        return out;
-    }
     if (peek > 0 && remote_fd(fd))
         peek = 0;
     // The first picture names in natural order, kept as we go, with a few
@@ -144,23 +242,26 @@ FolderSummary summarize_folder(const std::string &folder, bool show_hidden, int 
     std::vector<std::string> first;
     const int keep = peek > 0 ? peek + 6 : 0;
     int count = 0;
-    while (dirent *d = ::readdir(dir)) {
-        const char *n = d->d_name;
-        if (n[0] == '.' && (n[1] == '\0' || (n[1] == '.' && n[2] == '\0')))
-            continue;
-        if (!show_hidden && n[0] == '.')
-            continue;
-        ++count;
-        if (peek <= 0 || (d->d_type != DT_REG && d->d_type != DT_UNKNOWN && d->d_type != DT_LNK) ||
-            !is_peek_picture(n))
-            continue;
-        std::string name = n;
-        if (int(first.size()) == keep && !natural_less(name, first.back()))
-            continue;
-        auto at = std::upper_bound(first.begin(), first.end(), name, natural_less);
-        first.insert(at, std::move(name));
-        if (int(first.size()) > keep)
-            first.pop_back();
+    {
+        platform::DirScanner scanner(fd, false);
+        const char *n = nullptr;
+        std::size_t nlen = 0;
+        unsigned char dtype = 0;
+        while (scanner.next(n, nlen, dtype)) {
+            if (!show_hidden && n[0] == '.')
+                continue;
+            ++count;
+            if (peek <= 0 || (dtype != DT_REG && dtype != DT_UNKNOWN && dtype != DT_LNK) ||
+                !is_peek_picture(n))
+                continue;
+            std::string name(n, nlen);
+            if (int(first.size()) == keep && !natural_less(name, first.back()))
+                continue;
+            auto at = std::upper_bound(first.begin(), first.end(), name, natural_less);
+            first.insert(at, std::move(name));
+            if (int(first.size()) > keep)
+                first.pop_back();
+        }
     }
     out.count = count;
     EntryOptions eopt;
@@ -170,10 +271,10 @@ FolderSummary summarize_folder(const std::string &folder, bool show_hidden, int 
             break;
         Entry e;
         // Only regular files (a link to one is fine); a vanished name is skipped.
-        if (stat_entry(fd, name, e, eopt) && !e.is_dir && !e.broken_link && e.size > 0)
+        if (stat_entry(fd, name.c_str(), name.size(), e, eopt) && !e.is_dir && !e.broken_link && e.size > 0)
             out.peek.push_back(std::move(e));
     }
-    ::closedir(dir);
+    ::close(fd);
     return out;
 }
 
@@ -273,9 +374,9 @@ uint64_t Lister::list(const std::string &folder, const ListOptions &options, Cal
     std::thread([folder, options, token, deliver] {
         if (token.cancelled())
             return;
-        Listing result = list_folder(folder, options, &token, [&](const Listing &snap) {
+        Listing result = list_folder_impl(folder, options, &token, [&](Listing &&snap) {
             if (!token.cancelled())
-                deliver(std::make_shared<Listing>(snap));
+                deliver(std::make_shared<Listing>(std::move(snap)));
         });
         if (!token.cancelled())
             deliver(std::make_shared<Listing>(std::move(result)));

@@ -925,7 +925,9 @@ void transfer(Ctx &ctx, const std::vector<std::string> &input, const std::string
         if (idx < ctx.progress.parts.size())
             ctx.progress.parts[idx].state = 1;
         ctx.progress.current_folder = path_basename(src);
-        ctx.report_progress(true);
+        // A report copies every part: one per item is fine for a few items,
+        // quadratic for thousands. Those follow the clock.
+        ctx.report_progress(ctx.progress.parts.size() <= 16);
 
         struct stat st;
         if (::lstat(src.c_str(), &st) != 0) {
@@ -987,7 +989,7 @@ void transfer(Ctx &ctx, const std::vector<std::string> &input, const std::string
         ctx.resume_mode = continue_item;
         ctx.progress.checking = continue_item;
         if (continue_item)
-            ctx.report_progress(true);
+            ctx.report_progress(ctx.progress.parts.size() <= 16);
         ctx.sync_on_close = move;
         ctx.pending_syncs = 0;
         const std::string made = copy_entry(ctx, src, folder, name, ok, 0, {}, false, &reused_root);

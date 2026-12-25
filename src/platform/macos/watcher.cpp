@@ -64,6 +64,7 @@ struct Watcher::State {
         std::function<void()> callback;
         bool pending = false;
         clock::time_point due;
+        clock::time_point latest; // a steady stream still gets through by then
     };
 
     std::mutex mutex;
@@ -83,9 +84,9 @@ struct Watcher::State {
         if (!s.pending) {
             s.pending = true;
             s.due = now + std::chrono::milliseconds(debounce_ms);
+            s.latest = now + std::chrono::milliseconds(debounce_ms * 4);
         } else {
-            s.due = std::min(now + std::chrono::milliseconds(debounce_ms),
-                             s.due + std::chrono::milliseconds(debounce_ms * 3));
+            s.due = std::min(now + std::chrono::milliseconds(debounce_ms), s.latest);
         }
     }
 

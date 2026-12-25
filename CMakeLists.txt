@@ -56,6 +56,15 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
       -Wl,--gc-sections
       -Wl,--as-needed
     )
+    # Relative relocations packed (DT_RELR, glibc 2.36+): about 170 KiB less
+    # in the binary.
+    include(CheckCXXSourceCompiles)
+    set(CMAKE_REQUIRED_LINK_OPTIONS -Wl,-z,pack-relative-relocs -Wl,--fatal-warnings)
+    check_cxx_source_compiles("int main() { return 0; }" FLO_HAVE_RELR)
+    unset(CMAKE_REQUIRED_LINK_OPTIONS)
+    if(FLO_HAVE_RELR)
+      list(APPEND FLO_PRODUCT_LINK_OPTIONS -Wl,-z,pack-relative-relocs)
+    endif()
   endif()
   if(FLO_ENABLE_LTO)
     if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
@@ -115,6 +124,7 @@ add_library(flo-core STATIC
   src/core/rail_order.cpp
   src/core/process.cpp
   src/core/recents.cpp
+  src/core/row_index.cpp
   src/core/search.cpp
   src/core/text_preview.cpp
   src/core/server_scan.cpp

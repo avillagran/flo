@@ -249,7 +249,7 @@ SearchStats search_walk(const std::string &root_in, const std::string &query, co
                     return;
                 }
                 Entry e;
-                if (stat_entry(fd, std::string(n, nlen), e, eopt)) {
+                if (stat_entry(fd, n, nlen, e, eopt)) {
                     e.name = std::move(child_rel);
                     batch.push_back(std::move(e));
                 } else {
@@ -629,7 +629,7 @@ SearchStats SearchIndex::build(const std::string &root_in, bool show_hidden, con
                                     query_truncated.store(true, std::memory_order_relaxed);
                                 } else {
                                     Entry e;
-                                    if (stat_entry(fd, std::string(n, nlen), e, eopt)) {
+                                    if (stat_entry(fd, n, nlen, e, eopt)) {
                                         e.name = rel_ref;
                                         batch.push_back(std::move(e));
                                         if (batch.size() >= 32 ||
@@ -815,6 +815,15 @@ SearchStats SearchIndex::query(const std::string &query_str, std::size_t limit, 
     batch.reserve(hits.size());
     std::string dir_rel;
     uint32_t cached_dir = std::numeric_limits<uint32_t>::max();
+    int cached_dir_fd = -1;
+    struct FdCloser {
+        int &fd;
+        ~FdCloser() {
+            if (fd >= 0)
+                ::close(fd);
+        }
+    } closer{cached_dir_fd};
+
     for (const RawHit &h : hits) {
         if (cancel && cancel->cancelled()) {
             stats.cancelled = true;
@@ -823,7 +832,13 @@ SearchStats SearchIndex::query(const std::string &query_str, std::size_t limit, 
         if (h.dir_id != cached_dir) {
             impl_->build_dir_rel(h.dir_id, dir_rel);
             cached_dir = h.dir_id;
+            if (cached_dir_fd >= 0)
+                ::close(cached_dir_fd);
+            const std::string abs_dir = dir_rel.empty() ? impl_->root : path_join(impl_->root, dir_rel);
+            cached_dir_fd = ::open(abs_dir.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
         }
+        if (cached_dir_fd < 0)
+            continue;
         std::string rel;
         if (dir_rel.empty()) {
             rel.assign(h.name, h.len);
@@ -835,8 +850,9 @@ SearchStats SearchIndex::query(const std::string &query_str, std::size_t limit, 
         }
         if (skip && skip->count(rel))
             continue;
+        const char *base_cstr = rel.c_str() + (rel.size() - h.len);
         Entry e;
-        if (!stat_path(path_join(impl_->root, rel), e, eopt))
+        if (!stat_entry(cached_dir_fd, base_cstr, h.len, e, eopt))
             continue;
         e.name = std::move(rel);
         batch.push_back(std::move(e));

@@ -565,10 +565,10 @@ struct LinuxDirent64 {
 };
 } // namespace
 
-DirScanner::DirScanner(int dir_fd) : fd_(dir_fd) {}
+DirScanner::DirScanner(int dir_fd, bool own_fd) : fd_(dir_fd), own_fd_(own_fd) {}
 
 DirScanner::~DirScanner() {
-    if (fd_ >= 0)
+    if (own_fd_ && fd_ >= 0)
         ::close(fd_);
 }
 

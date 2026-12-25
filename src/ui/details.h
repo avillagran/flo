@@ -55,6 +55,9 @@ private:
     std::string path_;
     Entry entry_;
     bool has_ = false, trashed_ = false;
+    bool remote_ = false;       // the item is on a network location
+    double last_draw_ms_ = -1e9;
+    std::string remote_folder_; // the folder remote_ was worked out for
     std::shared_ptr<Facts> facts_;
     uint64_t generation_ = 0;
 };

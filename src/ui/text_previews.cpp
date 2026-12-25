@@ -1,5 +1,6 @@
 #include "ui/text_previews.h"
 
+#include "fltk-omarchy/anim.h"
 #include "fltk-omarchy/paint.h"
 #include "fltk-omarchy/process.h"
 #include "fltk-omarchy/theme.h"
@@ -26,8 +27,16 @@ const std::vector<std::string> *TextPreviews::get(const std::string &path, const
         lru_.splice(lru_.begin(), lru_, it->second);
         Item &item = *it->second;
         if (item.pending) {
-            if (who)
-                item.waiters.push_back(std::make_unique<Fl_Widget_Tracker>(who));
+            if (who) {
+                bool known = false;
+                for (auto &w : item.waiters)
+                    if (!w->deleted() && w->widget() == who) {
+                        known = true;
+                        break;
+                    }
+                if (!known)
+                    item.waiters.push_back(std::make_unique<Fl_Widget_Tracker>(who));
+            }
             return nullptr;
         }
         return item.none ? nullptr : &item.lines;
@@ -60,11 +69,12 @@ const std::vector<std::string> *TextPreviews::get(const std::string &path, const
                        Item &done = *found->second;
                        done.pending = false;
                        done.none = !*ok;
-                       if (*ok)
+                       if (*ok) {
                            done.lines = text_preview::page_lines(*result);
-                       for (auto &w : done.waiters)
-                           if (!w->deleted())
-                               w->widget()->redraw();
+                           for (auto &w : done.waiters)
+                               if (!w->deleted())
+                                   fo::anim::request_frame(w->widget());
+                       }
                        done.waiters.clear();
                    });
     return nullptr;

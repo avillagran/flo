@@ -63,6 +63,7 @@ private:
         std::vector<std::unique_ptr<Fl_Widget_Tracker>> waiters;
     };
     static std::string source_key(const std::string &path, const Entry &e, int request_px);
+    static void want(Pending &p, Fl_Widget *who); // still shown, and by whom
     void arrived(const std::string &skey, const ThumbnailResult &r);
     Fl_RGB_Image *decode_scaled(const std::string &png, int pw, int ph, bool crop) const;
     void insert(const std::string &key, Fl_RGB_Image *img, bool is_preview);

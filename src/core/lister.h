@@ -37,6 +37,8 @@ struct ListOptions {
     // after this many ms, then at most every progress_interval_ms.
     int first_progress_ms = 150;
     int progress_interval_ms = 300;
+    // Threads for a big folder: 0 picks by the disk (several only on an SSD).
+    unsigned threads = 0;
 };
 
 // Synchronous listing (the worker side, also used by the CLI). `progress`,
