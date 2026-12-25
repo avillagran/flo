@@ -7,6 +7,7 @@
 // Protocol (JSON on stdout; action payloads on stdin so secrets stay off argv):
 //   <entry> status              -> {"summary", "dependency_missing", "mounts", "items", "actions"}
 //   <entry> action <action_id>  -> {"ok", "message", "error", "open_path"}
+//   <entry> session <sess_id>   -> NDJSON events over stdout; commands/EOF on stdin
 //   <entry> cleanup             -> best-effort unmount / timer cleanup before removal
 #pragma once
 
@@ -72,6 +73,15 @@ struct PluginStatus {
     std::vector<PluginAction> actions;
 };
 
+struct PluginSessionDecl {
+    std::string id;
+    std::string label;      // short label for Share submenu (e.g. "Phone…")
+    std::string menu_label; // full label for Actions / Command Palette (e.g. "Phone transfer…")
+    std::string on;         // "selection", "folder", or "both"
+    std::string icon;
+    int protocol = 1;
+};
+
 struct PluginInfo {
     std::string id;
     std::string name;
@@ -83,6 +93,13 @@ struct PluginInfo {
     bool installed = false;
     bool official = false;
     bool arch_specific = true;
+    bool has_mounts = true;
+    std::vector<PluginSessionDecl> sessions;
+};
+
+struct InstalledSession {
+    PluginInfo plugin;
+    PluginSessionDecl session;
 };
 
 struct ActionResult {
@@ -122,6 +139,10 @@ bool remove_plugin(const std::string &id, std::string &error);
 
 // Runs `<entry> status` and parses the returned JSON.
 PluginStatus query_status(const PluginInfo &plugin, int timeout_ms = 10000, bool mounts_only = false);
+
+// Lists all supported (protocol == 1) interactive sessions declared in
+// installed plugin manifests. Reads manifests only (spawns no processes).
+std::vector<InstalledSession> installed_sessions();
 
 // Queries all installed plugins for active mounts (fast no-op if none installed).
 std::vector<PluginMount> query_all_mounts();

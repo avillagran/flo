@@ -7,6 +7,7 @@
 #include "core/network.h"
 #include "core/path_completion.h"
 #include "core/places.h"
+#include "core/plugins.h"
 #include "core/recents.h"
 #include "core/shortcuts.h"
 #include "core/starred.h"
@@ -14,6 +15,7 @@
 #include "core/uri.h"
 #include "core/xdg.h"
 #include "ui/app.h"
+#include "ui/plugin_session_dialog.h"
 #include "ui/properties.h"
 #include "ui/columns.h"
 #include "ui/file_view.h"
@@ -1565,6 +1567,16 @@ std::vector<fo::MenuItem> Pane::share_menu(const std::vector<std::string> &paths
             sub.push_back(MenuItem(p.name, "", [this, paths, host, name] { share_taildrop(paths, host, name); }));
         }
         share.push_back(MenuItem(fo::tr("Taildrop"), "", nullptr, sub));
+    }
+    for (const auto &s : plugins::installed_sessions()) {
+        if (s.session.on != "selection" && s.session.on != "both")
+            continue;
+        const auto plug = s.plugin;
+        const auto decl = s.session;
+        const std::string dest = folder();
+        share.push_back(MenuItem(decl.label, "", [this, plug, decl, paths, dest] {
+            PluginSessionDialog::open(win_, plug, decl, paths, dest, [this](const std::string &) { reload(true); });
+        }).with_icon(decl.icon));
     }
     return share;
 }

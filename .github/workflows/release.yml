@@ -87,6 +87,11 @@ jobs:
           cmake -S plugins/timecapsule -B build-plugin-tc -DCMAKE_BUILD_TYPE=Release
           cmake --build build-plugin-tc -j"$(nproc)"
 
+      - name: Build Phone transfer plugin
+        run: |
+          cmake -S plugins/phone -B build-plugin-phone -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-plugin-phone -j"$(nproc)"
+
       - name: Package
         id: pkg
         run: |
@@ -126,6 +131,15 @@ jobs:
           sha256sum "$tc_name.tar.gz" > "$tc_name.tar.gz.sha256"
           echo "tc_name=$tc_name" >> "$GITHUB_OUTPUT"
 
+          ph_name="flo-plugin-phone-$version-linux-${{ matrix.arch }}"
+          ph_root="$RUNNER_TEMP/$ph_name"
+          install -Dm755 build-plugin-phone/flo-plugin-phone "$ph_root/flo-plugin-phone"
+          strip "$ph_root/flo-plugin-phone"
+          sed "s/@PROJECT_VERSION@/$version/g" plugins/phone/manifest.json.in > "$ph_root/manifest.json"
+          tar -C "$RUNNER_TEMP" -czf "$ph_name.tar.gz" "$ph_name"
+          sha256sum "$ph_name.tar.gz" > "$ph_name.tar.gz.sha256"
+          echo "ph_name=$ph_name" >> "$GITHUB_OUTPUT"
+
           if [ "${{ matrix.arch }}" = "x86_64" ]; then
             gd_name="flo-plugin-gdrive-$version-linux-any"
             gd_root="$RUNNER_TEMP/$gd_name"
@@ -141,6 +155,7 @@ jobs:
           subject-path: |
             ${{ steps.pkg.outputs.name }}.tar.gz
             ${{ steps.pkg.outputs.tc_name }}.tar.gz
+            ${{ steps.pkg.outputs.ph_name }}.tar.gz
 
       - uses: actions/attest-build-provenance@v2
         if: matrix.arch == 'x86_64'
@@ -155,6 +170,8 @@ jobs:
             ${{ steps.pkg.outputs.name }}.tar.gz.sha256
             ${{ steps.pkg.outputs.tc_name }}.tar.gz
             ${{ steps.pkg.outputs.tc_name }}.tar.gz.sha256
+            ${{ steps.pkg.outputs.ph_name }}.tar.gz
+            ${{ steps.pkg.outputs.ph_name }}.tar.gz.sha256
             flo-plugin-gdrive-*.tar.gz
             flo-plugin-gdrive-*.tar.gz.sha256
 

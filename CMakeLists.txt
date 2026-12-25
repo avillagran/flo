@@ -109,6 +109,7 @@ add_library(flo-core STATIC
   src/core/path_completion.cpp
   src/core/network.cpp
   src/core/places.cpp
+  src/core/plugin_session.cpp
   src/core/plugins.cpp
   src/core/portal_common.cpp
   src/core/rail_order.cpp
@@ -227,6 +228,7 @@ flo_platform_post_build()
 install(TARGETS flo flo-thumbnailer RUNTIME DESTINATION bin)
 
 if(FLO_BUILD_TESTS)
+  add_subdirectory(plugins/phone EXCLUDE_FROM_ALL)
   enable_testing()
   add_subdirectory(tests)
 endif()

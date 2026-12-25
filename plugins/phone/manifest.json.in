@@ -1,0 +1,19 @@
+{
+  "id": "phone",
+  "name": "Phone transfer",
+  "description": "Send and receive files with any phone over Wi-Fi or Tailscale by scanning a QR code (port 8420, no app required).",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-phone",
+  "icon": "smartphone",
+  "mounts": false,
+  "sessions": [
+    {
+      "id": "transfer",
+      "label": "Phone\u2026",
+      "menu_label": "Phone transfer\u2026",
+      "on": "both",
+      "icon": "smartphone",
+      "protocol": 1
+    }
+  ]
+}

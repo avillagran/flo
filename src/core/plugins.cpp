@@ -28,6 +28,8 @@ struct CatalogEntry {
 };
 
 const CatalogEntry kCatalog[] = {
+    {"phone", "Phone transfer",
+     "Send and receive files with any phone by scanning a QR code (port 8420, no app needed).", "smartphone", true},
 #if !defined(__APPLE__)
     {"timecapsule", "Apple Time Capsule",
      "Connect to Apple Time Capsule shares over legacy SMB1/NT1.", "server", true},
@@ -101,6 +103,33 @@ bool load_manifest_dir(const std::string &dir, PluginInfo &out) {
     out.install_dir = dir;
     out.entry_path = entry_path;
     out.installed = true;
+    out.has_mounts = root["mounts"].type == json::Value::Bool ? root["mounts"].boolean : true;
+    out.sessions.clear();
+    const json::Value &sessions = root["sessions"];
+    if (sessions.is_array()) {
+        for (const auto &sv : sessions.array) {
+            if (!sv.is_object())
+                continue;
+            PluginSessionDecl sd;
+            sd.id = sv["id"].str();
+            if (sd.id.empty() || !valid_plugin_id(sd.id))
+                continue;
+            sd.label = sv["label"].str();
+            if (sd.label.empty())
+                sd.label = sd.id;
+            sd.menu_label = sv["menu_label"].str();
+            if (sd.menu_label.empty())
+                sd.menu_label = sd.label;
+            sd.on = sv["on"].str();
+            if (sd.on != "selection" && sd.on != "folder" && sd.on != "both")
+                sd.on = "both";
+            sd.icon = sv["icon"].str();
+            if (sd.icon.empty())
+                sd.icon = out.icon;
+            sd.protocol = sv["protocol"].type == json::Value::Number ? static_cast<int>(sv["protocol"].number) : 1;
+            out.sessions.push_back(std::move(sd));
+        }
+    }
     return true;
 }
 
@@ -343,6 +372,8 @@ std::vector<PluginInfo> list_plugins() {
                 existing.install_dir = inst.install_dir;
                 existing.entry_path = inst.entry_path;
                 existing.installed = true;
+                existing.has_mounts = inst.has_mounts;
+                existing.sessions = std::move(inst.sessions);
                 merged = true;
                 break;
             }
@@ -636,12 +667,28 @@ PluginStatus query_status(const PluginInfo &plugin, int timeout_ms, bool mounts_
     return st;
 }
 
+std::vector<InstalledSession> installed_sessions() {
+    std::vector<InstalledSession> out;
+    if (!has_installed_plugins())
+        return out;
+    for (const auto &p : list_plugins()) {
+        if (!p.installed)
+            continue;
+        for (const auto &s : p.sessions) {
+            if (s.protocol != 1)
+                continue;
+            out.push_back(InstalledSession{p, s});
+        }
+    }
+    return out;
+}
+
 std::vector<PluginMount> query_all_mounts() {
     std::vector<PluginMount> out;
     if (!has_installed_plugins())
         return out;
     for (const auto &p : list_plugins()) {
-        if (!p.installed)
+        if (!p.installed || !p.has_mounts)
             continue;
         PluginStatus st = query_status(p, 3000, true);
         for (auto &m : st.mounts)

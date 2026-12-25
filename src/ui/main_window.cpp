@@ -8,6 +8,7 @@
 #include "core/network.h"
 #include "core/path_completion.h"
 #include "core/places.h"
+#include "core/plugins.h"
 #include "core/rail_order.h"
 #include "core/shortcuts.h"
 #include "core/settings.h"
@@ -18,6 +19,7 @@
 #include "ui/commands.h"
 #include "ui/connect_dialog.h"
 #include "ui/plugins_dialog.h"
+#include "ui/plugin_session_dialog.h"
 #include "ui/location_dialog.h"
 #include "ui/details.h"
 #include "ui/favorites.h"
@@ -1285,6 +1287,18 @@ std::vector<fo::MenuItem> MainWindow::actions_items() {
             App::get().refresh_places();
         }).with_icon("refresh"),
     };
+    for (const auto &s : plugins::installed_sessions()) {
+        if (s.session.on != "folder" && s.session.on != "both")
+            continue;
+        const auto plug = s.plugin;
+        const auto decl = s.session;
+        const std::string title = decl.menu_label.empty() ? decl.label : decl.menu_label;
+        tools.push_back(MenuItem(title, "", [this, P, plug, decl] {
+            Pane *pane = P();
+            PluginSessionDialog::open(this, plug, decl, pane->selected_paths(), pane->folder(),
+                                      [pane](const std::string &) { pane->reload(true); });
+        }).with_icon(decl.icon));
+    }
     std::vector<MenuItem> history = {
         MenuItem(fo::tr("Undo"), "Ctrl+Z", [P] { P()->undo(); }).with_icon("undo"),
         MenuItem(fo::tr("Redo"), "Ctrl+Shift+Z", [P] { P()->redo(); }).with_icon("redo"),
