@@ -941,7 +941,9 @@ bool check_free_space(int dirfd, uint64_t incoming_bytes) {
     const uint64_t total = uint64_t(st.f_blocks) * bsz;
     const uint64_t avail = uint64_t(st.f_bavail) * bsz;
 
-    uint64_t reserve = std::max<uint64_t>(1ULL << 30, total / 20); // max(1 GiB, 5%)
+    // Keep 1 GiB free, or 5 % on small disks. A share of a big disk would
+    // refuse every upload while many GiB are still free.
+    uint64_t reserve = std::min<uint64_t>(1ULL << 30, total / 20);
     if (const char *env = std::getenv("FLO_PHONE_MIN_FREE_BYTES")) {
         if (*env)
             reserve = std::strtoull(env, nullptr, 10);
