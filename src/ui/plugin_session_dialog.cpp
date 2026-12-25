@@ -22,7 +22,7 @@ namespace flo::ui {
 
 namespace {
 
-const int kPad = 24, kButtonH = 34, kGap = 12;
+const int kPad = 24, kButtonH = 34, kGap = 12, kHintLine = 17;
 PluginSessionDialog *g_session_open = nullptr;
 
 std::string fmt_bytes(uint64_t b) {
@@ -82,6 +82,8 @@ PluginSessionDialog *PluginSessionDialog::open(fo::Window *win, const plugins::P
     d->begin();
     d->copy_url_btn_ = new fo::Button(0, 0, 84, 28);
     d->copy_text_btn_ = new fo::Button(0, 0, 84, 28);
+    d->copy_command_btn_ = new fo::Button(0, 0, 84, 28);
+    d->retry_btn_ = new fo::Button(0, 0, 96, kButtonH);
     d->stop_btn_ = new fo::Button(0, 0, 96, kButtonH);
     d->end();
 
@@ -91,6 +93,10 @@ PluginSessionDialog *PluginSessionDialog::open(fo::Window *win, const plugins::P
     d->stop_btn_->primary(true);
     d->copy_url_btn_->hide();
     d->copy_text_btn_->hide();
+    d->copy_command_btn_->copy_label(fo::tr("Copy"));
+    d->copy_command_btn_->hide();
+    d->retry_btn_->copy_label(fo::tr("Try again"));
+    d->retry_btn_->hide();
 
     d->copy_url_btn_->on_click([d] {
         if (!d->url_.empty()) {
@@ -106,6 +112,14 @@ PluginSessionDialog *PluginSessionDialog::open(fo::Window *win, const plugins::P
                 fo::Toast::show(w, fo::tr("Text copied."), 2);
         }
     });
+    d->copy_command_btn_->on_click([d] {
+        if (!d->notice_command_.empty()) {
+            App::get().copy_text(d->notice_command_);
+            if (auto *w = dynamic_cast<fo::Window *>(d->window()))
+                fo::Toast::show(w, fo::tr("Command copied."), 2);
+        }
+    });
+    d->retry_btn_->on_click([d] { d->start_session(); });
     d->stop_btn_->on_click([d] { d->request_close(); });
 
     d->fo::Layer::open(win);
@@ -113,11 +127,26 @@ PluginSessionDialog *PluginSessionDialog::open(fo::Window *win, const plugins::P
     d->take_focus();
     d->fade_in();
 
+    d->start_session();
+    return d;
+}
+
+void PluginSessionDialog::start_session() {
+    Fl::remove_timeout(on_connect_nudge, this);
+    if (watched_fd_ >= 0) {
+        Fl::remove_fd(watched_fd_);
+        watched_fd_ = -1;
+    }
+    ready_ = ended_ = show_nudge_ = false;
+    notice_level_.clear();
+    notice_text_.clear();
+    notice_command_.clear();
+
     // Start plugin session on main thread so PR_SET_PDEATHSIG tracks Flo.
     plugins::SessionStartOptions opts;
-    opts.paths = d->send_paths_;
-    opts.dest = d->dest_folder_;
-    opts.dest_reason = d->dest_reason_;
+    opts.paths = send_paths_;
+    opts.dest = dest_folder_;
+    opts.dest_reason = dest_reason_;
     const fo::Theme &t = fo::theme();
     opts.theme.bg = fo::to_hex(t.background());
     opts.theme.fg = fo::to_hex(t.foreground());
@@ -127,21 +156,19 @@ PluginSessionDialog *PluginSessionDialog::open(fo::Window *win, const plugins::P
     opts.theme.error = fo::to_hex(t.red());
 
     std::string err;
-    if (!d->session_.start(plugin.entry_path, decl.id, opts, err)) {
-        d->notice_level_ = "error";
-        d->notice_text_ = err.empty() ? "Could not start transfer session." : err;
-        d->ended_ = true;
-        d->update_buttons();
-        d->redraw();
-        return d;
+    if (!session_.start(plugin_.entry_path, decl_.id, opts, err)) {
+        notice_level_ = "error";
+        notice_text_ = err.empty() ? "Could not start transfer session." : err;
+        ended_ = true;
+    } else {
+        watched_fd_ = session_.fd();
+        if (watched_fd_ >= 0)
+            Fl::add_fd(watched_fd_, FL_READ, on_fd, this);
+        Fl::add_timeout(10.0, on_connect_nudge, this);
     }
-
-    d->watched_fd_ = d->session_.fd();
-    if (d->watched_fd_ >= 0)
-        Fl::add_fd(d->watched_fd_, FL_READ, on_fd, d);
-    Fl::add_timeout(10.0, on_connect_nudge, d);
-    d->redraw();
-    return d;
+    update_buttons();
+    relayout();
+    redraw();
 }
 
 void PluginSessionDialog::closing() {
@@ -184,6 +211,7 @@ void PluginSessionDialog::on_connect_nudge(void *data) {
     if (!d || d->ended_ || !d->connected_peer_.empty() || d->mode_ != "qr")
         return;
     d->show_nudge_ = true;
+    d->relayout();
     d->redraw();
 }
 
@@ -232,6 +260,10 @@ void PluginSessionDialog::apply_event(const plugins::SessionEvent &ev) {
         send_bytes_ = ev.send_bytes;
         can_receive_ = ev.can_receive;
         show_nudge_ = false;
+        // A firewall warning was about the previous network.
+        notice_level_.clear();
+        notice_text_.clear();
+        notice_command_.clear();
         Fl::remove_timeout(on_connect_nudge, this);
         if (mode_ == "qr" && connected_peer_.empty())
             Fl::add_timeout(10.0, on_connect_nudge, this);
@@ -240,6 +272,11 @@ void PluginSessionDialog::apply_event(const plugins::SessionEvent &ev) {
     case plugins::SessionEvent::Type::Connected:
         connected_peer_ = ev.peer_ip;
         show_nudge_ = false;
+        if (!notice_command_.empty()) { // solved: the phone got through
+            notice_text_.clear();
+            notice_command_.clear();
+            update_buttons();
+        }
         break;
     case plugins::SessionEvent::Type::Progress: {
         bool found = false;
@@ -281,6 +318,8 @@ void PluginSessionDialog::apply_event(const plugins::SessionEvent &ev) {
     case plugins::SessionEvent::Type::Notice:
         notice_level_ = ev.level;
         notice_text_ = ev.text;
+        notice_command_ = ev.command;
+        update_buttons();
         break;
     case plugins::SessionEvent::Type::Closed:
         ended_ = true;
@@ -297,7 +336,7 @@ void PluginSessionDialog::apply_event(const plugins::SessionEvent &ev) {
 
 void PluginSessionDialog::update_buttons() {
     if (copy_url_btn_) {
-        if (!url_.empty() && mode_ == "qr")
+        if (!url_.empty() && shows_qr())
             copy_url_btn_->show();
         else
             copy_url_btn_->hide();
@@ -308,8 +347,29 @@ void PluginSessionDialog::update_buttons() {
         else
             copy_text_btn_->hide();
     }
+    if (copy_command_btn_) {
+        if (!notice_command_.empty())
+            copy_command_btn_->show();
+        else
+            copy_command_btn_->hide();
+    }
+    if (retry_btn_) {
+        if (failed_to_start())
+            retry_btn_->show();
+        else
+            retry_btn_->hide();
+    }
     if (stop_btn_)
         stop_btn_->copy_label(ended_ ? fo::tr("Close") : fo::tr("Stop"));
+}
+
+std::string PluginSessionDialog::hint_text() const {
+    if (!notice_text_.empty())
+        return notice_text_;
+    if (!show_nudge_)
+        return {};
+    return !ufw_hint_.empty() ? ufw_hint_
+                              : "Not loading? Check same Wi-Fi or firewall port " + std::to_string(port_);
 }
 
 void PluginSessionDialog::relayout() {
@@ -319,7 +379,7 @@ void PluginSessionDialog::relayout() {
     cy_ = (h() - ch_) / 2;
 
     const int qr_box = 200;
-    const int info_x = cx_ + kPad + (mode_ == "qr" ? qr_box + 20 : 0);
+    const int info_x = cx_ + kPad + (shows_qr() ? qr_box + 20 : 0);
     const int right = cx_ + cw_ - kPad;
 
     if (copy_url_btn_)
@@ -328,6 +388,9 @@ void PluginSessionDialog::relayout() {
         copy_text_btn_->resize(right - 84, cy_ + ch_ - kPad - kButtonH - 54, 84, 28);
     if (stop_btn_)
         stop_btn_->resize(right - 96, cy_ + ch_ - kPad - kButtonH, 96, kButtonH);
+
+    if (retry_btn_)
+        retry_btn_->resize(right - 96 - 8 - 96, cy_ + ch_ - kPad - kButtonH, 96, kButtonH);
 
     pills_.clear();
     if (interfaces_.size() > 1 && mode_ == "qr" && !ended_) {
@@ -353,6 +416,20 @@ void PluginSessionDialog::relayout() {
             px += pw + 8;
         }
     }
+
+    // The notice, its command and the button that copies it. draw() puts
+    // the lines above it at the same heights.
+    hint_y_ = cy_ + kPad + 48;
+    if (!failed_to_start()) {
+        hint_y_ += 38 + (pills_.empty() ? 0 : 38) + (send_count_ > 0 ? 22 : 0);
+        hint_y_ += (can_receive_ && !dest_folder_.empty()) || !dest_reason_.empty() ? 22 : 0;
+    }
+    hint_lines_.clear();
+    if (const std::string hint = hint_text(); !hint.empty())
+        hint_lines_ = fo::text::wrap(hint, right - info_x,
+                                     fo::text::fltk_measure(fo::text::REGULAR, fo::text::size::SMALL), 4);
+    if (copy_command_btn_)
+        copy_command_btn_->resize(right - 84, hint_y_ + int(hint_lines_.size()) * kHintLine + 9, 84, 28);
 }
 
 void PluginSessionDialog::draw() {
@@ -372,6 +449,8 @@ void PluginSessionDialog::draw() {
     std::string sub;
     if (!ready_ && !ended_)
         sub = "Starting transfer session\xE2\x80\xA6";
+    else if (failed_to_start())
+        sub = "The transfer did not start";
     else if (mode_ == "omarchy-link")
         sub = peer_name_.empty() ? "Connected via Omarchy Link (port " + std::to_string(port_) + ")"
                                  : "Sending via Omarchy Link to " + peer_name_;
@@ -384,7 +463,7 @@ void PluginSessionDialog::draw() {
 
     const int qr_box = 200;
     const int body_top = y;
-    if (mode_ == "qr") {
+    if (shows_qr()) {
         // Pure white card + 4-module quiet zone + pure black modules (always dark-on-white).
         fo::paint::round_fill(left, y, qr_box, qr_box, 8, fo::Rgb(255, 255, 255));
         if (!qr_.empty()) {
@@ -410,11 +489,11 @@ void PluginSessionDialog::draw() {
     }
 
     // Right column metadata
-    const int info_x = left + (mode_ == "qr" ? qr_box + 20 : 0);
+    const int info_x = left + (shows_qr() ? qr_box + 20 : 0);
     const int info_w = right - info_x;
     int iy = body_top;
 
-    if (!url_.empty() && mode_ == "qr") {
+    if (!url_.empty() && shows_qr()) {
         fo::text::draw(url_, info_x, iy + 6, std::max(60, info_w - 94), 24, t.accent(), fo::text::REGULAR,
                        fo::text::size::SMALL, FL_ALIGN_LEFT, fo::text::Elide::Middle);
     }
@@ -451,19 +530,25 @@ void PluginSessionDialog::draw() {
         iy += 22;
     }
 
-    if (!notice_text_.empty()) {
-        const fo::Rgb col = notice_level_ == "error" ? t.red() : (notice_level_ == "warn" ? t.yellow() : t.dim());
-        fo::text::draw(notice_text_, info_x, iy + 2, info_w, 20, col, fo::text::REGULAR, fo::text::size::SMALL);
-        iy += 22;
-    } else if (show_nudge_) {
-        const std::string hint =
-            !ufw_hint_.empty() ? ufw_hint_ : "Not loading? Check same Wi-Fi or firewall port " + std::to_string(port_);
-        fo::text::draw(hint, info_x, iy + 2, info_w, 20, t.yellow(), fo::text::REGULAR, fo::text::size::SMALL);
-        iy += 22;
+    iy = hint_y_;
+    if (!hint_lines_.empty()) {
+        const fo::Rgb col = notice_text_.empty() || notice_level_ == "warn" ? t.yellow()
+                            : notice_level_ == "error"                      ? t.red()
+                                                                            : t.dim();
+        for (const auto &line : hint_lines_) {
+            fo::text::draw(line, info_x, iy + 2, info_w, kHintLine, col, fo::text::REGULAR, fo::text::size::SMALL);
+            iy += kHintLine;
+        }
+        if (!notice_command_.empty()) {
+            fo::paint::round_fill(info_x, iy + 8, info_w - 94, 30, 6, t.card());
+            fo::text::draw(notice_command_, info_x + 10, iy + 8, info_w - 114, 30, t.foreground(), fo::text::REGULAR,
+                           fo::text::size::SMALL);
+            iy += 42;
+        }
     }
 
     // Transfer progress list below QR
-    int ty = std::max(body_top + (mode_ == "qr" ? qr_box + 16 : 90), iy + 12);
+    int ty = std::max(body_top + (shows_qr() ? qr_box + 16 : 90), iy + 12);
     const int footer_top = cy_ + ch_ - kPad - kButtonH - (received_text_.empty() ? 14 : 62);
     if (!transfers_.empty()) {
         fo::paint::hline(left, ty - 6, right - left, t.card());
@@ -510,7 +595,7 @@ void PluginSessionDialog::draw() {
 
     // Privacy footer
     const std::string priv = "Trusted networks only (plain HTTP) \xE2\x80\x94 stops automatically when closed.";
-    fo::text::draw(priv, left, cy_ + ch_ - kPad - kButtonH, std::max(100, right - left - 110), kButtonH, t.dim(),
+    fo::text::draw(priv, left, cy_ + ch_ - kPad - kButtonH, std::max(100, right - left - (failed_to_start() ? 214 : 110)), kButtonH, t.dim(),
                    fo::text::REGULAR, 10);
 
     draw_children();

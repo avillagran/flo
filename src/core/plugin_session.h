@@ -84,6 +84,7 @@ struct SessionEvent {
 
     // Text / Notice / Closed
     std::string level; // "info" | "warn" | "error"
+    std::string command; // what the user can run to solve it; shown, never run
     std::string text;
     std::string reason;
 };

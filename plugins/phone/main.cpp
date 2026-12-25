@@ -330,8 +330,13 @@ void emit_line(const std::string &json_line) {
     }
 }
 
-void emit_notice(const std::string &level, const std::string &text) {
-    emit_line("{\"event\":\"notice\",\"level\":" + json_quote(level) + ",\"text\":" + json_quote(text) + "}");
+// `command`: what the user can run in a terminal to solve it. Flo shows it
+// with a copy button and never runs it.
+void emit_notice(const std::string &level, const std::string &text, const std::string &command = {}) {
+    std::string j = "{\"event\":\"notice\",\"level\":" + json_quote(level) + ",\"text\":" + json_quote(text);
+    if (!command.empty())
+        j += ",\"command\":" + json_quote(command);
+    emit_line(j + "}");
 }
 
 void emit_progress(const std::string &id, const std::string &name, const std::string &dir, uint64_t bytes,
@@ -600,6 +605,8 @@ struct NetIface {
     std::string label;
     std::string ip;
     int priority = 99;
+    std::string dev; // kernel name, e.g. "wlan0"
+    int prefix = 24; // of the local network
 };
 
 bool starts_with(const std::string &s, const char *p) {
@@ -644,6 +651,10 @@ std::vector<NetIface> discover_interfaces() {
 
         NetIface ni;
         ni.ip = ipbuf;
+        ni.dev = name;
+        if (ifa->ifa_netmask)
+            ni.prefix = __builtin_popcount(
+                reinterpret_cast<const struct sockaddr_in *>(ifa->ifa_netmask)->sin_addr.s_addr);
         if (is_tailscale) {
             ni.label = "Tailscale";
             ni.priority = 4;
@@ -679,25 +690,121 @@ std::vector<NetIface> discover_interfaces() {
     return list;
 }
 
-bool detect_ufw_enabled() {
-#ifdef __linux__
-    FILE *f = std::fopen("/etc/ufw/ufw.conf", "r");
-    if (!f)
-        return false;
-    char line[256];
+// What ufw does with a phone that connects to our port. Its files are
+// readable by everyone on the usual distributions; nothing here needs root.
+enum class Firewall { Open, Blocked, Unknown };
+
+struct UfwState {
     bool enabled = false;
-    while (std::fgets(line, sizeof line, f)) {
-        std::string s = trim_ws(line);
-        if (s == "ENABLED=yes") {
-            enabled = true;
-            break;
-        }
-    }
+    bool readable = false;      // the rules could be read
+    bool default_allow = false; // DEFAULT_INPUT_POLICY="ACCEPT"
+    std::vector<std::string> rules; // "allow tcp 8420 0.0.0.0/0 any 0.0.0.0/0 in ..."
+};
+
+std::vector<std::string> read_lines(const std::string &path, bool &ok) {
+    std::vector<std::string> out;
+    FILE *f = std::fopen(path.c_str(), "re");
+    ok = f != nullptr;
+    if (!f)
+        return out;
+    char line[1024];
+    while (out.size() < 20000 && std::fgets(line, sizeof line, f))
+        out.push_back(trim_ws(line));
     std::fclose(f);
-    return enabled;
-#else
-    return false;
+    return out;
+}
+
+// Read once, before the sandbox closes the file system.
+UfwState read_ufw() {
+    UfwState u;
+#ifdef __linux__
+    std::string conf = "/etc/ufw/ufw.conf", rules = "/etc/ufw/user.rules", defaults = "/etc/default/ufw";
+    if (const char *dir = std::getenv("FLO_PHONE_UFW_DIR"); dir && *dir) { // tests
+        conf = std::string(dir) + "/ufw.conf";
+        rules = std::string(dir) + "/user.rules";
+        defaults = std::string(dir) + "/default";
+    }
+    bool ok = false;
+    for (const auto &l : read_lines(conf, ok))
+        u.enabled = u.enabled || l == "ENABLED=yes";
+    if (!u.enabled)
+        return u;
+    static const std::string mark = "### tuple ### ";
+    for (const auto &l : read_lines(rules, u.readable))
+        if (starts_with(l, mark.c_str()))
+            u.rules.push_back(l.substr(mark.size()));
+    for (const auto &l : read_lines(defaults, ok))
+        u.default_allow = u.default_allow || l == "DEFAULT_INPUT_POLICY=\"ACCEPT\"";
 #endif
+    return u;
+}
+
+// True when `cidr` ("any", "10.0.0.0/8", "10.0.0.7") covers the whole
+// network `ip`/`prefix`.
+bool cidr_covers(const std::string &cidr, uint32_t ip, int prefix) {
+    if (cidr == "any")
+        return true;
+    const size_t slash = cidr.find('/');
+    const int bits = slash == std::string::npos ? 32 : std::atoi(cidr.c_str() + slash + 1);
+    struct in_addr a = {};
+    if (bits < 0 || bits > prefix || ::inet_pton(AF_INET, cidr.substr(0, slash).c_str(), &a) != 1)
+        return false;
+    const uint32_t mask = bits == 0 ? 0U : ~0U << (32 - bits);
+    return (ntohl(a.s_addr) & mask) == (ip & mask);
+}
+
+// "8420", "8000:9000", "80,8420" or "any".
+bool ports_cover(const std::string &spec, int port) {
+    if (spec == "any")
+        return true;
+    size_t i = 0;
+    while (i < spec.size()) {
+        size_t e = spec.find(',', i);
+        if (e == std::string::npos)
+            e = spec.size();
+        const std::string part = spec.substr(i, e - i);
+        const size_t colon = part.find(':');
+        const int lo = std::atoi(part.c_str());
+        const int hi = colon == std::string::npos ? lo : std::atoi(part.c_str() + colon + 1);
+        if (port >= lo && port <= hi)
+            return true;
+        i = e + 1;
+    }
+    return false;
+}
+
+Firewall firewall_for(const UfwState &u, const NetIface &on, int port) {
+    // Tailscale accepts its own interface ahead of ufw.
+    if (!u.enabled || on.label == "Tailscale")
+        return Firewall::Open;
+    struct in_addr a = {};
+    if (!u.readable || ::inet_pton(AF_INET, on.ip.c_str(), &a) != 1)
+        return Firewall::Unknown;
+    const uint32_t ip = ntohl(a.s_addr);
+    bool some_devices = false;
+    for (const auto &rule : u.rules) { // ufw: the first match decides
+        std::vector<std::string> f;
+        for (size_t i = 0; i < rule.size();) {
+            const size_t e = std::min(rule.find(' ', i), rule.size());
+            if (e > i)
+                f.push_back(rule.substr(i, e - i));
+            i = e + 1;
+        }
+        // action proto dport dst sport src [dapp sapp] direction
+        if (f.size() < 7 || (f[1] != "tcp" && f[1] != "any") || f[4] != "any" || !ports_cover(f[2], port) ||
+            !cidr_covers(f[3], ip, 32))
+            continue;
+        const std::string &dir = f.size() >= 9 && !starts_with(f[6], "in") && !starts_with(f[6], "out") ? f[8] : f[6];
+        if (dir != "in" && (on.dev.empty() || dir != "in_" + on.dev))
+            continue;
+        const bool allows = starts_with(f[0], "allow") || starts_with(f[0], "limit");
+        if (cidr_covers(f[5], ip, on.prefix))
+            return allows ? Firewall::Open : Firewall::Blocked;
+        some_devices = some_devices || allows;
+    }
+    if (u.default_allow)
+        return Firewall::Open;
+    return some_devices ? Firewall::Unknown : Firewall::Blocked;
 }
 
 struct LinkPeer {
@@ -1025,8 +1132,7 @@ struct ServerState {
     int active_port = kDefaultPort;
     int listen_fd = -1;
 
-    bool ufw_active = false;
-    std::string ufw_hint;
+    UfwState ufw;
 
     std::string token;
     bool paired = false;
@@ -1761,14 +1867,23 @@ int bind_listener(const std::string &ip, int desired_port, int &bound_port, int 
 }
 
 void emit_ready_qr(const ServerState &st) {
+    const std::string port = std::to_string(st.active_port);
+    const std::string allow = "sudo ufw allow " + port + "/tcp";
+    Firewall fw = Firewall::Unknown;
+    for (const auto &iface : st.ifaces)
+        if (iface.ip == st.active_ip)
+            fw = firewall_for(st.ufw, iface, st.active_port);
+    const std::string hint = fw == Firewall::Unknown
+                                 ? "Not loading? The firewall may block port " + port + ". To allow it: " + allow
+                                 : "Not loading? Check that the phone is on the same network.";
     const std::string url = "http://" + st.active_ip + ":" + std::to_string(st.active_port) + "/s/" + st.token;
     const auto qr = flo_phone::encode_qr(url);
 
     std::string j = "{\"event\":\"ready\",\"mode\":\"qr\",\"url\":" + json_quote(url) +
                     ",\"active_ip\":" + json_quote(st.active_ip) +
                     ",\"port\":" + std::to_string(st.active_port) +
-                    ",\"ufw_active\":" + (st.ufw_active ? "true" : "false") +
-                    ",\"ufw_hint\":" + json_quote(st.ufw_hint) +
+                    ",\"ufw_active\":" + (st.ufw.enabled ? "true" : "false") +
+                    ",\"ufw_hint\":" + json_quote(hint) +
                     ",\"send_count\":" + std::to_string(st.files.size()) +
                     ",\"send_bytes\":" + std::to_string(st.total_send_bytes) +
                     ",\"can_receive\":" + (st.can_receive ? "true" : "false") +
@@ -1786,6 +1901,9 @@ void emit_ready_qr(const ServerState &st) {
     }
     j += "]}";
     emit_line(j);
+    if (fw == Firewall::Blocked)
+        emit_notice("warn", "The firewall (ufw) does not allow port " + port + ", so the phone cannot connect. "
+                            "Run this in a terminal:", allow);
 }
 
 int run_session() {
@@ -1910,7 +2028,11 @@ int run_session() {
     if (forced_ip.empty())
         forced_ip = init.str("bind_ip");
     if (!forced_ip.empty()) {
-        st.ifaces.push_back({"Local", forced_ip, 0});
+        NetIface ni;
+        ni.label = "Local";
+        ni.ip = forced_ip;
+        ni.priority = 0;
+        st.ifaces.push_back(std::move(ni));
     } else {
         st.ifaces = discover_interfaces();
     }
@@ -1921,7 +2043,8 @@ int run_session() {
     }
 
     st.active_ip = st.ifaces[0].ip;
-    st.ufw_active = (forced_ip != "127.0.0.1") && detect_ufw_enabled();
+    if (forced_ip != "127.0.0.1" || std::getenv("FLO_PHONE_UFW_DIR"))
+        st.ufw = read_ufw();
 
     // Try binding listener on selected IP:port.
     int bind_err = 0;
@@ -1940,11 +2063,17 @@ int run_session() {
             std::string msg = "Port " + std::to_string(desired_port) + " is in use by Omarchy Link";
             if (!avail_name.empty())
                 msg += " (" + avail_name + " online; file transfer not available yet)";
-            msg += ". Stop Omarchy Link to start a QR web session.";
-            emit_notice("warn", msg);
+            msg += ". Stop it from a terminal, then try again:";
+            emit_notice("warn", msg, "systemctl --user stop omarchy-link");
             emit_closed("Port in use by Omarchy Link");
         } else {
-            emit_notice("error", "Port " + std::to_string(desired_port) + " is already in use by another process.");
+            const std::string port = std::to_string(desired_port);
+            std::string find_it = "lsof -nP -iTCP:" + port + " -sTCP:LISTEN";
+#ifdef __linux__
+            find_it = "ss -ltnp 'sport = :" + port + "'";
+#endif
+            emit_notice("error", "Port " + port + " is in use by another program. Close it, then try again. To see which one:",
+                        find_it);
             emit_closed("Port in use");
         }
         return 1;
@@ -1954,11 +2083,6 @@ int run_session() {
                                  std::strerror(bind_err) + ")");
         emit_closed("Bind failed");
         return 1;
-    }
-
-    if (st.ufw_active) {
-        st.ufw_hint = "ufw firewall active? Allow port " + std::to_string(st.active_port) + ": sudo ufw allow " +
-                      std::to_string(st.active_port) + "/tcp";
     }
 
     // Generate 128-bit CSPRNG token and lock down filesystem via Landlock.

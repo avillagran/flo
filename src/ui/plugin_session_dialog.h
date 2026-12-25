@@ -52,11 +52,15 @@ private:
     PluginSessionDialog() = default;
     static void on_fd(FL_SOCKET fd, void *data);
     static void on_connect_nudge(void *data);
+    void start_session();
     void handle_events();
     void apply_event(const plugins::SessionEvent &ev);
     void request_close();
     bool has_active_transfer() const;
     void update_buttons();
+    bool failed_to_start() const { return ended_ && !ready_; }
+    bool shows_qr() const { return mode_ == "qr" && !failed_to_start(); }
+    std::string hint_text() const;
 
     plugins::PluginInfo plugin_;
     plugins::PluginSessionDecl decl_;
@@ -87,6 +91,9 @@ private:
     std::string connected_peer_;
     std::string notice_level_;
     std::string notice_text_;
+    std::string notice_command_;
+    std::vector<std::string> hint_lines_; // the notice or the nudge, wrapped
+    int hint_y_ = 0;
     std::string received_text_;
     std::vector<TransferRow> transfers_;
     std::vector<HitPill> pills_;
@@ -94,6 +101,8 @@ private:
 
     fo::Button *copy_url_btn_ = nullptr;
     fo::Button *copy_text_btn_ = nullptr;
+    fo::Button *copy_command_btn_ = nullptr;
+    fo::Button *retry_btn_ = nullptr;
     fo::Button *stop_btn_ = nullptr;
 
     int cx_ = 0, cy_ = 0, cw_ = 0, ch_ = 0;

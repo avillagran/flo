@@ -478,3 +478,122 @@ TEST(phone_plugin_detects_omarchy_link_control_sock_on_busy_port) {
     CHECK(notice_text.find("Xiaomi 15") != std::string::npos);
     CHECK_EQ(closed_reason, std::string("Port in use by Omarchy Link"));
 }
+
+namespace {
+
+// Starts a loopback session with the given ufw files and returns its notice
+// (level "" when there was none) and the hint of the ready event.
+struct FirewallAnswer {
+    int port = 0;
+    std::string hint, level, text, command;
+};
+
+FirewallAnswer ask_firewall(const char *bin, const std::string &rules, int port, bool enabled = true,
+                            const std::string &policy = "DROP") {
+    const std::string dir = private_dir("ufw");
+    write_file(path_join(dir, "ufw.conf"), enabled ? "ENABLED=yes\n" : "ENABLED=no\n");
+    write_file(path_join(dir, "default"), "DEFAULT_INPUT_POLICY=\"" + policy + "\"\n");
+    if (rules != "unreadable")
+        write_file(path_join(dir, "user.rules"), "*filter\n" + rules);
+    plugins::PluginSession sess;
+    plugins::SessionStartOptions opts;
+    opts.bind_ip = "127.0.0.1";
+    opts.port = port;
+    opts.extra_env = {"FLO_PHONE_UFW_DIR=" + dir};
+    std::string err;
+    FirewallAnswer out;
+    CHECK(sess.start(bin, "transfer", opts, err));
+    plugins::SessionEvent ev;
+    while (sess.wait_event(ev, out.port ? 150 : 3000)) {
+        if (ev.type == plugins::SessionEvent::Type::Ready) {
+            out.port = ev.port;
+            out.hint = ev.ufw_hint;
+        } else if (ev.type == plugins::SessionEvent::Type::Notice) {
+            out.level = ev.level;
+            out.text = ev.text;
+            out.command = ev.command;
+            break;
+        } else if (ev.type == plugins::SessionEvent::Type::Closed) {
+            break;
+        }
+    }
+    sess.stop(1000);
+    return out;
+}
+
+} // namespace
+
+TEST(phone_plugin_says_when_ufw_blocks_the_port) {
+    const char *bin = std::getenv("FLO_PHONE_PLUGIN");
+    CHECK(bin != nullptr && *bin != '\0');
+    if (!bin || !*bin)
+        return;
+    const std::string t = "### tuple ### ";
+
+    // No rule for the port: a warning with the exact command.
+    FirewallAnswer a = ask_firewall(bin, t + "allow tcp 22 0.0.0.0/0 any 0.0.0.0/0 in\n", -1);
+    CHECK(a.port > 0);
+    CHECK_EQ(a.level, std::string("warn"));
+    CHECK_EQ(a.command, "sudo ufw allow " + std::to_string(a.port) + "/tcp");
+
+    // Every rule that lets the local network in keeps it quiet. The port is
+    // not known before the session starts, so the rules name ranges.
+    for (const char *rule : {"allow any 1024:65535 0.0.0.0/0 any 0.0.0.0/0 in\n",
+                             "allow tcp 22,1024:65535 0.0.0.0/0 any 0.0.0.0/0 in comment=61\n",
+                             "limit tcp 1024:65535 127.0.0.1 any 127.0.0.0/8 in\n",
+                             "allow any any 0.0.0.0/0 any 127.0.0.0/24 in\n",
+                             "allow tcp 1024:65535 0.0.0.0/0 any 0.0.0.0/0 Flo - in\n"}) {
+        a = ask_firewall(bin, t + rule, -1);
+        CHECK(a.port > 0);
+        CHECK_EQ(a.level, std::string());
+        CHECK(a.hint.find("ufw") == std::string::npos);
+    }
+
+    // Rules that do not help: UDP, another address, another card, outgoing.
+    for (const char *rule : {"allow udp 1024:65535 0.0.0.0/0 any 0.0.0.0/0 in\n",
+                             "allow tcp 1024:65535 10.0.0.9 any 0.0.0.0/0 in\n",
+                             "allow tcp 1024:65535 0.0.0.0/0 any 0.0.0.0/0 in_eth7\n",
+                             "allow tcp 1024:65535 0.0.0.0/0 any 0.0.0.0/0 out\n"})
+        CHECK_EQ(ask_firewall(bin, t + rule, -1).level, std::string("warn"));
+
+    // The first match decides.
+    CHECK_EQ(ask_firewall(bin, t + "deny tcp any 0.0.0.0/0 any 0.0.0.0/0 in\n" + t +
+                                   "allow tcp any 0.0.0.0/0 any 0.0.0.0/0 in\n", -1).level,
+             std::string("warn"));
+
+    // One phone allowed, or rules that cannot be read: no claim, only a hint.
+    for (const std::string &rules : {t + "allow tcp any 0.0.0.0/0 any 127.0.0.7 in\n", std::string("unreadable")}) {
+        a = ask_firewall(bin, rules, -1);
+        CHECK_EQ(a.level, std::string());
+        CHECK(a.hint.find("sudo ufw allow " + std::to_string(a.port) + "/tcp") != std::string::npos);
+    }
+
+    // ufw off, or a policy that lets everything in.
+    CHECK_EQ(ask_firewall(bin, "", -1, false).level, std::string());
+    CHECK_EQ(ask_firewall(bin, "", -1, true, "ACCEPT").level, std::string());
+}
+
+TEST(phone_plugin_keeps_its_port_and_says_when_it_is_busy) {
+    const char *bin = std::getenv("FLO_PHONE_PLUGIN");
+    CHECK(bin != nullptr && *bin != '\0');
+    if (!bin || !*bin)
+        return;
+    const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    struct sockaddr_in sa = {};
+    sa.sin_family = AF_INET;
+    ::inet_pton(AF_INET, "127.0.0.1", &sa.sin_addr);
+    CHECK_EQ(::bind(fd, reinterpret_cast<struct sockaddr *>(&sa), sizeof sa), 0);
+    CHECK_EQ(::listen(fd, 1), 0);
+    socklen_t len = sizeof sa;
+    CHECK_EQ(::getsockname(fd, reinterpret_cast<struct sockaddr *>(&sa), &len), 0);
+    const int port = ntohs(sa.sin_port);
+
+    const FirewallAnswer busy = ask_firewall(bin, "", port, false);
+    CHECK_EQ(busy.port, 0); // never another port
+    CHECK_EQ(busy.level, std::string("error"));
+    CHECK(busy.text.find(std::to_string(port)) != std::string::npos);
+    CHECK(!busy.command.empty());
+
+    ::close(fd);
+    CHECK_EQ(ask_firewall(bin, "", port, false).port, port); // "Try again"
+}

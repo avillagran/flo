@@ -144,6 +144,7 @@ bool parse_session_event(const std::string &line, SessionEvent &out) {
         if (out.level.empty())
             out.level = "info";
         out.text = root["text"].str();
+        out.command = root["command"].str();
         return true;
     }
     if (ev == "closed") {
