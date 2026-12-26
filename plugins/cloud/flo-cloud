@@ -473,15 +473,19 @@ def act_add_sftp(payload: dict) -> dict:
         raise Problem("Type the server as user@host, with :port or /folder after it if needed.")
     password = str(payload.get("password", ""))
     known = Path.home() / ".ssh" / "known_hosts"
-    if not known.exists():
-        raise Problem(f"Connect once with: ssh {m[1] + '@' if m[1] else ''}{m[2]}\n"
+    unknown = Problem(f"Connect once with: ssh {'-p ' + m[3] + ' ' if m[3] else ''}{m[1] + '@' if m[1] else ''}{m[2]}\n"
                       "so that the server's key is known.")
+    if not known.exists():
+        raise unknown
     options = {"type": "sftp", "host": m[2].strip("[]"), "user": m[1] or "", "port": m[3] or "",
                "known_hosts_file": known, "shell_type": "none", "pass": rclonekit.obscure(password) if password else ""}
     if not password and not os.environ.get("SSH_AUTH_SOCK"):
         keys = [Path.home() / ".ssh" / n for n in ("id_ed25519", "id_ecdsa", "id_rsa")]
         options["key_file"] = next((str(k) for k in keys if k.exists()), "")
-    return checked(options, m[2].strip("[]"), m[4] or "")
+    try:
+        return checked(options, m[2].strip("[]"), m[4] or "")
+    except Problem as e:
+        raise unknown if "knownhosts: key is unknown" in str(e) else e
 
 
 def own_remotes() -> list[tuple[str, str]]:

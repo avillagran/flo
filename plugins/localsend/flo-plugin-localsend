@@ -82,11 +82,12 @@ def port_args() -> list[str]:
 
 
 def lines_of(p: subprocess.Popen):
-    """What it prints, a line at a time; its status line ends in \\r."""
+    """What it prints, a line at a time. Its status line ends in \\r, or is
+    erased in place (ESC[1G ESC[2K) with the next line right behind."""
     buf = b""
     while chunk := os.read(p.stdout.fileno(), 4096):
         buf += chunk
-        *whole, buf = re.split(rb"[\r\n]+", buf)
+        *whole, buf = re.split(rb"(?:[\r\n]|\x1b\[1G|\x1b\[2K)+", buf)
         for line in whole:
             yield ANSI.sub("", line.decode("utf-8", "replace")).strip()
     yield ANSI.sub("", buf.decode("utf-8", "replace")).strip()
@@ -129,17 +130,19 @@ def send(job: dict) -> None:
     floplug.progress(f"Waiting for {to} to accept\u2026")
     p = floplug.popen([cli, *port_args(), "send", "--to", to, "--", *paths], stdout=subprocess.PIPE,
                       stderr=subprocess.STDOUT)
-    last, shown = "", 0.0
+    last, answer, shown = "", "", 0.0
     for line in lines_of(p):
         if m := re.search(SIZE + r"\s*/\s*" + SIZE, line):
             sent, total = number(m[1], m[2]), number(m[3], m[4])
             if total > 0 and sent > 0 and time.monotonic() - shown > 0.2:
                 shown = time.monotonic()
                 floplug.progress(f"Sending to {to}\u2026", sent / total)
-        elif line:
+        elif line.startswith(f"S {to}: "):
+            answer = line[len(f"S {to}: "):]  # "Declined": the error after it only says that it failed
+        elif line and not re.match(r"D\s", line):
             last = line
     if p.wait() != 0:
-        why = re.sub(r"^(Error:|[A-Z])\s+", "", last)
+        why = answer or re.sub(r"^(Error:|[A-Z])\s+", "", last)
         if "not discovered" in why:
             why = f"{to} is no longer there."
         elif "eclined" in why or "ejected" in why:

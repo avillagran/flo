@@ -128,6 +128,13 @@ if to.startswith("flo-discover-"):
     sys.exit("Error: not discovered")
 if to == "Rude":
     sys.exit("Error: Transfer declined")
+if to == "NODE test":  # word for word what 1.19 prints
+    bar = "\\x1b[38;5;13mS\\x1b[39m NODE test [------] 0 B / 14 B [0 B/s] [ETA: --]"
+    sys.stdout.write('Discovering destination alias "NODE test"...\\r\\n'
+                     "\\x1b[38;5;14mD\\x1b[39m NODE test (fe80::e038%3)\\r\\n" + bar +
+                     "\\x1b[1G\\x1b[2K\\x1b[38;5;13mS\\x1b[39m NODE test: Declined\\r\\n" + bar + "\\x1b[1G\\x1b[2K")
+    sys.stdout.flush()
+    sys.exit("Error: Transfer failed")
 if to == "Slow":
     print("  1.0 MiB / 4.0 MiB\\r", end="", flush=True)
     time.sleep(30)
@@ -144,6 +151,7 @@ print("S  Done")
     assert last["message"] == "Sent to Pixel 9" and 0.25 in [e.get("fraction") for e in events], events
     assert b.calls("localsend-cli")[-1][-2:] == ["--", str(f)]
     has(b.fails("localsend", "send", paths=[f], target="Rude"), "Rude declined")
+    has(b.fails("localsend", "send", paths=[f], target="NODE test"), "NODE test declined")
     # Cancelled: it ends at once and takes localsend-cli with it.
     p = b.start("localsend", "send", paths=[f], target="Slow")
     while "fraction" not in json.loads(p.stdout.readline()):

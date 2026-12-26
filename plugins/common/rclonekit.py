@@ -174,7 +174,11 @@ def reason(*texts: str) -> str:
         return "The server can't be reached. Check the connection and the address."
     if "invalid_grant" in low or "token expired" in low or "couldn't fetch token" in low:
         return "The sign-in has expired: sign out and add the account again."
-    return line
+    if "ssh: unable to authenticate" in low:
+        return "The server didn't accept that user, password or key."
+    if "knownhosts: key mismatch" in low:
+        return "The server's key isn't the one it had before. If that is expected, connect once with ssh and accept it."
+    return re.sub(r'^": NewFs:\s*', "", line)
 
 
 def obscure(password: str) -> str:

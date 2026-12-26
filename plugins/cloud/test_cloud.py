@@ -344,6 +344,7 @@ def test_other_clouds():
         settle("remotes")
     assert act("remotes", "sign-out", remote="my nas")["ok"] and "my nas" in own.read_text()
     assert "Type the server" in act("remotes", "add-sftp", server="-oProxyCommand=x")["error"]
+    assert "ssh -p 2222 ana@nas.test\n" in act("remotes", "add-sftp", server="ana@nas.test:2222")["error"]
 
 
 def test_icloud():
