@@ -1372,6 +1372,9 @@ def run_sync_locked(rclone_bin: str, rule: dict, by_user: bool) -> tuple[bool, s
     if mode == "upload" and "max-delete" in r.stderr:
         return fail(f"Paused after {MAX_UPLOAD_DELETES} deletions in Drive (they are in its trash). "
                     "Sync now deletes the rest.", paused=True)
+    # bisync names its own files after both folders, in a single name.
+    if mode == "bisync" and "file name too long" in r.stderr:
+        return fail("The paths of these two folders are too long to sync both ways: use folders with shorter paths")
     return fail((r.stderr.strip() or r.stdout.strip() or f"rclone exited with {r.returncode}").splitlines()[-1])
 
 

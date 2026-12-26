@@ -29,7 +29,7 @@ def run_plugin(args, env, stdin_obj=None):
 
 def test_sync_safety():
     """Syncs never take more than the folder they were given. The real rclone
-    runs when it is installed, on an alias remote inside the sandbox."""
+    runs when it is installed, on a remote inside the sandbox."""
     real = shutil.which("rclone")
     # Left in TMPDIR: the test deletes no trees.
     root = Path(tempfile.mkdtemp(prefix="flo-gdrive-")).resolve()
@@ -38,7 +38,9 @@ def test_sync_safety():
         d.mkdir()
     log = root / "rclone.log"
     remote_conf = root / "remote.conf"
-    remote_conf.write_text(f"[flo-gdrive]\ntype = alias\nremote = {drive}\n")
+    # Not an alias: bisync would name its files after this folder's whole path,
+    # and with a long TMPDIR that name is too long.
+    remote_conf.write_text(f'[flo-gdrive]\ntype = combine\nupstreams = "d={drive}"\n')
     shim = fake_bin / "rclone"
     shim.write_text(f"""#!/usr/bin/env python3
 import os, sys
@@ -69,7 +71,7 @@ print("rclone v1.76.0")
         return res
 
     def add(folder, mode):
-        return action("add_sync", {"local_path": str(folder), "remote_path": "", "mode": mode, "interval": "manual"})
+        return action("add_sync", {"local_path": str(folder), "remote_path": "d", "mode": mode, "interval": "manual"})
 
     def rule_id():
         return json.loads(state.read_text())["syncs"][-1]["id"]
@@ -147,6 +149,12 @@ print("rclone v1.76.0")
         both.mkdir()
         assert not action("sync_now", {"sync_id": both_id})["ok"]
         assert (drive / "a.txt").exists() and (drive / "new.txt").exists()
+        deep = home / ("x" * 120) / ("y" * 120)
+        assert add(deep, "bisync")["ok"]
+        (deep / "deep.txt").write_text("deep")
+        res = action("sync_now", {"sync_id": rule_id()})
+        assert not res["ok"] and "too long" in res["error"], res
+        assert not (drive / "deep.txt").exists()
 
     # Signing out waits for files that aren't uploaded yet.
     meta = home / ".cache/rclone/vfsMeta/flo-gdrive/folder"
