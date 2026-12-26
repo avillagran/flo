@@ -1,5 +1,5 @@
-cmake_minimum_required(VERSION 3.16)
-project(flo VERSION 0.0.6 LANGUAGES C CXX)
+cmake_minimum_required(VERSION 3.19)
+project(flo VERSION 0.0.7 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -98,6 +98,8 @@ file(READ packaging/omarchy-icons/papercraft/flo.svg.tpl FLO_TPL_PAPERCRAFT)
 file(READ packaging/omarchy-icons/arcade/flo.svg.tpl FLO_TPL_ARCADE)
 configure_file(src/core/omarchy_icons_data.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/omarchy_icons_data.cpp @ONLY)
 
+include(cmake/plugin_catalog.cmake)
+
 add_library(flo-core STATIC
   src/core/clipboard.cpp
   src/core/default_apps.cpp
@@ -119,6 +121,7 @@ add_library(flo-core STATIC
   src/core/network.cpp
   src/core/places.cpp
   src/core/plugin_session.cpp
+  src/core/plugin_tools.cpp
   src/core/plugins.cpp
   src/core/portal_common.cpp
   src/core/rail_order.cpp
@@ -146,7 +149,7 @@ add_library(flo-core STATIC
   src/core/xdg.cpp
   ${FLO_PLATFORM_CORE_SOURCES}
 )
-target_include_directories(flo-core PUBLIC src)
+target_include_directories(flo-core PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(flo-core PUBLIC PkgConfig::GIO Threads::Threads)
 flo_configure_product_target(flo-core)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")

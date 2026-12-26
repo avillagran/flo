@@ -294,49 +294,101 @@ void MainWindow::add_plugin_pages(std::vector<SettingPage> &pages) {
     Settings &s = App::get().settings();
     SettingPage list{"plugins", fo::tr("Plugins"), "layers", {}, {}};
     std::vector<SettingPage> own;
-    const char *downloaded = fo::tr("Downloaded when you turn them on");
+    const auto section = [](const std::string &group) {
+        return group == "cloud"    ? fo::tr("Cloud drives")
+               : group == "share"  ? fo::tr("Share")
+               : group == "device" ? fo::tr("Devices and servers")
+               : group == "tool"   ? fo::tr("File tools")
+                                   : fo::tr("Others");
+    };
+    // What Flo speaks with on its own when the app is on this computer, until
+    // the plugin of the same name takes its place.
+    struct Uses {
+        const char *id, *program, *detail;
+    };
+    const Uses uses[] = {
+        {"localsend", "localsend", fo::tr("Share with nearby devices from the Share menu.")},
+        {"tailscale", "tailscale", fo::tr("Your tailnet's machines in the sidebar, and Taildrop in the Share menu.")},
+    };
+    // What a plugin says, translated when it is one of its fixed sentences;
+    // the command that installs something stays as it is.
+    const auto words = [](const std::string &s) {
+        const std::string with = "Install it with: ";
+        const auto at = s.find(with);
+        const std::string first = at == std::string::npos ? s : s.substr(0, at > 0 ? at - 1 : 0);
+        std::string out = first.empty() ? first : std::string(fo::tr(first.c_str()));
+        if (at != std::string::npos)
+            out += (out.empty() ? "" : " ") + fo::i18n::arg(fo::tr("Install it with: %1"), s.substr(at + with.size()));
+        return out;
+    };
+    const auto open_place = [this](const std::string &path) {
+        SettingsSheet::close_open();
+        if (path.find("://") != std::string::npos)
+            active_pane()->open_uri(path);
+        else
+            active_pane()->navigate(path);
+    };
+    for (const char *group : {"cloud", "share", "device", "tool", ""})
     for (const auto &info : pc.list()) {
+        const std::string known = info.group == "cloud" || info.group == "share" || info.group == "device" ||
+                                          info.group == "tool"
+                                      ? info.group
+                                      : std::string();
+        if (known != group)
+            continue;
         const std::string id = info.id, busy = pc.busy(id), error = pc.error(id);
         const plugins::PluginStatus *st = info.enabled ? pc.status(id) : nullptr;
-        const bool on = info.installed && info.enabled;
-        SettingRow r = switch_row(("plugin-" + id).c_str(), downloaded, info.name, info.description, on,
-                                  [this, id](int to) { App::get().plugins().set_on(this, id, to != 0); });
+        const Uses *own_way = nullptr;
+        for (const Uses &u : uses)
+            if (!info.installed && id == u.id && !xdg::find_program(u.program).empty())
+                own_way = &u;
+        const bool on = own_way ? s.plugin_on(id) : info.installed && info.enabled;
+        const std::string about = words(info.description), name = words(info.name);
+        SettingRow r = switch_row(("plugin-" + id).c_str(), section(known), name,
+                                  own_way ? std::string(own_way->detail) : about, on, [this, id, own = own_way != nullptr](int to) {
+                                      if (own)
+                                          App::get().set_plugin_on(id, to != 0);
+                                      else
+                                          App::get().plugins().set_on(this, id, to != 0);
+                                  });
         r.icon = info.icon.empty() ? "layers" : info.icon;
         r.words = "plugin " + id;
-        r.switch_only = !info.installed;
+        r.switch_only = !info.installed && !own_way;
         if (!busy.empty()) {
             r.busy = true;
             r.detail = busy;
         } else if (!error.empty()) {
             r.problem = true;
-            r.detail = error;
+            r.detail = words(error);
         } else if (st && !st->dependency_missing.empty()) {
             r.problem = true;
-            r.detail = st->dependency_missing;
+            r.detail = words(st->dependency_missing);
         } else if (st && !st->ok && !st->error.empty()) {
             r.problem = true;
-            r.detail = st->error;
+            r.detail = words(st->error);
         } else if (st && !st->summary.empty()) {
-            r.detail = st->summary;
+            r.detail = words(st->summary);
         }
 
-        if (info.installed) {
-            SettingPage p{kPluginPage + id, info.name, r.icon, "plugins", {}};
+        if (info.installed || own_way) {
+            SettingPage p{kPluginPage + id, name, r.icon, "plugins", {}};
             SettingRow head = r;
             head.id = "on";
             head.group.clear();
-            head.label = fo::i18n::arg(fo::tr("Use %1"), info.name);
+            head.label = fo::i18n::arg(fo::tr("Use %1"), name);
             head.icon.clear();
             p.rows.push_back(head);
             const bool idle = busy.empty();
+            if (!idle && pc.cancellable(id)) {
+                SettingRow stop = row("cancel", "", fo::tr("Cancel"), busy);
+                stop.act = [id] { App::get().plugins().cancel(id); };
+                p.rows.push_back(stop);
+            }
             if (st) {
                 for (const auto &m : st->mounts) {
                     SettingRow mr = row(("mount-" + m.id).c_str(), fo::tr("Connected"), m.label, tilde(m.path));
                     mr.icon = m.icon.empty() ? "server" : m.icon;
-                    mr.pills.push_back({fo::tr("Open"), [this, path = m.path] {
-                                            SettingsSheet::close_open();
-                                            active_pane()->navigate(path);
-                                        }});
+                    mr.pills.push_back({fo::tr("Open"), [open_place, path = m.path] { open_place(path); }});
                     if (!m.disconnect_action.empty()) {
                         plugins::PluginAction off;
                         off.id = m.disconnect_action;
@@ -349,51 +401,42 @@ void MainWindow::add_plugin_pages(std::vector<SettingPage> &pages) {
                 }
                 int n = 0;
                 for (const auto &it : st->items) {
-                    SettingRow ir = row(("item-" + std::to_string(n++)).c_str(), fo::tr("Set up"), it.title, it.detail);
+                    SettingRow ir = row(("item-" + std::to_string(n++)).c_str(), fo::tr("Set up"), words(it.title),
+                                        words(it.detail));
                     ir.icon = it.icon.empty() ? "refresh" : it.icon;
-                    ir.text = it.actions.empty();
+                    ir.text = it.actions.empty() && it.open_path.empty();
+                    if (!it.open_path.empty())
+                        ir.pills.push_back({fo::tr("Open"), [open_place, path = it.open_path] { open_place(path); }});
                     for (const auto &a : it.actions)
-                        ir.pills.push_back({a.label, [this, id, a] { App::get().plugins().run(this, id, a); }, a.danger,
-                                            idle});
+                        ir.pills.push_back({words(a.label), [this, id, a] { App::get().plugins().run(this, id, a); },
+                                            a.danger, idle});
                     p.rows.push_back(ir);
                 }
                 for (const auto &a : st->actions) {
-                    SettingRow ar = row(("action-" + a.id).c_str(), fo::tr("Actions"), a.label);
+                    SettingRow ar = row(("action-" + a.id).c_str(), fo::tr("Actions"), words(a.label));
                     ar.enabled = idle;
                     ar.act = [this, id, a] { App::get().plugins().run(this, id, a); };
                     p.rows.push_back(ar);
                 }
             }
-            SettingRow gone = row("remove", fo::tr("Installed"),
-                                  info.version.empty() ? info.name : info.name + " " + info.version, info.description);
-            gone.pills = {{fo::tr("Remove"), [this, id] { App::get().plugins().remove(this, id); }, true, idle}};
-            p.rows.push_back(gone);
+            if (info.installed) {
+                SettingRow gone = row("remove", fo::tr("Installed"),
+                                      info.version.empty() ? name : name + " " + info.version, about);
+                if (info.outdated())
+                    gone.pills.push_back({fo::tr("Update"), [this, id] { App::get().plugins().update(this, id); },
+                                          false, idle});
+                gone.pills.push_back({fo::tr("Remove"), [this, id] { App::get().plugins().remove(this, id); }, true,
+                                      idle});
+                p.rows.push_back(gone);
+            } else {
+                SettingRow get = row("install", fo::tr("Plugin"), fo::i18n::arg(fo::tr("Download the %1 plugin"), name), about);
+                get.enabled = idle;
+                get.act = [this, id] { App::get().plugins().install(this, id); };
+                p.rows.push_back(get);
+            }
             own.push_back(std::move(p));
             r.open = kPluginPage + id;
         }
-        list.rows.push_back(std::move(r));
-    }
-
-    // What Flo speaks with on its own when the app is on this computer.
-    struct Uses {
-        const char *id, *name, *program, *icon, *detail;
-    };
-    const Uses uses[] = {
-        {"localsend", "LocalSend", "localsend", "smartphone", fo::tr("Share with nearby devices from the Share menu.")},
-        {"tailscale", "Tailscale", "tailscale", "tailnet",
-         fo::tr("Your tailnet's machines in the sidebar, and Taildrop in the Share menu.")},
-        {"dropbox", "Dropbox", "dropbox", "cloud", fo::tr("Copy a Dropbox link from the Share menu.")},
-    };
-    for (const Uses &u : uses) {
-        const std::string id = u.id;
-        const bool here = !xdg::find_program(u.program).empty() ||
-                          (id == "dropbox" && !xdg::find_program("dropbox-cli").empty());
-        SettingRow r = switch_row(u.id, fo::tr("Apps on this computer"), u.name,
-                                  here ? std::string(u.detail) : fo::i18n::arg(fo::tr("%1 is not installed."), u.name),
-                                  here && s.plugin_on(id), [id](int on) { App::get().set_plugin_on(id, on != 0); });
-        r.enabled = here;
-        r.icon = u.icon;
-        r.words = "plugin share";
         list.rows.push_back(std::move(r));
     }
     pages.push_back(std::move(list));

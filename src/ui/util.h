@@ -8,6 +8,7 @@
 #include "fltk-omarchy/theme.h"
 
 #include <functional>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -29,6 +30,9 @@ struct FolderModel {
     // Folder tiles' picture peeks, by the folder's absolute path (filled
     // with the item counts; names inside are relative to that folder).
     std::unordered_map<std::string, std::vector<Entry>> peeks;
+    // A plugin's marks, by name: "modified", "added", "new", "conflict",
+    // "ignored" (core/plugin_tools.h).
+    std::map<std::string, std::string> emblems;
 
     std::string path(int i) const;
     int index_of_name(const std::string &name) const; // the entry's own name

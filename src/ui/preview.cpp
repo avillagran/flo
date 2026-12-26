@@ -12,6 +12,7 @@
 // path per line: Flo writes the item selected, the preview writes the item
 // it steps to, and each side follows the other.
 
+#include "core/plugin_tools.h"
 #include "core/entry.h"
 #include "core/event_queue.h"
 #include "core/fsutil.h"
@@ -330,6 +331,9 @@ public:
                 stage_->hide();
                 text_->show();
             }
+        } else if (plugins::has_preview(path)) {
+            note = fo::tr("Making a preview\xE2\x80\xA6");
+            load_plugin_text();
         } else {
             note = fo::tr("Making a preview\xE2\x80\xA6");
             load_picture();
@@ -337,6 +341,26 @@ public:
         stage_->set_entry(e, note);
         dims_ = e.kind == Kind::Image ? image_dimensions(path) : std::string();
         redraw();
+    }
+
+    // A kind only a plugin reads (.torrent): its text, or the usual picture.
+    void load_plugin_text() {
+        const uint64_t gen = generation_;
+        auto text = std::make_shared<std::string>();
+        fo::tasks::run([text, path = path_] { *text = plugins::preview_text(path); },
+                       [self = this, text, gen] {
+                           if (gen != self->generation_)
+                               return;
+                           if (text->empty()) {
+                               self->load_picture();
+                               return;
+                           }
+                           self->buffer_.text(text->c_str());
+                           self->text_->scroll(0, 0);
+                           self->stage_->hide();
+                           self->text_->show();
+                           self->redraw();
+                       });
     }
 
     void load_picture() {

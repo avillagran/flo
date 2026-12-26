@@ -9,6 +9,7 @@
 #include "core/entry.h"
 #include "core/event_queue.h"
 #include "core/fileops.h"
+#include "core/plugin_tools.h"
 #include "core/lister.h"
 #include "core/mounter.h"
 #include "core/process.h"
@@ -94,6 +95,9 @@ public:
     bool go_typed(const std::string &text);
     std::string typed_path() const;
     void open_index(int i);
+    // What the plugins that are on offer for `paths` (none: this folder), in
+    // the Share menu or the others.
+    std::vector<fo::MenuItem> plugin_items(const std::vector<std::string> &paths, bool share);
     void open_path(const std::string &path);
     void show_item(const std::string &path); // its folder, selected
     void open_peer(const std::string &host);
@@ -277,6 +281,24 @@ private:
     // (never after the pane is gone).
     void run_tool(const std::vector<std::string> &argv, const std::string &busy, int timeout_ms,
                   std::function<void(const ProcessResult &)> done);
+
+    // Plugins' tools (pane_tools.cpp): one job at a time in each pane.
+    struct ToolJob {
+        CancelToken cancel;
+        std::string text;
+        double fraction = -1;
+    };
+    std::shared_ptr<ToolJob> job_;
+    void start_tool(const plugins::InstalledTool &t, const std::vector<std::string> &paths, const std::string &target);
+    void pick_target(const plugins::InstalledTool &t, const std::vector<std::string> &paths);
+    void run_tool_job(const plugins::InstalledTool &t, const std::vector<std::string> &paths,
+                      const std::string &target, const std::string &fields);
+    std::shared_ptr<ToolJob> begin_job(const std::string &text);
+    void end_job();
+    void cancel_job();
+    void job_done(const plugins::JobResult &r, const std::string &where);
+    void read_emblems();
+    bool emblems_busy_ = false, emblems_again_ = false;
 
     MainWindow *win_;
     FileView *grid_ = nullptr; // groups, list, grid

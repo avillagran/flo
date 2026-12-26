@@ -199,6 +199,7 @@ private:
     bool gvfs_checking_ = false, gvfs_failed_ = false;
     bool plugin_refreshing_ = false;
     unsigned network_ticks_ = 0;
+    std::string mountinfo_; // when the plugins were last asked for mounts
     int network_jobs_ = 0;
     UpdateBannerState update_state_;
     bool update_checking_ = false;

@@ -358,6 +358,21 @@ void FileView::draw_item(int i, int x, int y, int w, int h, const ItemState &s) 
     }
 }
 
+void FileView::draw_emblem(const Entry &e, int x, int y, fo::Rgb around) {
+    if (model_->emblems.empty())
+        return;
+    const auto it = model_->emblems.find(e.name);
+    if (it == model_->emblems.end())
+        return;
+    const fo::Theme &t = fo::theme();
+    const std::string &m = it->second;
+    if (m == "ok" || m == "ignored")
+        return;
+    const fo::Rgb c = m == "conflict" ? t.red() : m == "added" || m == "new" ? t.green() : t.yellow();
+    fo::paint::round_fill(x - 6, y - 6, 12, 12, 6, around);
+    fo::paint::round_fill(x - 4, y - 4, 8, 8, 4, c);
+}
+
 // Files' extension badge, or the row's thumbnail.
 void FileView::draw_badge(const Entry &e, const std::string &path, int x, int y, int size, fo::Rgb matte) {
     const fo::Theme &t = fo::theme();
@@ -399,6 +414,7 @@ void FileView::draw_card_item(int i, int X, int Y, int W, int H, const ItemState
     if (s.current)
         fo::paint::fill(X + 4, Y + 8, 2, std::max(0, H - 16), t.accent());
     fo::icon::draw("folder", X + 12, Y + 22, 25, t.blue());
+    draw_emblem(e, X + 36, Y + 45, fill);
     fl_push_clip(X + 1, Y + 1, W - 2, H - 2);
     fo::text::draw(display_name(e), X + 54, Y + 10, W - 64, 24, t.bright_foreground(), fo::text::REGULAR, 13);
     fo::text::draw(folder_summary(e, path), X + 54, Y + 34, W - 64, 18, t.dim(), fo::text::REGULAR, 11);
@@ -461,6 +477,7 @@ void FileView::draw_tile_item(int i, int X, int Y, int W, int H, const ItemState
             }
         }
     }
+    draw_emblem(e, X + W - 14, Y + 14, s.selected || s.drop_target ? t.selection() : t.background());
 }
 
 void FileView::draw_row_item(int i, int X, int Y, int W, int H, const ItemState &s) {
@@ -485,8 +502,10 @@ void FileView::draw_row_item(int i, int X, int Y, int W, int H, const ItemState 
     if (dual) {
         fo::icon::draw(e.is_dir ? "folder" : kind_icon(e), X + 8, Y + (H - 14) / 2, 14,
                        e.is_dir ? t.blue() : t.dim());
+        draw_emblem(e, X + 21, Y + H / 2 + 6, fill);
     } else {
         draw_badge(e, path, X + 6, Y + 3, 32, fill);
+        draw_emblem(e, X + 35, Y + 32, fill);
         // Files: a yellow star over the icon's corner marks a starred item.
         if (App::get().starred().contains(path))
             fo::icon::draw("star", X + 28, Y + 3, 10, t.yellow());
@@ -546,6 +565,8 @@ void FileView::draw_column_item(int i, int X, int Y, int W, int H, const ItemSta
     else if (s.hover > 0)
         fo::paint::round_fill(X, Y, W, H, rounded(7), fo::mix(t.background(), t.card(), s.hover));
     fo::icon::draw(e.is_dir ? "folder" : "file", X + 8, Y + (H - 14) / 2, 14, e.is_dir ? t.blue() : t.dim());
+    draw_emblem(e, X + 21, Y + H / 2 + 6,
+                s.selected || s.drop_target ? t.selection() : on_trail ? t.card() : t.background());
     int right = X + W - 8;
     if (e.is_dir) {
         fo::text::draw("\xE2\x80\xBA", right - 8, Y, 8, H, t.dim(), fo::text::REGULAR, 12, FL_ALIGN_CENTER,

@@ -83,6 +83,9 @@ private:
     void draw_tile_item(int i, int x, int y, int w, int h, const ItemState &s);
     void draw_row_item(int i, int x, int y, int w, int h, const ItemState &s);
     void draw_column_item(int i, int x, int y, int w, int h, const ItemState &s);
+    // A plugin's mark on an item (Git: changed, new, in conflict): a dot
+    // centred at (x, y).
+    void draw_emblem(const Entry &e, int x, int y, fo::Rgb around);
     void draw_badge(const Entry &e, const std::string &path, int x, int y, int size, fo::Rgb matte);
     static void spin(void *data);
     bool show_loading() const;

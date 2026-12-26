@@ -33,6 +33,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <thread>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
@@ -284,11 +285,20 @@ void App::network_tick(void *data) {
     auto *app = static_cast<App *>(data);
     if (app->windows_.empty()) {
         app->polling_ = false;
+        app->network_ticks_ = 0;
         return;
     }
     app->refresh_integrations();
     app->refresh_shares();
-    app->refresh_plugin_mounts();
+    // Asking the plugins starts one process for each: only when the mounts
+    // changed, and every five minutes for what isn't a mount.
+    std::string mounts;
+    for (const auto &m : read_mountinfo())
+        mounts += m.root_path + '\n';
+    if (mounts != app->mountinfo_ || app->network_ticks_ % 20 == 0) {
+        app->mountinfo_ = std::move(mounts);
+        app->refresh_plugin_mounts();
+    }
     if (app->network_ticks_++ % 4 == 0) // when a window opens, then every minute
         app->check_gvfs_fuse();
     Fl::add_timeout(15.0, network_tick, app);
@@ -653,6 +663,30 @@ int App::run(const std::string &folder, const std::string &select, bool restore)
             }, this);
         }
     }
+
+    // Plugins follow this Flo's version, then what was connected when the
+    // computer was turned off is connected again. Never in a test session.
+    if (!std::getenv("FLO_TEST_RUN"))
+        Fl::add_timeout(3.0, [](void *d) {
+            auto *app = static_cast<App *>(d);
+            if (!plugins::has_installed_plugins())
+                return;
+            const bool update = app->settings_.auto_updates && !std::getenv("FLO_NO_UPDATE_CHECK");
+            auto poster = app->queue().poster();
+            std::thread([app, poster, update] {
+                plugins::resume_plugins();
+                const int changed = update ? plugins::update_plugins() : 0;
+                if (changed)
+                    plugins::resume_plugins(); // the new ones may do more
+                poster.post([app, changed] {
+                    if (changed) {
+                        plugins::forget_active_plugins();
+                        app->plugins().reload();
+                    }
+                    app->refresh_plugin_mounts();
+                });
+            }).detach();
+        }, this);
 
     // Single instance and "Show in folder" from other apps.
     DBusHandlers h;

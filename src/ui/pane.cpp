@@ -100,6 +100,8 @@ Pane::Pane(MainWindow *win, int x, int y, int w, int h, const std::string &folde
     cancel_->on_click([this] {
         if (ops_ && progress_on_)
             ops_->cancel(progress_.op);
+        else
+            cancel_job();
     });
     empty_trash_->on_click([this] { empty_trash(); });
     pause_->on_click([this] {
@@ -185,6 +187,8 @@ void Pane::relabel() {
 }
 
 Pane::~Pane() {
+    if (job_)
+        job_->cancel.cancel(); // its thread ends the plugin
     Fl::remove_timeout(spin_banner, this);
     Fl::remove_timeout(tick_card, this);
     remember_listing();
@@ -466,6 +470,7 @@ void Pane::navigate(const std::string &path, const std::string &select, bool his
     model_.base = p;
     model_.entries.clear();
     model_.peeks.clear();
+    model_.emblems.clear();
     model_.error.clear();
     model_.loading = true;
     model_.remote = !is_virtual_folder(p) && network_location(p);
@@ -745,6 +750,7 @@ void Pane::landed(ListingPtr l, bool keep) {
             watch();
         count_folders();
         request_sizes();
+        read_emblems();
         App::get().trim_soon();
     }
     if (view_ == View::Columns && !dual_)
@@ -1587,11 +1593,17 @@ std::vector<fo::MenuItem> Pane::share_menu(const std::vector<std::string> &paths
     const PlacesData &pd = App::get().places();
     const std::string dropbox = xdg::home() + "/Dropbox/";
     const Settings &on = App::get().settings();
+    // The plugin of the same name, once installed, takes the place of what
+    // Flo does by itself with the app.
+    auto by_plugin = [](const char *id) {
+        const auto &all = plugins::active_plugins();
+        return std::any_of(all.begin(), all.end(), [id](const plugins::PluginInfo &p) { return p.id == id; });
+    };
     if (on.plugin_on("dropbox") && target.compare(0, dropbox.size(), dropbox) == 0 && !pd.dropbox.empty() && pd.dropbox != "stopped")
         share.push_back(MenuItem(fo::tr("Dropbox Link"), "", [this, target] { dropbox_link(target); }));
-    if (on.plugin_on("localsend") && !xdg::find_program("localsend").empty())
+    if (on.plugin_on("localsend") && !by_plugin("localsend") && !xdg::find_program("localsend").empty())
         share.push_back(MenuItem(fo::tr("LocalSend\xE2\x80\xA6"), "", [this, paths] { share_localsend(paths); }));
-    if (on.plugin_on("tailscale") && !pd.peers.empty()) {
+    if (on.plugin_on("tailscale") && !by_plugin("tailscale") && !pd.peers.empty()) {
         std::vector<MenuItem> sub;
         for (const auto &p : pd.peers) {
             std::string host = p.host.empty() ? p.name : p.host, name = p.name;
@@ -1599,6 +1611,8 @@ std::vector<fo::MenuItem> Pane::share_menu(const std::vector<std::string> &paths
         }
         share.push_back(MenuItem(fo::tr("Taildrop"), "", nullptr, sub));
     }
+    for (auto &item : plugin_items(paths, true))
+        share.push_back(std::move(item));
     for (const auto &s : plugins::installed_sessions()) {
         if (s.session.on != "selection" && s.session.on != "both")
             continue;
@@ -1735,6 +1749,10 @@ void Pane::start_drag() {
 }
 
 bool Pane::escape() {
+    if (job_ && !progress_on_) {
+        cancel_job();
+        return true;
+    }
     FileView *v = files();
     if (v->selection_count() > 1) {
         v->set_current(v->current(), true);
@@ -1780,6 +1798,7 @@ void Pane::set_query(const std::string &q) {
     model_.error.clear();
     model_.loading = true;
     searching_ = true;
+    order_for_view(); // results have no groups: the folder's headings go
     files()->reload(true);
     files()->set_current(-1, true);
     files()->show_folders(true);
@@ -1792,6 +1811,7 @@ void Pane::set_query(const std::string &q) {
         [this](std::vector<Entry> &&batch) {
             for (auto &e : batch)
                 model_.entries.push_back(std::move(e));
+            order_for_view();
             files()->reload(false);
             win_->pane_selected(this); // the status bar counts the matches as they come
         },
@@ -1960,6 +1980,11 @@ std::vector<fo::MenuItem> Pane::menu_for(int index, FolderModel *where, const st
         auto share = share_menu(paths, target);
         if (!share.empty())
             m.push_back(MenuItem(fo::tr("Share"), "", nullptr, share).with_icon("share"));
+    }
+    if (!trash_view) {
+        auto tools = plugin_items(item ? paths : std::vector<std::string>{}, false);
+        if (!tools.empty())
+            m.push_back(MenuItem(fo::tr("Tools"), "", nullptr, tools).with_icon("zap"));
     }
     if (item && !trash_view) {
         bool starred = !paths.empty() && std::all_of(paths.begin(), paths.end(), [](const std::string &p) {
@@ -2580,6 +2605,10 @@ std::string Pane::banner_text(bool &error, bool &progress) const {
             s += " \xC2\xB7 " + path_basename(progress_.current);
         return s;
     }
+    if (job_) {
+        progress = true;
+        return job_->text;
+    }
     if (!busy_.empty())
         return busy_;
     if (searching_)
@@ -2783,6 +2812,14 @@ void Pane::set_tools() {
         if (tools_shown_ & kToolMove)
             add("arrow-right", fo::tr("Move to\xE2\x80\xA6"), function_key(keys, Cmd::MoveFiles),
                 [this] { transfer(true); });
+        if (!(tools_shown_ & kToolRestore))
+            add("share", fo::tr("Share"), "", [this] {
+                auto menu = share_menu(selected_paths(), current_path());
+                if (menu.empty())
+                    menu.push_back(fo::MenuItem(fo::tr("Choose how to share\xE2\x80\xA6"), "",
+                                                [this] { win_->open_plugins(); }).with_icon("layers"));
+                fo::PopupMenu::open_at(win_, Fl::event_x(), Fl::event_y(), menu);
+            });
         row[first].apart = first > 0;
     }
     tools_->tools(std::move(row));
@@ -2853,14 +2890,16 @@ void Pane::draw() {
         int r = t.radius() > 0 ? 7 : 0;
         fo::paint::round_fill(x() + 16, top, w() - 32, bh - 4, r, err ? t.tint(t.red(), 0.16) : t.card());
         int right = x() + w() - 12 - (dismiss_->visible() ? 40 : cancel_->visible() ? 100 : 0);
-        if (prog && progress_.bytes_total > 0) {
-            double f = std::min(1.0, double(progress_.bytes_done) / double(progress_.bytes_total));
+        const bool of_job = prog && !progress_on_ && job_;
+        if (prog && (of_job ? job_->fraction >= 0 : progress_.bytes_total > 0)) {
+            double f = of_job ? job_->fraction
+                              : std::min(1.0, double(progress_.bytes_done) / double(progress_.bytes_total));
             int pw = 120;
             right -= pw + 12;
             fo::paint::fill(right + 6, top + bh / 2 - 2, pw, 4, t.selection());
             fo::paint::fill(right + 6, top + bh / 2 - 2, int(pw * f), 4, t.accent());
         }
-        const bool spin_now = !err && !prog && (!busy_.empty() || searching_);
+        const bool spin_now = !err && (of_job ? job_->fraction < 0 : !prog && (!busy_.empty() || searching_));
         int tx = x() + 32;
         if (spin_now) {
             fo::paint::spinner(x() + 34, top + (bh - 4) / 2, 7, t.accent(), t.card());
@@ -3369,7 +3408,9 @@ std::string Pane::status_text() const {
 void Pane::spin_banner(void *data) {
     auto *p = static_cast<Pane *>(data);
     bool err = false, prog = false;
-    const bool active = !p->banner_text(err, prog).empty() && !err && !prog && (!p->busy_.empty() || p->searching_);
+    const bool active = !p->banner_text(err, prog).empty() && !err &&
+                        (prog ? !p->progress_on_ && p->job_ && p->job_->fraction < 0
+                              : !p->busy_.empty() || p->searching_);
     if (!active || !fo::anim::enabled()) {
         p->banner_spinning_ = false;
         return;

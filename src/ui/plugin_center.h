@@ -8,6 +8,7 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -37,8 +38,19 @@ public:
     // Runs an action, after its form or its question when it has one.
     void run(MainWindow *win, const std::string &id, const plugins::PluginAction &action);
 
-private:
+    // Asks what `form` needs (or just its question) and gives the fields as
+    // a JSON object; nothing when it is cancelled.
+    void ask(MainWindow *win, const plugins::PluginAction &form, std::function<void(const std::string &)> then);
+    // Downloads this Flo's version of an installed plugin.
+    void update(MainWindow *win, const std::string &id);
+    // Ends the action that is running for it.
+    void cancel(const std::string &id);
+    bool cancellable(const std::string &id) const { return running_.count(id) != 0; }
+
+    // Downloads it and switches it on.
     void install(MainWindow *win, const std::string &id);
+
+private:
     void exec(MainWindow *win, const std::string &id, const plugins::PluginAction &action,
               const std::string &payload);
     void start(const std::string &id, const std::string &what);
@@ -46,6 +58,7 @@ private:
     std::vector<plugins::PluginInfo> list_;
     std::map<std::string, plugins::PluginStatus> status_;
     std::map<std::string, std::string> busy_, error_;
+    std::map<std::string, std::shared_ptr<CancelToken>> running_;
     std::map<std::string, unsigned> asked_; // the newest question answers
 };
 

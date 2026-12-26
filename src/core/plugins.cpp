@@ -4,6 +4,7 @@
 #include "core/json.h"
 #include "core/process.h"
 #include "core/trash.h"
+#include "core/updater.h"
 #include "core/xdg.h"
 #include "platform/platform.h"
 
@@ -14,6 +15,7 @@
 #include <cstring>
 #include <dirent.h>
 #include <mutex>
+#include <thread>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -26,19 +28,13 @@ struct CatalogEntry {
     const char *name;
     const char *description;
     const char *icon;
+    const char *group;
     bool arch_specific;
+    bool linux_only;
 };
 
-const CatalogEntry kCatalog[] = {
-    {"phone", "Phone transfer",
-     "Send and receive files with any phone by scanning a QR code (port 8420, no app needed).", "smartphone", true},
-#if !defined(__APPLE__)
-    {"timecapsule", "Apple Time Capsule",
-     "Connect to Apple Time Capsule shares over legacy SMB1/NT1.", "server", true},
-#endif
-    {"gdrive", "Google Drive",
-     "Mount Google Drive and configure automatic folder sync via rclone.", "globe", false},
-};
+// Generated from the plugins' manifests (cmake/plugin_catalog.cmake).
+#include "plugin_catalog.inc"
 
 std::string trim(const std::string &s) {
     std::size_t a = 0, b = s.size();
@@ -65,6 +61,42 @@ bool safe_rel_name(const std::string &rel) {
         return false;
     if (rel.find("..") != std::string::npos)
         return false;
+    return true;
+}
+
+PluginAction parse_action(const json::Value &v);
+
+int json_int(const json::Value &v, int fallback) {
+    return v.type == json::Value::Number && v.number >= 0 && v.number < 1e6 ? int(v.number) : fallback;
+}
+
+bool parse_tool(const json::Value &v, const PluginInfo &plugin, PluginTool &t) {
+    t.id = v["id"].str();
+    t.label = v["label"].str();
+    if (!valid_plugin_id(t.id) || t.label.empty())
+        return false;
+    t.icon = v["icon"].str().empty() ? plugin.icon : v["icon"].str();
+    t.share = v["menu"].str() == "share";
+    if (v["types"].is_array())
+        for (const auto &type : v["types"].array)
+            if (!type.str().empty())
+                t.types.push_back(type.str());
+    if (t.types.empty())
+        t.types.push_back("*");
+    t.min = std::max(1, json_int(v["min"], 1));
+    t.max = json_int(v["max"], 0);
+    t.folder = v["folder"].truthy();
+    t.ancestor = v["ancestor"].str();
+    if (t.ancestor.find('/') != std::string::npos)
+        return false;
+    t.inside_mount = v["inside_mount"].truthy();
+    t.pick = v["pick"].str();
+    if (v["choices"].is_array())
+        for (const auto &c : v["choices"].array)
+            if (!c["id"].str().empty())
+                t.choices.push_back({c["id"].str(), c["label"].str(), {}});
+    t.form = parse_action(v);
+    t.asks = !t.form.fields.empty() || !t.form.message.empty();
     return true;
 }
 
@@ -95,6 +127,20 @@ bool load_manifest_dir(const std::string &dir, PluginInfo &out) {
     out.entry_path = entry_path;
     out.installed = true;
     out.has_mounts = root["mounts"].type == json::Value::Bool ? root["mounts"].boolean : true;
+    out.group = root["group"].str();
+    out.resume = root["resume"].truthy();
+    out.emblems_ancestor = root["emblems"]["ancestor"].str();
+    if (out.emblems_ancestor.find('/') != std::string::npos)
+        out.emblems_ancestor.clear();
+    if (root["preview"].is_array())
+        for (const auto &e : root["preview"].array)
+            out.preview.push_back(e.str());
+    if (root["tools"].is_array())
+        for (const auto &tv : root["tools"].array) {
+            PluginTool t;
+            if (parse_tool(tv, out, t))
+                out.tools.push_back(std::move(t));
+        }
     out.sessions.clear();
     const json::Value &sessions = root["sessions"];
     if (sessions.is_array()) {
@@ -322,11 +368,22 @@ bool valid_plugin_id(const std::string &id) {
 namespace {
 std::mutex off_mutex;
 std::vector<std::string> off_ids;
+unsigned off_turn = 0;
 } // namespace
 
 void set_switched_off(std::vector<std::string> ids) {
     std::lock_guard<std::mutex> lock(off_mutex);
     off_ids = std::move(ids);
+    ++off_turn;
+}
+
+unsigned switched_off_turn() {
+    std::lock_guard<std::mutex> lock(off_mutex);
+    return off_turn;
+}
+
+bool PluginInfo::outdated() const {
+    return official && installed && !version.empty() && updater::compare_versions(version, FLO_VERSION) < 0;
 }
 
 bool switched_off(const std::string &id) {
@@ -385,11 +442,16 @@ bool has_installed_plugins() {
 std::vector<PluginInfo> list_plugins() {
     std::vector<PluginInfo> out;
     for (const auto &c : kCatalog) {
+#if defined(__APPLE__)
+        if (c.linux_only)
+            continue;
+#endif
         PluginInfo p;
         p.id = c.id;
         p.name = c.name;
         p.description = c.description;
         p.icon = c.icon;
+        p.group = c.group;
         p.official = true;
         p.arch_specific = c.arch_specific;
         out.push_back(std::move(p));
@@ -421,7 +483,11 @@ std::vector<PluginInfo> list_plugins() {
                 existing.entry_path = inst.entry_path;
                 existing.installed = true;
                 existing.has_mounts = inst.has_mounts;
+                existing.resume = inst.resume;
+                existing.emblems_ancestor = std::move(inst.emblems_ancestor);
+                existing.preview = std::move(inst.preview);
                 existing.sessions = std::move(inst.sessions);
+                existing.tools = std::move(inst.tools);
                 merged = true;
                 break;
             }
@@ -448,6 +514,11 @@ bool find_plugin(const std::string &id, PluginInfo &out) {
 bool install_plugin(const std::string &id_or_archive, const std::string &version,
                     std::string &error, std::string *installed_id) {
     error.clear();
+    // The plugin made with this Flo; a Flo that was never released takes
+    // the latest one.
+    if (version.empty() && !std::getenv("FLO_PLUGIN_BASE_URL") && valid_plugin_id(id_or_archive) &&
+        install_plugin(id_or_archive, FLO_VERSION, error, installed_id))
+        return true;
     const std::string base = plugins_dir();
     if (!make_dirs(base, 0755)) {
         error = "Could not create plugins directory: " + base;
@@ -615,6 +686,34 @@ bool install_plugin(const std::string &id_or_archive, const std::string &version
     return true;
 }
 
+int update_plugins() {
+    int changed = 0;
+    for (const auto &p : list_plugins()) {
+        std::string error;
+        if (p.outdated() && install_plugin(p.id, FLO_VERSION, error))
+            ++changed;
+    }
+    return changed;
+}
+
+void resume_plugins() {
+    // Side by side: a server that doesn't answer delays no other.
+    std::vector<std::thread> threads;
+    for (const auto &p : list_plugins()) {
+        if (!p.installed || !p.enabled || !p.resume)
+            continue;
+        threads.emplace_back([p] {
+            RunOptions opt;
+            opt.timeout_ms = 60000;
+            opt.cwd = p.install_dir;
+            opt.keep_group = true;
+            run_process({p.entry_path, "resume"}, opt);
+        });
+    }
+    for (auto &t : threads)
+        t.join();
+}
+
 bool remove_plugin(const std::string &id, std::string &error) {
     error.clear();
     if (!valid_plugin_id(id)) {
@@ -748,18 +847,27 @@ std::vector<PluginMount> query_all_mounts() {
     std::vector<PluginMount> out;
     if (!has_installed_plugins())
         return out;
-    for (const auto &p : list_plugins()) {
-        if (!p.installed || !p.enabled || !p.has_mounts)
-            continue;
-        PluginStatus st = query_status(p, 3000, true);
+    std::vector<PluginInfo> ask;
+    for (auto &p : list_plugins())
+        if (p.installed && p.enabled && p.has_mounts)
+            ask.push_back(std::move(p));
+    // Side by side: one that doesn't answer holds up no other.
+    std::vector<PluginStatus> told(ask.size());
+    std::vector<std::thread> threads;
+    for (std::size_t i = 1; i < ask.size(); ++i)
+        threads.emplace_back([&, i] { told[i] = query_status(ask[i], 5000, true); });
+    if (!ask.empty())
+        told[0] = query_status(ask[0], 5000, true);
+    for (auto &t : threads)
+        t.join();
+    for (auto &st : told)
         for (auto &m : st.mounts)
             out.push_back(std::move(m));
-    }
     return out;
 }
 
 ActionResult run_action(const PluginInfo &plugin, const std::string &action_id,
-                        const std::string &payload_json, int timeout_ms) {
+                        const std::string &payload_json, int timeout_ms, const CancelToken *cancel) {
     ActionResult res;
     if (!plugin.installed) {
         res.error = "Plugin is not installed";
@@ -769,10 +877,15 @@ ActionResult run_action(const PluginInfo &plugin, const std::string &action_id,
     opt.timeout_ms = timeout_ms;
     opt.cwd = plugin.install_dir;
     opt.stdin_data = payload_json.empty() ? "{}" : payload_json;
+    opt.cancel = cancel;
     opt.keep_group = true;
     const ProcessResult r = run_process({plugin.entry_path, "action", action_id}, opt);
     if (!r.started) {
         res.error = "Could not start plugin executable";
+        return res;
+    }
+    if (r.cancelled) {
+        res.error = "Cancelled";
         return res;
     }
     if (r.timed_out) {
@@ -785,6 +898,10 @@ ActionResult run_action(const PluginInfo &plugin, const std::string &action_id,
         res.message = root["message"].str();
         res.error = root["error"].str();
         res.open_path = root["open_path"].str();
+        if (res.ok && root["next"].is_object() && !root["next"]["id"].str().empty()) {
+            res.has_next = true;
+            res.next = parse_action(root["next"]);
+        }
         if (!res.ok && res.error.empty())
             res.error = trim(r.err.empty() ? "Action failed" : r.err);
         return res;

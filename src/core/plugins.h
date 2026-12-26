@@ -13,6 +13,8 @@
 //   <entry> cleanup             -> best-effort unmount / timer cleanup before removal
 #pragma once
 
+#include "core/event_queue.h"
+
 #include <string>
 #include <utility>
 #include <vector>
@@ -39,6 +41,25 @@ struct PluginAction {
     bool danger = false;
     int timeout_ms = 60000;
     std::vector<PluginField> fields;
+};
+
+struct PluginChoice {
+    std::string id, label, detail;
+};
+
+// Something a plugin does to files (see core/plugin_tools.h).
+struct PluginTool {
+    std::string id, label, icon;
+    bool share = false;             // in the Share menu; otherwise under Plugins
+    std::vector<std::string> types; // "*", "file", "dir", ".ext", "type/*", "type/sub"
+    int min = 1, max = 0;           // items; 0: no limit
+    bool folder = false;            // also for the open folder, nothing selected
+    std::string ancestor;           // only inside a tree that holds this name
+    bool inside_mount = false;      // only inside the plugin's own mounts
+    std::string pick;               // asks for a target first, saying this meanwhile
+    std::vector<PluginChoice> choices;
+    PluginAction form; // fields, message, submit, danger
+    bool asks = false; // shows `form` first
 };
 
 struct PluginMount {
@@ -97,7 +118,14 @@ struct PluginInfo {
     bool official = false;
     bool arch_specific = true;
     bool has_mounts = true;
+    std::string group;            // "cloud", "share", "device" or "tool"
+    bool resume = false;          // `<entry> resume` when Flo starts
+    std::string emblems_ancestor; // marks items inside such trees
+    std::vector<std::string> preview; // extensions it gives preview text for
     std::vector<PluginSessionDecl> sessions;
+    std::vector<PluginTool> tools;
+    // Official, installed, and older than this Flo.
+    bool outdated() const;
 };
 
 struct InstalledSession {
@@ -110,6 +138,8 @@ struct ActionResult {
     std::string message;
     std::string error;
     std::string open_path;
+    bool has_next = false; // a second step to ask at once (a code, a choice)
+    PluginAction next;
 };
 
 // Base directory: $XDG_DATA_HOME/flo/plugins
@@ -126,6 +156,7 @@ bool valid_plugin_id(const std::string &id);
 // thread may ask.
 void set_switched_off(std::vector<std::string> ids);
 bool switched_off(const std::string &id);
+unsigned switched_off_turn(); // grows with every change
 
 // Tells a plugin it was switched on or off (`<entry> enable|disable`): off
 // disconnects its mounts and stops its timers, on brings them back. Plugins
@@ -142,12 +173,20 @@ std::vector<PluginInfo> list_plugins();
 // Finds one plugin by id (installed or official catalog).
 bool find_plugin(const std::string &id, PluginInfo &out);
 
-// Installs an official plugin by id from GitHub Releases (latest if version
-// is empty), OR installs directly from a local .tar.gz archive path.
+// Installs an official plugin by id from GitHub Releases (this Flo's own
+// release when version is empty, or else the latest), OR installs directly from a local .tar.gz archive path.
 // Overridable via FLO_PLUGIN_REPO (default "avillagran/flo") or
 // FLO_PLUGIN_BASE_URL (for tests / mirrors).
 bool install_plugin(const std::string &id_or_archive, const std::string &version,
                     std::string &error, std::string *installed_id = nullptr);
+
+// Brings official plugins older than this Flo up to it, keeping their setup.
+// Returns how many changed; the ones that could not stay as they were.
+int update_plugins();
+
+// Runs `<entry> resume` for the plugins that ask for it: what was connected
+// when the computer was turned off is connected again. Blocking.
+void resume_plugins();
 
 // Runs best-effort `<entry> cleanup` and removes the plugin directory.
 bool remove_plugin(const std::string &id, std::string &error);
@@ -164,7 +203,8 @@ std::vector<PluginMount> query_all_mounts();
 
 // Runs `<entry> action <action_id>` with `payload_json` written to stdin.
 ActionResult run_action(const PluginInfo &plugin, const std::string &action_id,
-                        const std::string &payload_json, int timeout_ms = 60000);
+                        const std::string &payload_json, int timeout_ms = 60000,
+                        const CancelToken *cancel = nullptr);
 
 // Builds a JSON object combining `base_payload_json` (if valid object) with
 // string and boolean field values.

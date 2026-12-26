@@ -1289,6 +1289,8 @@ std::vector<fo::MenuItem> MainWindow::actions_items() {
                                       [pane](const std::string &) { pane->reload(true); });
         }).with_icon(decl.icon));
     }
+    for (auto &item : p->plugin_items({}, false))
+        tools.push_back(std::move(item));
     // Files' Preferences > Folder, View and Window: what changes this folder
     // or this window only. The settings themselves are in the panel.
     std::vector<MenuItem> view = {
@@ -1940,6 +1942,8 @@ void MainWindow::activate_row(const fo::SidebarRow &r) {
     }
     else if (id.compare(0, 7, "volume:") == 0)
         p->mount_volume(id.substr(7));
+    else if (id.find("://") != std::string::npos)
+        p->open_uri(id); // a server a plugin lists
     else
         p->navigate(id);
 }

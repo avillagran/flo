@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <thread>
 
 namespace flo::ui {
 
@@ -109,7 +110,7 @@ void PluginCenter::set_on(MainWindow *win, const std::string &id, bool on) {
         if (const auto *st = status(id))
             for (const auto &m : st->mounts)
                 MainWindow::leave_folder(m.path);
-    start(id, fo::i18n::arg(on ? fo::tr("Turning on %1\xE2\x80\xA6") : fo::tr("Turning off %1\xE2\x80\xA6"), p->name));
+    start(id, fo::i18n::arg(on ? fo::tr("Turning on %1\xE2\x80\xA6") : fo::tr("Turning off %1\xE2\x80\xA6"), fo::tr(p->name.c_str())));
     auto ok = std::make_shared<bool>(false);
     auto err = std::make_shared<std::string>();
     fo::tasks::run([info = *p, on, ok, err] { *ok = plugins::switch_plugin(info, on, *err); },
@@ -121,7 +122,7 @@ void PluginCenter::set_on(MainWindow *win, const std::string &id, bool on) {
 }
 
 void PluginCenter::install(MainWindow *win, const std::string &id) {
-    const std::string name = find(id)->name;
+    const std::string name = fo::tr(find(id)->name.c_str());
     start(id, fo::i18n::arg(fo::tr("Installing %1\xE2\x80\xA6"), name));
     auto ok = std::make_shared<bool>(false);
     auto err = std::make_shared<std::string>();
@@ -139,7 +140,7 @@ void PluginCenter::remove(MainWindow *win, const std::string &id) {
     const plugins::PluginInfo *p = find(id);
     if (!p || !busy(id).empty())
         return;
-    const std::string name = p->name;
+    const std::string name = fo::tr(p->name.c_str());
     fo::Dialog::confirm(
         win, fo::i18n::arg(fo::tr("Remove %1?"), name),
         fo::tr("Active mounts from this plugin will be disconnected."), fo::tr("Remove"),
@@ -164,56 +165,86 @@ void PluginCenter::remove(MainWindow *win, const std::string &id) {
         true);
 }
 
-void PluginCenter::run(MainWindow *win, const std::string &id, const plugins::PluginAction &act) {
-    if (!busy(id).empty())
-        return;
+void PluginCenter::ask(MainWindow *win, const plugins::PluginAction &act,
+                       std::function<void(const std::string &)> then) {
+    auto say = [](const std::string &s) { return s.empty() ? std::string() : std::string(fo::tr(s.c_str())); };
     if (act.fields.empty()) {
-        if (!act.danger) {
-            exec(win, id, act, act.payload_json);
-            return;
-        }
         fo::Dialog::confirm(
-            win, act.title, act.message, act.submit,
-            [this, win, id, act](bool yes) {
+            win, say(act.title.empty() ? act.label : act.title), say(act.message),
+            act.submit.empty() ? std::string(fo::tr("OK")) : say(act.submit),
+            [then, payload = act.payload_json](bool yes) {
                 if (yes)
-                    exec(win, id, act, act.payload_json);
+                    then(payload);
             },
-            true);
+            act.danger);
         return;
     }
     fo::DialogSpec spec;
-    spec.title = act.title;
-    spec.message = act.message;
+    spec.title = say(act.title.empty() ? act.label : act.title);
+    spec.message = say(act.message);
     spec.danger = act.danger;
-    spec.buttons = {fo::tr("Cancel"), act.submit};
+    spec.buttons = {fo::tr("Cancel"), act.submit.empty() ? std::string(fo::tr("OK")) : say(act.submit)};
     std::string bool_name;
     for (const auto &f : act.fields) {
         if (f.is_bool && spec.check.empty()) {
-            spec.check = f.label;
+            spec.check = say(f.label);
             spec.checked = f.initial_bool;
             bool_name = f.name;
-        } else {
+        } else if (!f.is_bool) {
             fo::DialogField df;
-            df.placeholder = f.label;
+            df.placeholder = say(f.label);
             df.initial = f.initial;
             df.secret = f.secret;
             spec.fields.push_back(std::move(df));
         }
     }
-    fo::Dialog::ask(win, spec, [this, win, id, act, bool_name](const fo::DialogAnswer &ans) {
+    fo::Dialog::ask(win, spec, [act, bool_name, then](const fo::DialogAnswer &ans) {
         if (ans.button != 1)
             return;
         std::vector<std::pair<std::string, std::string>> strs;
         std::vector<std::pair<std::string, bool>> bools;
         std::size_t idx = 0;
         for (const auto &f : act.fields) {
-            if (f.is_bool && f.name == bool_name)
-                bools.emplace_back(f.name, ans.checked);
+            if (f.is_bool)
+                bools.emplace_back(f.name, f.name == bool_name ? ans.checked : f.initial_bool);
             else if (idx < ans.values.size())
                 strs.emplace_back(f.name, ans.values[idx++]);
         }
-        exec(win, id, act, plugins::build_action_payload(act.payload_json, strs, bools));
+        then(plugins::build_action_payload(act.payload_json, strs, bools));
     });
+}
+
+void PluginCenter::run(MainWindow *win, const std::string &id, const plugins::PluginAction &act) {
+    if (!busy(id).empty())
+        return;
+    if (act.fields.empty() && !act.danger) {
+        exec(win, id, act, act.payload_json);
+        return;
+    }
+    ask(win, act, [this, win, id, act](const std::string &payload) { exec(win, id, act, payload); });
+}
+
+void PluginCenter::cancel(const std::string &id) {
+    auto it = running_.find(id);
+    if (it != running_.end())
+        it->second->cancel();
+}
+
+void PluginCenter::update(MainWindow *win, const std::string &id) {
+    const plugins::PluginInfo *p = find(id);
+    if (!p || !p->installed || !busy(id).empty())
+        return;
+    const std::string name = fo::tr(p->name.c_str());
+    start(id, fo::i18n::arg(fo::tr("Updating %1\xE2\x80\xA6"), name));
+    auto ok = std::make_shared<bool>(false);
+    auto err = std::make_shared<std::string>();
+    fo::tasks::run([id, ok, err] { *ok = plugins::install_plugin(id, "", *err); },
+                   [this, win, ok, err, id, name] {
+                       plugins::forget_active_plugins();
+                       if (*ok)
+                           toast(win, fo::i18n::arg(fo::tr("Updated %1"), name));
+                       done(id, *ok ? std::string() : err->empty() ? fo::tr("Plugin action failed") : *err);
+                   });
 }
 
 void PluginCenter::exec(MainWindow *win, const std::string &id, const plugins::PluginAction &act,
@@ -226,10 +257,24 @@ void PluginCenter::exec(MainWindow *win, const std::string &id, const plugins::P
         for (const auto &m : st->mounts)
             if (m.disconnect_action == act.id && m.disconnect_payload == payload)
                 MainWindow::leave_folder(m.path);
-    start(id, act.label + "\xE2\x80\xA6");
+    std::string doing = act.label.empty() ? act.title : act.label;
+    doing = doing.empty() ? std::string() : std::string(fo::tr(doing.c_str()));
+    if (doing.size() < 3 || doing.compare(doing.size() - 3, 3, "\xE2\x80\xA6") != 0)
+        doing += "\xE2\x80\xA6";
+    auto cancel = std::make_shared<CancelToken>();
+    running_[id] = cancel; // before start(): the panel shows Cancel
+    start(id, doing);
     auto res = std::make_shared<plugins::ActionResult>();
-    fo::tasks::run([info = *p, act, payload, res] { *res = plugins::run_action(info, act.id, payload, act.timeout_ms); },
-                   [this, win, id, res] {
+    auto poster = App::get().queue().poster();
+    // Its own thread: signing in waits for a person, sometimes minutes.
+    std::thread([this, info = *p, act, payload, res, cancel, poster, win, id] {
+        *res = plugins::run_action(info, act.id, payload, act.timeout_ms, cancel.get());
+        poster.post([this, win, id, res, cancel] {
+                       running_.erase(id);
+                       if (!res->ok && cancel->cancelled()) {
+                           done(id);
+                           return;
+                       }
                        if (!res->ok) {
                            done(id, res->error.empty() ? fo::tr("Plugin action failed") : res->error);
                            return;
@@ -239,14 +284,20 @@ void PluginCenter::exec(MainWindow *win, const std::string &id, const plugins::P
                        if (!w)
                            return;
                        if (!res->message.empty())
-                           fo::Toast::show(w, res->message, 3);
+                           fo::Toast::show(w, fo::tr(res->message.c_str()), 3);
                        // Only for someone still looking at the panel: the
                        // window doesn't jump under other work.
                        if (!res->open_path.empty() && !SettingsSheet::open_page().empty()) {
                            SettingsSheet::close_open();
-                           w->active_pane()->navigate(res->open_path);
+                           if (res->open_path.find("://") != std::string::npos)
+                               w->active_pane()->open_uri(res->open_path);
+                           else
+                               w->active_pane()->navigate(res->open_path);
+                       } else if (res->has_next) {
+                           run(w, id, res->next);
                        }
-                   });
+        });
+    }).detach();
 }
 
 } // namespace flo::ui

@@ -94,10 +94,13 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "flo-tests must run through tests/run-isolated.sh (ctest does this).\n");
         return 2;
     }
+    // flo-tests [part of a name | N/PARTS]: ctest runs the parts side by side.
     const char *only = argc > 1 ? argv[1] : nullptr;
-    int ran = 0, failed_tests = 0;
+    int ran = 0, failed_tests = 0, part = 0, parts = 0, at = 0;
+    if (only && std::sscanf(only, "%d/%d", &part, &parts) == 2 && parts > 0)
+        only = nullptr;
     for (const auto &c : flo_test::registry()) {
-        if (only && !std::strstr(c.name, only))
+        if ((only && !std::strstr(c.name, only)) || (parts > 0 && at++ % parts != part - 1))
             continue;
         flo_test::g_current = c.name;
         const int before = flo_test::g_failures;
