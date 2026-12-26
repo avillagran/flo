@@ -112,6 +112,8 @@ public:
     // window answers one request with its bottom bar.
     void start_picker(std::shared_ptr<PickerSession> s);
     bool picking() const { return picker_ != nullptr; }
+    // The inspector is on screen (not in the dual view or a narrow window).
+    bool inspector_shown() const;
     const std::shared_ptr<PickerSession> &picker() const { return picker_; }
     bool picker_shows(const Entry &e) const;
     // A file opened in the browser: picked (Open) or named (Save). True

@@ -1222,6 +1222,8 @@ void Pane::selection_changed() {
         columns_->selection_changed();
     if (view_ == View::Space && !dual_)
         space_->redraw(); // marks
+    if (tools_->visible() && wanted_tools() != tools_shown_)
+        set_tools();
     win_->pane_selected(this);
     PreviewClient &pv = App::get().preview();
     if (pv.running() && pv.owner() == this) {
@@ -2629,9 +2631,10 @@ void Pane::place_children() {
     // nothing scrolls as one: they stay.
     const bool one_list = dual_ || (view_ != View::Columns && view_ != View::Space);
     tools_y_ = ty;
-    if (can_create()) {
-        tools_->tools({{"folder-plus", fo::tr("Create folder"),
-                        primary_chord(App::get().settings().shortcuts, Cmd::NewFolder), [this] { new_folder(); }}});
+    // The row stays while a selection could bring tools, so the listing
+    // doesn't jump when it comes and goes.
+    if (can_create() || (!win_->inspector_shown() && model_.count() > 0)) {
+        set_tools();
         if (!one_list)
             tools_off_.jump(0);
         tools_hidden_ = int(std::lround(tools_off_.value()));
@@ -2735,6 +2738,53 @@ void Pane::place_children() {
     if (tools_off_.target() > 0 && !grid_->overflows(vh - tools_hidden_))
         show_tools(true);
     redraw();
+}
+
+unsigned Pane::wanted_tools() const {
+    unsigned t = can_create() ? kToolCreate : 0;
+    if (win_->inspector_shown() || current() < 0 || current() >= model_.count())
+        return t;
+    t |= kToolItem;
+    if (in_trash())
+        return t | kToolRestore;
+    if (!in_recents() && query_.empty())
+        t |= kToolRename; // elsewhere it is renamed from its folder
+    if (!in_recents())
+        t |= kToolMove;
+    return t;
+}
+
+void Pane::set_tools() {
+    tools_shown_ = wanted_tools();
+    const ShortcutProfile keys = App::get().settings().shortcuts;
+    std::vector<ContextBar::Tool> row;
+    auto add = [&row](const char *icon, const std::string &label, const std::string &key, std::function<void()> run) {
+        ContextBar::Tool t;
+        t.icon = icon, t.label = label, t.shortcut = key, t.action = std::move(run);
+        row.push_back(std::move(t));
+    };
+    if (tools_shown_ & kToolCreate) {
+        add("folder-plus", fo::tr("Create folder"), primary_chord(keys, Cmd::NewFolder), [this] { new_folder(); });
+        row.back().card = true;
+    }
+    if (tools_shown_ & kToolItem) {
+        const size_t first = row.size();
+        if (tools_shown_ & kToolRestore)
+            add("rotate-ccw", fo::tr("Restore"), "", [this] { restore(selected_paths()); });
+        else
+            add("external-link", fo::tr("Open"), "", [this] { open_path(current_path()); });
+        if (tools_shown_ & kToolRename)
+            add("edit", fo::tr("Rename"), primary_chord(keys, Cmd::Rename), [this] { rename(); });
+        add("image", fo::tr("Preview"), primary_chord(keys, Cmd::Preview), [this] { preview(); });
+        add("link", fo::tr("Copy path"), "", [this] { copy_path(); });
+        if (!(tools_shown_ & kToolRestore))
+            add("copy", fo::tr("Copy to\xE2\x80\xA6"), function_key(keys, Cmd::CopyFiles), [this] { transfer(false); });
+        if (tools_shown_ & kToolMove)
+            add("arrow-right", fo::tr("Move to\xE2\x80\xA6"), function_key(keys, Cmd::MoveFiles),
+                [this] { transfer(true); });
+        row[first].apart = first > 0;
+    }
+    tools_->tools(std::move(row));
 }
 
 double Pane::scroll_tools(double delta) {

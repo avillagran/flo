@@ -600,6 +600,8 @@ void MainWindow::open_in_other_pane(Pane *from, const std::string &folder) {
     }
 }
 
+bool MainWindow::inspector_shown() const { return details_ && details_->visible(); }
+
 void MainWindow::toggle_details() {
     details_on_ = !details_on_;
     App::get().settings().details_pane = details_on_;

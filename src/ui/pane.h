@@ -250,6 +250,12 @@ private:
     ContextBar *tools_ = nullptr;
     fo::Anim<double> tools_off_{0.0};
     int tools_y_ = 0, tools_hidden_ = 0;
+    // Which tools the row has: the folder's (Create folder) and, while the
+    // inspector is hidden, its buttons for the selection.
+    static constexpr unsigned kToolCreate = 1, kToolItem = 2, kToolRename = 4, kToolMove = 8, kToolRestore = 16;
+    unsigned wanted_tools() const;
+    void set_tools();
+    unsigned tools_shown_ = 0;
     double scroll_tools(double delta);
     void show_tools(bool on);
     void slide_tools();
