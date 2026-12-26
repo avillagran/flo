@@ -49,6 +49,12 @@ def categories(code):
 marker = re.compile(r"%[1-9n]")
 
 
+def changelog_entries():
+    """What Preferences says of each version: translated where someone did."""
+    text = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    return set(re.findall(r"^- (.*)$", text, re.M))
+
+
 def check(code, sources, verbose):
     path = root / "i18n" / f"{code}.json"
     problems = []
@@ -61,8 +67,9 @@ def check(code, sources, verbose):
     if not isinstance(cat, dict):
         return [f"{code}: not a JSON object"]
     want = categories(code)
+    optional = changelog_entries()
     for key in cat:
-        if key not in sources:
+        if key not in sources and key not in optional:
             problems.append(f"{code}: unknown string {key!r}")
     for src, plural in sources.items():
         if code == "en" and not plural:

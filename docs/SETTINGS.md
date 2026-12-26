@@ -12,6 +12,7 @@ one place where it departs from Files on purpose.
 | Shortcuts | the Files or Nautilus profile, the shortcut help |
 | Plugins | the downloadable plugins in groups, each with a switch; an installed one has its own page |
 | System | default file manager and file chooser, Super+Shift+F, session, recent servers, updates |
+| Changelog | what is new in every version, from [CHANGELOG.md](../CHANGELOG.md), built in: no network |
 | About Flo | version, author, links, memory in use |
 
 What changes only the folder or the window in front (sort, zoom, dual pane,

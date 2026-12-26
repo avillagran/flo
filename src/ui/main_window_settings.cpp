@@ -3,6 +3,7 @@
 // reads its state here and changes it here; nothing else holds settings UI.
 #include "ui/main_window.h"
 
+#include "core/changelog.h"
 #include "core/default_apps.h"
 #include "core/folder_views.h"
 #include "core/network.h"
@@ -252,6 +253,32 @@ std::vector<SettingPage> MainWindow::settings_pages() {
 
     add_plugin_pages(pages);
     add_system_page(pages);
+
+    // --- Changelog
+    {
+        SettingPage p{"changelog", fo::tr("Changelog"), "recent", {}, {}};
+        for (const auto &v : changelog::versions()) {
+            std::string group = "Flo " + v.number;
+            if (v.date)
+                group += " \xC2\xB7 " + fo::i18n::format_date(v.date);
+            for (const auto &section : v.sections) {
+                auto title = row("", group.c_str(), fo::tr(section.title.c_str()));
+                title.text = true;
+                p.rows.push_back(title);
+                for (const auto &entry : section.entries) {
+                    auto line = row("", group.c_str(), {}, fo::tr(entry.c_str()));
+                    line.text = line.bullet = true;
+                    p.rows.push_back(line);
+                }
+            }
+        }
+        auto all = row("releases", "", fo::tr("Every version on GitHub"));
+        all.words = "changelog news releases";
+        all.link = true;
+        all.act = [] { open_default("https://github.com/avillagran/flo/releases"); };
+        p.rows.push_back(all);
+        pages.push_back(std::move(p));
+    }
 
     // --- About
     {

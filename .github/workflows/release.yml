@@ -191,6 +191,14 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - uses: actions/checkout@v4
+        with:
+          path: source
+      - name: Take the notes from the changelog
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## / {on = $2 == v; next} on' source/CHANGELOG.md > notes.md
+          cat notes.md
+          grep -q '^- ' notes.md
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -199,5 +207,5 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
-              --title "Flo ${GITHUB_REF_NAME#v}" --generate-notes
+              --title "Flo ${GITHUB_REF_NAME#v}" --notes-file notes.md --generate-notes
           fi

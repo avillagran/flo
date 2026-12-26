@@ -30,6 +30,9 @@ DYNAMIC = [
     "Name", "Kind", "Newest", "Oldest", "Size",
     # The Groups view's headings (ui/file_view.cpp).
     "Folders", "Today", "This week", "Earlier", "Undated",
+    # The sections of CHANGELOG.md; its entries may be translated too, in any
+    # catalog, and show in English where they are not.
+    "New", "Improved", "Fixed",
     # Said by plugins before the command that installs what they need.
     "Needs KDE Connect here and its app on the phone.", "Needs Syncthing, started once.",
     # Folder errors from flo-core's lister, shown as they come.

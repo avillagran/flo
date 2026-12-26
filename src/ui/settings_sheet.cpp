@@ -26,6 +26,7 @@ const int kHeadingH = 28; // a group's name
 const int kLabelLine = 18, kDetailLine = 16;
 const int kControlH = 26, kSwitchW = 34, kSwitchH = 18;
 const int kGap = 8;
+const int kBullet = 14; // a list entry's dot and the space after it
 
 SettingsSheet *g_open = nullptr;
 
@@ -285,7 +286,7 @@ void SettingsSheet::place_rows() {
         group = g;
 
         const int i = int(placed_.size());
-        const int left = kInset + (r.icon.empty() ? 0 : 28);
+        const int left = kInset + (r.icon.empty() ? 0 : 28) + (r.bullet ? kBullet : 0);
         const int inner = rw_ - 2 * kInset;
         // What sits at the end of the row, from the end.
         int pills_w = 0;
@@ -343,7 +344,7 @@ void SettingsSheet::place_rows() {
                                                       fo::text::fltk_measure(fo::text::REGULAR, 11), r.text ? 14 : 4);
         const int text_h = int(pl.label.size()) * kLabelLine + int(pl.detail.size()) * kDetailLine;
         pl.y = y;
-        pl.h = std::max(r.text ? 0 : 38, text_h + (r.text ? 12 : 16));
+        pl.h = std::max(r.text ? 0 : 38, text_h + (r.bullet ? 4 : r.text ? 12 : 16));
         pl.controls_y = y + pl.h / 2;
         for (auto &h : own)
             h.y = pl.controls_y - h.h / 2;
@@ -906,6 +907,10 @@ void SettingsSheet::draw_rows() {
         if (!s.icon.empty()) {
             fo::icon::draw(s.icon, mx(rx_ + left, 18), top + p.controls_y - 9, 18, selected ? t.accent() : t.dim());
             left += 28;
+        }
+        if (s.bullet) {
+            fo::paint::round_fill(mx(rx_ + left + 1, 4), y + kDetailLine / 2 - 2, 4, 4, t.radius() > 0 ? 2 : 0, t.dim());
+            left += kBullet;
         }
         const bool plain = s.enabled || s.text;
         for (const auto &line : p.label) {

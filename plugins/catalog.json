@@ -1,6 +1,6 @@
 {
  "format": 1,
- "flo": "0.0.7",
+ "flo": "0.0.8",
  "plugins": [
   {
    "id": "gdrive",

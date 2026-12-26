@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.19)
-project(flo VERSION 0.0.7 LANGUAGES C CXX)
+project(flo VERSION 0.0.8 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -104,8 +104,14 @@ file(READ packaging/omarchy-icons/arcade/flo.svg.tpl FLO_TPL_ARCADE)
 configure_file(src/core/omarchy_icons_data.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/omarchy_icons_data.cpp @ONLY)
 
 include(cmake/plugin_catalog.cmake)
+# What is new in every version, for Preferences.
+file(READ CHANGELOG.md FLO_CHANGELOG)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS CHANGELOG.md)
+configure_file(src/core/changelog_data.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/changelog_data.cpp @ONLY)
 
 add_library(flo-core STATIC
+  src/core/changelog.cpp
+  ${CMAKE_CURRENT_BINARY_DIR}/changelog_data.cpp
   src/core/clipboard.cpp
   src/core/default_apps.cpp
   src/core/entry.cpp

@@ -48,6 +48,7 @@ struct SettingRow {
     bool busy = false;    // a spinner instead of the switch
     bool problem = false; // the detail tells what is wrong
     bool text = false;    // a paragraph: nothing to choose
+    bool bullet = false;  // with a dot before it: an entry of a list
     bool has_switch = false, on = false;
     bool switch_only = false; // a click beside the switch does nothing (downloads)
     std::vector<std::string> options; // a choice between these...
