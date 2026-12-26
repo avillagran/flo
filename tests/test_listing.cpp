@@ -613,7 +613,7 @@ TEST(threaded_listing_matches_one_by_one) {
 // The shortcut for names without a dot must not hide a rule of the system's.
 TEST(dotless_names_get_the_system_type) {
     std::vector<std::string> names = {"noext", "IMG_0001", "README", "readme now", "Makefile", "x~", "x%", "x,v",
-                                      "core", "LICENSE", "a b", "ñandú", "x"};
+                                      "core", "LICENSE", "a b", "ñandú", "x", "Uapi16Manifest.gz", "Uapi16Manifest.zst"};
     if (std::FILE *f = std::fopen("/usr/share/mime/globs2", "re")) {
         char line[512];
         while (std::fgets(line, sizeof line, f)) {

@@ -54,7 +54,8 @@ bool is_special_dotless_mime(std::string_view base) {
         return true;
     static constexpr const char *kExact[] = {
         "makefile", "gnumakefile", "dockerfile", "cmakelists", "sconstruct", "sconscript", "meson",
-        "authors", "changelog", "copying", "credits", "install", "core", "cacerts", "dicomdir", "rmail"};
+        "authors", "changelog", "copying", "credits", "install", "core", "cacerts", "dicomdir", "rmail",
+        "uapi16manifest"};
     for (const char *s : kExact)
         if (iequals_lit(base, s, std::strlen(s)))
             return true;
@@ -104,7 +105,8 @@ bool is_special_mime_stem(std::string_view stem) {
     static constexpr const char *kSpecial[] = {
         "cmakelists", "cmakecache", "meson", "meson_options", "todo", "pom", "settings", "makefile",
         "dockerfile", "sconscript", "thumbs", "ehthumbs", "ehthumbs_vista", "image", "video",
-        "tvthumb", "musicthumbs", "perf", "gmon", "cachegrind", "callgrind", "winmail", "project"};
+        "tvthumb", "musicthumbs", "perf", "gmon", "cachegrind", "callgrind", "winmail", "project",
+        "uapi16manifest"};
     for (const char *s : kSpecial)
         if (iequals_lit(stem, s, std::strlen(s)))
             return true;
