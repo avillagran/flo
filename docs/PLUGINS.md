@@ -74,9 +74,18 @@ after changing Flo's version.
 
 `ctest` runs every plugin: the file tools with the real programs, the cloud
 engine with the real rclone and real FUSE mounts against servers of its own,
-the others against stand-ins that answer like the real programs. Real
-accounts of each cloud, a real iPhone, Flux, KDE Connect and Syncthing, and
-the new plugins on macOS, have not been tried from here.
+the others against stand-ins that answer like the real programs.
+
+By hand, in the 0.0.8 release on an Asahi MacBook (2026-12-26): every file
+tool; encrypted folders; S3, WebDAV and SFTP against local rclone servers; SSH
+servers through GVfs; Syncthing 2.2 between two instances; LocalSend to two
+other computers, accepted, declined and cancelled. LocalSend and Other clouds
+and servers are tested since 0.0.9, which corrects their error messages.
+
+Not tried from here: real accounts of the other clouds, Nextcloud, a real
+iPhone, Flux, KDE Connect, Tailscale, and the new plugins on macOS. Desktop
+background hands the file to Omarchy, but still pictures didn't show on the
+two computers tried, with or without Flo, so it stays a beta.
 
 Memory (PSS in a private X session, idle in the home folder, 2026-12-26):
 9.6 MiB with no plugins and 11.7 MiB with the 27 Python ones installed. Plugins only

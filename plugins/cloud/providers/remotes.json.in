@@ -3,6 +3,7 @@
   "name": "Other clouds and servers",
   "description": "WebDAV and SFTP servers, and every remote you set up in rclone, as folders.",
   "version": "@PROJECT_VERSION@",
+  "tested": "0.0.9",
   "entry": "flo-cloud",
   "icon": "cloud",
   "group": "cloud",

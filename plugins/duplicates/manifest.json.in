@@ -3,6 +3,7 @@
   "name": "Find duplicates",
   "description": "Files with the same contents in a folder. It only tells; it deletes nothing.",
   "version": "@PROJECT_VERSION@",
+  "tested": "0.0.8",
   "entry": "flo-plugin-duplicates",
   "icon": "copy",
   "group": "tool",

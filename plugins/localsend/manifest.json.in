@@ -3,6 +3,7 @@
   "name": "LocalSend",
   "description": "Send to phones and computers nearby: choose the device, see it go, cancel it.",
   "version": "@PROJECT_VERSION@",
+  "tested": "0.0.9",
   "entry": "flo-plugin-localsend",
   "icon": "smartphone",
   "group": "share",

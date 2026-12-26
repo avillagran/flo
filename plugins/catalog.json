@@ -81,7 +81,8 @@
    "description": "Buckets of Amazon S3, Backblaze B2, Cloudflare R2, MinIO and others as folders.",
    "icon": "cloud",
    "group": "cloud",
-   "arch": "any"
+   "arch": "any",
+   "tested": "0.0.8"
   },
   {
    "id": "remotes",
@@ -89,7 +90,8 @@
    "description": "WebDAV and SFTP servers, and every remote you set up in rclone, as folders.",
    "icon": "cloud",
    "group": "cloud",
-   "arch": "any"
+   "arch": "any",
+   "tested": "0.0.9"
   },
   {
    "id": "vault",
@@ -97,7 +99,8 @@
    "description": "Folders whose files and names are encrypted, on a disk or in any cloud.",
    "icon": "lock",
    "group": "cloud",
-   "arch": "any"
+   "arch": "any",
+   "tested": "0.0.8"
   },
   {
    "id": "phone",
@@ -114,7 +117,8 @@
    "description": "Send to phones and computers nearby: choose the device, see it go, cancel it.",
    "icon": "smartphone",
    "group": "share",
-   "arch": "any"
+   "arch": "any",
+   "tested": "0.0.9"
   },
   {
    "id": "tailscale",
@@ -157,7 +161,8 @@
    "description": "Your Syncthing folders in the sidebar, with their state and their conflicts.",
    "icon": "refresh",
    "group": "device",
-   "arch": "any"
+   "arch": "any",
+   "tested": "0.0.8"
   },
   {
    "id": "sshhosts",
@@ -165,7 +170,8 @@
    "description": "The hosts of your SSH configuration and of this network, opened as folders.",
    "icon": "terminal",
    "group": "device",
-   "arch": "any"
+   "arch": "any",
+   "tested": "0.0.8"
   },
   {
    "id": "timecapsule",
@@ -183,7 +189,8 @@
    "description": "Convert, resize and rotate pictures; convert video and sound.",
    "icon": "refresh",
    "group": "tool",
-   "arch": "any"
+   "arch": "any",
+   "tested": "0.0.8"
   },
   {
    "id": "pdf",
@@ -191,7 +198,8 @@
    "description": "Join, split, extract and shrink PDFs, and make them from pictures.",
    "icon": "pdf",
    "group": "tool",
-   "arch": "any"
+   "arch": "any",
+   "tested": "0.0.8"
   },
   {
    "id": "privacy",
@@ -199,7 +207,8 @@
    "description": "Copies of photos, videos and PDFs without place, camera, author or dates.",
    "icon": "lock",
    "group": "tool",
-   "arch": "any"
+   "arch": "any",
+   "tested": "0.0.8"
   },
   {
    "id": "checksums",
@@ -207,7 +216,8 @@
    "description": "SHA-256 and others of any file, and checking them against the ones you were given.",
    "icon": "code",
    "group": "tool",
-   "arch": "any"
+   "arch": "any",
+   "tested": "0.0.8"
   },
   {
    "id": "git",
@@ -215,7 +225,8 @@
    "description": "Marks what changed in repositories, tells their state and copies web links.",
    "icon": "code",
    "group": "tool",
-   "arch": "any"
+   "arch": "any",
+   "tested": "0.0.8"
   },
   {
    "id": "duplicates",
@@ -223,7 +234,8 @@
    "description": "Files with the same contents in a folder. It only tells; it deletes nothing.",
    "icon": "copy",
    "group": "tool",
-   "arch": "any"
+   "arch": "any",
+   "tested": "0.0.8"
   },
   {
    "id": "torrent",
@@ -231,7 +243,8 @@
    "description": "See what a .torrent holds before opening it.",
    "icon": "archive",
    "group": "tool",
-   "arch": "any"
+   "arch": "any",
+   "tested": "0.0.8"
   },
   {
    "id": "wallpaper",

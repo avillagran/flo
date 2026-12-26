@@ -3,6 +3,7 @@
   "name": "Syncthing",
   "description": "Your Syncthing folders in the sidebar, with their state and their conflicts.",
   "version": "@PROJECT_VERSION@",
+  "tested": "0.0.8",
   "entry": "flo-plugin-syncthing",
   "icon": "refresh",
   "group": "device",

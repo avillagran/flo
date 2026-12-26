@@ -3,6 +3,7 @@
   "name": "PDF tools",
   "description": "Join, split, extract and shrink PDFs, and make them from pictures.",
   "version": "@PROJECT_VERSION@",
+  "tested": "0.0.8",
   "entry": "flo-plugin-pdf",
   "icon": "pdf",
   "group": "tool",

@@ -3,6 +3,7 @@
   "name": "S3 & Backblaze B2",
   "description": "Buckets of Amazon S3, Backblaze B2, Cloudflare R2, MinIO and others as folders.",
   "version": "@PROJECT_VERSION@",
+  "tested": "0.0.8",
   "entry": "flo-cloud",
   "icon": "cloud",
   "group": "cloud",
