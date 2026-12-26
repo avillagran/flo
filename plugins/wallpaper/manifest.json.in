@@ -1,0 +1,25 @@
+{
+  "id": "wallpaper",
+  "name": "Desktop background",
+  "description": "Make a picture or video the Omarchy background.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-wallpaper",
+  "icon": "pictures",
+  "group": "tool",
+  "arch": "any",
+  "os": "linux",
+  "mounts": false,
+  "tools": [
+    {
+      "id": "use",
+      "label": "Set as background",
+      "icon": "pictures",
+      "menu": "tools",
+      "types": [
+        "image/*",
+        "video/*"
+      ],
+      "max": 1
+    }
+  ]
+}

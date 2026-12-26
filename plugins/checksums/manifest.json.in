@@ -1,0 +1,60 @@
+{
+  "id": "checksums",
+  "name": "Checksums",
+  "description": "SHA-256 and others of any file, and checking them against the ones you were given.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-checksums",
+  "icon": "code",
+  "group": "tool",
+  "arch": "any",
+  "mounts": false,
+  "tools": [
+    {
+      "id": "show",
+      "label": "Checksums",
+      "icon": "code",
+      "menu": "tools",
+      "types": [
+        "file"
+      ]
+    },
+    {
+      "id": "compare",
+      "label": "Compare checksum…",
+      "icon": "check",
+      "menu": "tools",
+      "types": [
+        "file"
+      ],
+      "max": 1,
+      "title": "Compare checksum",
+      "message": "Paste the checksum the file should have.",
+      "submit": "Compare",
+      "fields": [
+        {
+          "name": "checksum",
+          "label": "Checksum"
+        }
+      ]
+    },
+    {
+      "id": "check-list",
+      "label": "Check the listed files",
+      "icon": "check",
+      "menu": "tools",
+      "types": [
+        ".sha256",
+        ".sha512",
+        ".sha1",
+        ".md5",
+        ".sha256sum",
+        "sha256sums",
+        "sha512sums",
+        "sha1sums",
+        "md5sums",
+        ".sums"
+      ],
+      "max": 1
+    }
+  ]
+}

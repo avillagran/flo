@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Flo plugin: Taildrop, sending files to the machines of your tailnet."""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import time
+import zipfile
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+from floplug import Problem  # noqa: E402
+
+RECEIVER = "omarchy-tailscale-receive.service"
+SHARING = "https://tailscale.com/cap/file-sharing"
+
+
+def state() -> dict:
+    r = floplug.run([floplug.need("tailscale"), "status", "--json"], timeout=10)
+    try:
+        out = json.loads(r.stdout)
+    except ValueError:
+        out = {}
+    if not isinstance(out, dict) or not out.get("BackendState"):
+        raise Problem("Tailscale isn't running.")
+    return out
+
+
+def not_ready(st: dict) -> str:
+    backend = st["BackendState"]
+    if backend == "NeedsLogin":
+        return "Tailscale is signed out. Sign in with: tailscale up"
+    if backend != "Running":
+        return "Tailscale is stopped. Start it with: tailscale up"
+    caps = (st.get("Self") or {}).get("CapMap")
+    if isinstance(caps, dict) and SHARING not in caps:
+        return "Taildrop is off for this tailnet. Its owner can turn it on in Tailscale's admin page."
+    return ""
+
+
+def machines(st: dict) -> list[dict]:
+    me, out = (st.get("Self") or {}).get("UserID"), []
+    for p in (st.get("Peer") or {}).values():
+        dns = str(p.get("DNSName") or "").rstrip(".")
+        if not dns or not p.get("Online") or dns.endswith(".mullvad.ts.net"):
+            continue
+        # 1: takes files. Older versions don't say; then only your own do.
+        can = p.get("TaildropTarget") or 0
+        if can == 1 or (can == 0 and p.get("UserID") == me and not p.get("Tags")):
+            out.append({"id": dns, "label": dns.split(".")[0], "detail": str(p.get("OS") or "")})
+    return sorted(out, key=lambda t: t["label"])
+
+
+def targets(_job: dict) -> dict:
+    st = state()
+    if why := not_ready(st):
+        raise Problem(why)
+    return {"targets": machines(st), "empty": "None of your machines is online in Tailscale."}
+
+
+def follow(argv: list, to: str, what: str, feed=None) -> None:
+    """Runs one `tailscale file cp`, passing its percentages on."""
+    p = floplug.popen(argv, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                      stdin=subprocess.PIPE if feed else subprocess.DEVNULL)
+    if feed:
+        try:
+            feed(p.stdin)
+            p.stdin.close()
+        except BrokenPipeError:
+            pass
+    last, buf, shown = "", b"", 0.0
+    while chunk := p.stderr.read1(4096):
+        buf += chunk
+        *whole, buf = re.split(rb"[\r\n]+", buf)
+        for raw in whole:
+            line = raw.decode("utf-8", "replace").strip()
+            m = re.search(r"(\d+(?:\.\d+)?)%", line)
+            if m and time.monotonic() - shown > 0.2:
+                shown = time.monotonic()
+                floplug.progress(f"Sending {what} to {to}\u2026", float(m[1]) / 100)
+            elif line and not m:
+                last = line
+    if p.wait() != 0:
+        raise Problem(last or buf.decode("utf-8", "replace").strip() or f"{what} could not be sent to {to}.")
+    floplug.finished(p)
+
+
+def zipped(folder: Path):
+    """Writes the folder as a zip into tailscale: no copy is left on disk."""
+    def feed(out) -> None:
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
+            for item in sorted(folder.rglob("*")):
+                if item.is_file() and not item.is_symlink():
+                    z.write(item, f"{folder.name}/{item.relative_to(folder)}")
+    return feed
+
+
+def send(job: dict) -> None:
+    host, paths = str(job.get("target", "")), [Path(p) for p in job.get("paths", [])]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", host) or not paths:
+        raise Problem("Choose a machine to send to.")
+    tailscale, to = floplug.need("tailscale"), host.split(".")[0]
+    files, folders = [p for p in paths if not p.is_dir()], [p for p in paths if p.is_dir()]
+    floplug.progress(f"Sending to {to}\u2026")
+    if files:
+        follow([tailscale, "file", "cp", "--update-interval=500ms", "--", *files, f"{host}:"], to,
+               files[0].name if len(files) == 1 else floplug.count(len(files), "file"))
+    for folder in folders:
+        name = f"{folder.name}.zip"
+        floplug.progress(f"Sending {name} to {to}\u2026")
+        follow([tailscale, "file", "cp", "--update-interval=500ms", f"--name={name}", "-", f"{host}:"], to, name,
+               zipped(folder))
+    floplug.done(f"Sent to {to}")
+
+
+def receiver() -> str:
+    """"active", "inactive", or "" where Omarchy's receiver isn't installed."""
+    if not floplug.which("systemctl"):
+        return ""
+    r = floplug.run(["systemctl", "--user", "show", RECEIVER, "--property=LoadState,ActiveState"], timeout=5)
+    values = dict(line.split("=", 1) for line in r.stdout.splitlines() if "=" in line)
+    return values.get("ActiveState", "") if values.get("LoadState") == "loaded" else ""
+
+
+def status(_mounts_only: bool) -> dict:
+    if not floplug.which("tailscale"):
+        out = {"summary": "Not installed", "dependency_missing": "Needs Tailscale, a system service."}
+        if floplug.which("omarchy-install-service-tailscale"):
+            out["actions"] = [{"id": "install", "label": "Install Tailscale in a terminal", "primary": True}]
+        else:
+            out["dependency_missing"] += " " + floplug.install_hint("tailscale")
+        return out
+    try:
+        st = state()
+        why = not_ready(st)
+    except Problem as e:
+        st, why = {}, str(e)
+    if why:
+        return {"summary": "Not ready", "dependency_missing": why}
+    out = {"summary": f"Ready: {floplug.count(len(machines(st)), 'machine')} online", "items": [], "actions": []}
+    incoming = receiver()
+    if incoming:
+        on = incoming == "active"
+        out["items"].append({"title": "Receive files", "icon": "downloads",
+                             "detail": "Saved in Downloads as they arrive" if on else "Off",
+                             "actions": [{"id": "receive-off" if on else "receive-on",
+                                          "label": "Turn off" if on else "Turn on"}]})
+    return out
+
+
+def switch_receiver(on: bool):
+    def act(_payload: dict) -> dict:
+        r = floplug.run(["systemctl", "--user", "enable" if on else "disable", "--now", RECEIVER], timeout=20)
+        if r.returncode != 0:
+            raise Problem(floplug.last_line(r.stderr) or "The receiver couldn't be changed.")
+        return {}
+    return act
+
+
+def install(_payload: dict) -> dict:
+    floplug.open_terminal("omarchy-install-service-tailscale")
+    return {"message": "Continue in the terminal"}
+
+
+floplug.main(status=status, tools={"send": send}, targets={"send": targets},
+             actions={"install": install, "receive-on": switch_receiver(True), "receive-off": switch_receiver(False)})

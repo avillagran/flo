@@ -1,0 +1,23 @@
+{
+  "id": "airdrop",
+  "name": "AirDrop",
+  "description": "Send to iPhones and Macs with AirDrop, through Omdrop. Experimental: needs a Wi-Fi card that allows it.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-airdrop",
+  "icon": "smartphone",
+  "group": "share",
+  "arch": "any",
+  "os": "linux",
+  "mounts": false,
+  "tools": [
+    {
+      "id": "send",
+      "label": "AirDrop…",
+      "menu": "share",
+      "pick": "Looking for Apple devices…",
+      "types": [
+        "file"
+      ]
+    }
+  ]
+}

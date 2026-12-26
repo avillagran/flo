@@ -1,0 +1,24 @@
+{
+  "id": "s3",
+  "name": "S3 & Backblaze B2",
+  "description": "Buckets of Amazon S3, Backblaze B2, Cloudflare R2, MinIO and others as folders.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-cloud",
+  "icon": "cloud",
+  "group": "cloud",
+  "arch": "any",
+  "resume": true,
+  "tools": [
+    {
+      "id": "link",
+      "label": "Copy S3 link…",
+      "icon": "link",
+      "menu": "share",
+      "inside_mount": true,
+      "max": 1,
+      "title": "Copy a public link",
+      "message": "Anyone with the link will be able to open it.",
+      "submit": "Copy link"
+    }
+  ]
+}

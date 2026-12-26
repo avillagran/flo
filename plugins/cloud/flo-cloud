@@ -1,0 +1,683 @@
+#!/usr/bin/env python3
+"""Flo plugin: one cloud's accounts as folders, through rclone.
+
+The same program serves every provider; the manifest beside it says which
+(plugins/cloud/providers/). Each account has its own rclone configuration
+in $XDG_CONFIG_HOME/flo/plugins/<provider>/ (0600 in a 0700 folder: it
+holds the sign-in) and its folder in $XDG_CACHE_HOME/flo/mounts/<provider>/.
+rclone keeps running when Flo closes; what was connected comes back when
+Flo starts again.
+"""
+
+from __future__ import annotations
+
+import base64
+import configparser
+import ipaddress
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+import rclonekit  # noqa: E402
+from floplug import Problem, tilde  # noqa: E402
+
+MANIFEST = floplug.load_json(HERE / "manifest.json", {})
+ID = os.environ.get("FLO_CLOUD_PROVIDER") or MANIFEST.get("id", "")
+
+
+def field(name: str, label: str, secret: bool = False, initial: str = "") -> dict:
+    return {"name": name, "label": label, "secret": secret, "initial": initial}
+
+
+def sign_in(name: str) -> dict:
+    return {"id": "add", "label": f"Sign in to {name}\u2026", "primary": True, "timeout_ms": 300000}
+
+
+# name: what the folder is called. oauth: rclone's own browser sign-in.
+PROVIDERS = {
+    "dropbox": {"name": "Dropbox", "type": "dropbox", "oauth": True},
+    "onedrive": {"name": "OneDrive", "type": "onedrive", "oauth": True},
+    "box": {"name": "Box", "type": "box", "oauth": True},
+    "pcloud": {"name": "pCloud", "type": "pcloud", "oauth": True},
+    "nextcloud": {"name": "Nextcloud", "type": "webdav"},
+    "mega": {"name": "MEGA", "type": "mega"},
+    "icloud": {"name": "iCloud Drive", "type": "iclouddrive"},
+    "proton": {"name": "Proton Drive", "type": "protondrive", "read_only": True},
+    "s3": {"name": "S3 & Backblaze B2", "type": "s3"},
+    "remotes": {"name": "Other clouds", "type": ""},
+}
+P = PROVIDERS.get(ID, {"name": ID, "type": ""})
+
+
+# --- Accounts ------------------------------------------------------------------------
+
+
+def home() -> Path:
+    return floplug.config_home() / "flo" / "plugins" / ID
+
+
+def mounts() -> Path:
+    return floplug.cache_home() / "flo" / "mounts" / ID
+
+
+def cache_of(a: dict) -> Path:
+    """One for each account: what waits in it is that account's."""
+    return floplug.private_dir(floplug.cache_home() / "flo" / "cloud" / ID / a["remote"])
+
+
+def accounts() -> list[dict]:
+    data = floplug.load_json(home() / "state.json", {})
+    return [a for a in data.get("accounts", []) if isinstance(a, dict) and a.get("remote") and a.get("label")]
+
+
+def save(all_accounts: list[dict]) -> None:
+    floplug.private_dir(home())
+    floplug.write_private(home() / "state.json", json.dumps({"accounts": all_accounts}, indent=2) + "\n")
+
+
+def update(remote: str, **changes) -> None:
+    all_accounts = accounts()
+    for a in all_accounts:
+        if a["remote"] == remote:
+            a.update(changes)
+    save(all_accounts)
+
+
+def account(payload: dict) -> dict:
+    for a in accounts():
+        if a["remote"] == payload.get("remote"):
+            return a
+    raise Problem("That account is no longer here.")
+
+
+def folder_of(a: dict) -> Path:
+    return mounts() / a["label"]
+
+
+def conf_path(remote: str) -> Path:
+    return home() / f"{remote}.conf"
+
+
+def conf_args(a: dict) -> list[str]:
+    """A remote of the user's own rclone uses the user's own configuration."""
+    if a.get("own_config"):
+        return ["--ask-password=false"]
+    return ["--config", str(conf_path(a["remote"]))]
+
+
+def spec(a: dict) -> str:
+    return f"{a['remote']}:{a.get('path', '')}"
+
+
+def new_remote() -> str:
+    used = {a["remote"] for a in accounts()}
+    n = 1
+    while f"flo-{ID}-{n}" in used or conf_path(f"flo-{ID}-{n}").exists():
+        n += 1
+    return f"flo-{ID}-{n}"
+
+
+def free_label(wanted: str) -> str:
+    wanted = re.sub(r"[/\0-\x1f]", " ", wanted).strip(" .")[:60] or P["name"]
+    used = {a["label"].lower() for a in accounts()}
+    label, n = wanted, 1
+    while label.lower() in used:
+        n += 1
+        label = f"{wanted} {n}"
+    return label
+
+
+def write_conf(path: Path, remote: str, options: dict) -> None:
+    floplug.private_dir(home())
+    lines = [f"[{remote}]"]
+    for key, value in options.items():
+        value = str(value)
+        if any(c in value for c in "\r\n\0"):
+            raise Problem("A value has a line break in it.")
+        if value:
+            lines.append(f"{key} = {value}")
+    floplug.write_private(path, "\n".join(lines) + "\n")
+
+
+def read_conf(path: Path, remote: str) -> dict:
+    cp = configparser.RawConfigParser()
+    try:
+        cp.read(path, encoding="utf-8")
+        return dict(cp.items(remote))
+    except configparser.Error:
+        return {}
+
+
+def check(conf: Path, remote: str, path: str = "") -> None:
+    """Lists the top folder once, so a wrong password is told now."""
+    r = floplug.run([rclonekit.need(), "--config", conf, "lsf", f"{remote}:{path}", "--max-depth", "1",
+                     "--contimeout", "15s", "--timeout", "30s", "--retries", "1", "--low-level-retries", "2"],
+                    timeout=90)
+    if r.returncode != 0:
+        raise Problem(rclonekit.reason(r.stderr) or "The account didn't answer.")
+
+
+def add_account(remote: str, label: str, **more) -> dict:
+    all_accounts = accounts()
+    a = {"remote": remote, "label": free_label(label), "connected": True, **more}
+    all_accounts.append(a)
+    save(all_accounts)
+    try:
+        return connect(a)
+    except Problem as e:
+        # The sign-in itself worked and is kept.
+        return {"message": f"Signed in, but {a['label']} couldn't be connected: {e}"}
+
+
+def checked(options: dict, label: str, path: str = "", **more) -> dict:
+    """Keeps a new account only after it has answered."""
+    remote = new_remote()
+    conf = conf_path(remote)
+    write_conf(conf, remote, options)
+    try:
+        check(conf, remote, path)
+    except Problem:
+        conf.unlink(missing_ok=True)
+        raise
+    return add_account(remote, label, path=path, **more)
+
+
+# --- Connecting -----------------------------------------------------------------------
+
+
+def connect(a: dict) -> dict:
+    options = [*conf_args(a), "--cache-dir", str(cache_of(a)), "--vfs-cache-mode", "full", "--vfs-cache-max-size", "2G",
+               "--vfs-cache-max-age", "24h", "--vfs-cache-min-free-space", "2G", "--vfs-write-back", "3s",
+               "--volname", a["label"]]
+    if P.get("read_only"):
+        options.append("--read-only")
+    folder = folder_of(a)
+    rclonekit.mount(spec(a), folder, options)
+    update(a["remote"], connected=True, usage=rclonekit.usage(conf_args(a), spec(a)))
+    return {"message": f"{a['label']} is connected", "open_path": str(folder)}
+
+
+def uploading(a: dict) -> int:
+    return rclonekit.pending(cache_of(a)) if rclonekit.mounted(folder_of(a)) else 0
+
+
+def refuse_if_uploading(a: dict) -> None:
+    n = uploading(a)
+    if n:
+        raise Problem(f"{floplug.count(n, 'file is', 'files are')} still uploading to {a['label']}. "
+                      "Try again when that is done.")
+
+
+def disconnect(a: dict) -> None:
+    refuse_if_uploading(a)
+    why = rclonekit.let_go(folder_of(a))
+    if why:
+        raise Problem(why)
+
+
+def act_connect(payload: dict) -> dict:
+    return connect(account(payload))
+
+
+def act_disconnect(payload: dict) -> dict:
+    a = account(payload)
+    disconnect(a)
+    update(a["remote"], connected=False)
+    return {"message": f"{a['label']} is disconnected"}
+
+
+def act_sign_out(payload: dict) -> dict:
+    a = account(payload)
+    waiting = rclonekit.pending(cache_of(a))
+    if waiting:
+        raise Problem(f"{floplug.count(waiting, 'file has', 'files have')} not reached {a['label']} yet. "
+                      "Connect it and let them finish first.")
+    disconnect(a)
+    save([x for x in accounts() if x["remote"] != a["remote"]])
+    if not a.get("own_config"):
+        conf_path(a["remote"]).unlink(missing_ok=True)
+    return {"message": f"Signed out of {a['label']}"}
+
+
+# --- Signing in -------------------------------------------------------------------------
+
+
+def act_add_oauth(_payload: dict) -> dict:
+    """rclone opens the browser and waits for the provider's answer on
+    127.0.0.1:53682, the address its registration with each provider names."""
+    rclone = rclonekit.need()
+    with socket.socket() as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(("127.0.0.1", 53682))
+        except OSError:
+            raise Problem("Another sign-in is waiting in the browser. Finish or cancel it first.")
+    remote = new_remote()
+    conf = floplug.private_dir(home()) / f"{remote}.signing-in"
+    conf.unlink(missing_ok=True)
+    try:
+        r = floplug.run([rclone, "--config", conf, "config", "create", remote, P["type"], "config_is_local", "true"],
+                        timeout=285)
+        if r.returncode != 0 or not read_conf(conf, remote).get("token"):
+            raise Problem(rclonekit.reason(r.stderr) or "The sign-in was not completed.")
+        check(conf, remote)
+        os.chmod(conf, 0o600)
+        os.replace(conf, conf_path(remote))
+    finally:
+        conf.unlink(missing_ok=True)
+    return add_account(remote, P["name"])
+
+
+def required(payload: dict, *names: str) -> list[str]:
+    values = [str(payload.get(n, "")).strip() for n in names]
+    if not all(values):
+        raise Problem("Fill in every field.")
+    return values
+
+
+def server_url(text: str) -> str:
+    """https, unless http:// was typed for a machine of the local network."""
+    text = text.strip().rstrip("/")
+    if "://" not in text:
+        text = "https://" + text
+    url = urllib.parse.urlsplit(text)
+    host = url.hostname or ""
+    if url.scheme not in ("https", "http") or not host or url.username:
+        raise Problem("Type the server's address, such as https://cloud.example.com")
+    if url.scheme == "http":
+        try:
+            near = ipaddress.ip_address(host).is_private
+        except ValueError:
+            near = host == "localhost" or "." not in host or host.endswith((".local", ".lan", ".home.arpa"))
+        if not near:
+            raise Problem("Use https:// for that server: over http:// anyone on the way can read the password.")
+    return text
+
+
+def http_json(url: str, data: dict | None = None, headers: dict | None = None) -> dict:
+    body = urllib.parse.urlencode(data).encode() if data is not None else None
+    req = urllib.request.Request(url, data=body, headers={"User-Agent": "Flo", "Accept": "application/json",
+                                                          **(headers or {})})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        out = json.loads(r.read(1 << 20))
+    return out if isinstance(out, dict) else {}
+
+
+def nextcloud_basic(user: str, password: str) -> dict:
+    token = base64.b64encode(f"{user}:{password}".encode()).decode()
+    return {"Authorization": f"Basic {token}", "OCS-APIRequest": "true"}
+
+
+def add_nextcloud(server: str, user: str, password: str) -> dict:
+    # Files live under the account's id, which isn't always the login name.
+    try:
+        info = http_json(f"{server}/ocs/v2.php/cloud/user?format=json", headers=nextcloud_basic(user, password))
+        user_id = str(info["ocs"]["data"]["id"])
+    except urllib.error.HTTPError as e:
+        raise Problem("The server didn't accept the name or the password." if e.code == 401
+                      else f"The server answered with an error ({e.code}).")
+    except (OSError, ValueError, KeyError, TypeError):
+        raise Problem("That server didn't answer like a Nextcloud. Check the address.")
+    return checked({"type": "webdav", "vendor": "nextcloud", "user": user, "pass": rclonekit.obscure(password),
+                    "url": f"{server}/remote.php/dav/files/{urllib.parse.quote(user_id)}"},
+                   f"Nextcloud ({urllib.parse.urlsplit(server).hostname})", server=server, user=user,
+                   secret=password)  # for links, which rclone doesn't make here
+
+
+def act_add_nextcloud(payload: dict) -> dict:
+    """Nextcloud's Login Flow v2: the browser signs in, Flo gets an app
+    password that can be revoked there and never sees the real one."""
+    rclonekit.need()
+    server = server_url(required(payload, "server")[0])
+    host = urllib.parse.urlsplit(server).netloc
+    try:
+        flow = http_json(f"{server}/index.php/login/v2", {})
+        login, poll = str(flow["login"]), flow["poll"]
+        endpoint, token = str(poll["endpoint"]), str(poll["token"])
+    except (OSError, ValueError, KeyError, TypeError):
+        raise Problem("That server didn't answer like a Nextcloud. Check the address.")
+    for url in (login, endpoint):
+        parts = urllib.parse.urlsplit(url)
+        if parts.netloc != host or parts.scheme != urllib.parse.urlsplit(server).scheme:
+            raise Problem("The server sent the sign-in to another address, so it was stopped.")
+    floplug.open_url(login)
+    until = time.monotonic() + 280
+    while time.monotonic() < until:
+        time.sleep(1.5)
+        try:
+            got = http_json(endpoint, {"token": token})
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                continue  # not signed in yet
+            raise Problem(f"The server answered with an error ({e.code}).")
+        except (OSError, ValueError):
+            continue
+        return add_nextcloud(server, str(got.get("loginName", "")), str(got.get("appPassword", "")))
+    raise Problem("The sign-in was not completed.")
+
+
+def act_add_nextcloud_password(payload: dict) -> dict:
+    server, user, password = required(payload, "server", "user", "password")
+    return add_nextcloud(server_url(server), user, password)
+
+
+def act_add_mega(payload: dict) -> dict:
+    user, password = required(payload, "user", "password")
+    out = checked({"type": "mega", "user": user, "pass": rclonekit.obscure(password),
+                   "2fa": str(payload.get("code", "")).strip()}, "MEGA")
+    forget_code()
+    return out
+
+
+def act_add_proton(payload: dict) -> dict:
+    user, password = required(payload, "user", "password")
+    second = str(payload.get("mailbox", ""))
+    out = checked({"type": "protondrive", "username": user, "password": rclonekit.obscure(password),
+                   "2fa": str(payload.get("code", "")).strip(),
+                   "mailbox_password": rclonekit.obscure(second) if second else ""}, "Proton Drive")
+    forget_code()
+    return out
+
+
+def forget_code() -> None:
+    """A used 2FA code would only make the next connection fail."""
+    a = accounts()[-1]
+    path = conf_path(a["remote"])
+    options = read_conf(path, a["remote"])
+    if options.pop("2fa", None):
+        write_conf(path, a["remote"], options)
+
+
+def act_add_icloud(payload: dict) -> dict:
+    rclone = rclonekit.need()
+    remote = str(payload.get("remote", ""))
+    if remote:  # the second step: Apple's code
+        if not re.fullmatch(r"flo-icloud-\d+", remote):
+            raise Problem("That sign-in is no longer waiting.")
+        conf = home() / f"{remote}.signing-in"
+        if not conf.exists():
+            raise Problem("That sign-in is no longer waiting.")
+        code = re.sub(r"\D", "", str(payload.get("code", "")))
+        argv = ["--continue", "--state", str(payload.get("state", "")), "--result", code]
+    else:
+        user, password = required(payload, "user", "password")
+        remote = new_remote()
+        conf = floplug.private_dir(home()) / f"{remote}.signing-in"
+        write_conf(conf, remote, {"type": "iclouddrive", "apple_id": user, "password": rclonekit.obscure(password)})
+        argv = ["--non-interactive"]
+    r = floplug.run([rclone, "--config", conf, "config", "update", remote, *argv], timeout=90)
+    try:
+        answer = json.loads(r.stdout) if r.stdout.strip().startswith("{") else {}
+    except ValueError:
+        answer = {}
+    if r.returncode != 0 or answer.get("Error"):
+        conf.unlink(missing_ok=True)
+        raise Problem(answer.get("Error") or rclonekit.reason(r.stderr) or "Apple didn't accept the sign-in.")
+    if answer.get("State"):
+        return {"next": {"id": "add", "label": "Continue", "title": "Apple's code",
+                         "message": "Type the six digits Apple shows on your other devices.",
+                         "submit": "Continue", "timeout_ms": 180000,
+                         "payload": {"remote": remote, "state": answer["State"]},
+                         "fields": [field("code", "Code")]}}
+    try:
+        check(conf, remote)
+        os.replace(conf, conf_path(remote))
+    finally:
+        conf.unlink(missing_ok=True)
+    return add_account(remote, "iCloud Drive")
+
+
+def act_add_b2(payload: dict) -> dict:
+    key_id, key = required(payload, "key_id", "key")
+    bucket = str(payload.get("bucket", "")).strip().strip("/")
+    return checked({"type": "b2", "account": key_id, "key": key}, bucket or "Backblaze B2", bucket)
+
+
+def act_add_s3(payload: dict) -> dict:
+    key_id, key = required(payload, "key_id", "key")
+    bucket, region = (str(payload.get(n, "")).strip().strip("/") for n in ("bucket", "region"))
+    options = {"type": "s3", "access_key_id": key_id, "secret_access_key": key, "region": region}
+    if payload.get("other"):
+        endpoint = server_url(required(payload, "endpoint")[0])
+        options.update(provider="Other", endpoint=endpoint)
+        label = bucket or urllib.parse.urlsplit(endpoint).hostname or "S3"
+    else:
+        options.update(provider="AWS")
+        label = bucket or "Amazon S3"
+    return checked(options, label, bucket)
+
+
+def act_add_webdav(payload: dict) -> dict:
+    server = server_url(required(payload, "server")[0])
+    password = str(payload.get("password", ""))
+    return checked({"type": "webdav", "vendor": "other", "url": server, "user": str(payload.get("user", "")).strip(),
+                    "pass": rclonekit.obscure(password) if password else ""},
+                   urllib.parse.urlsplit(server).hostname or "WebDAV")
+
+
+def act_add_sftp(payload: dict) -> dict:
+    address = required(payload, "server")[0].removeprefix("sftp://").rstrip("/")
+    m = re.fullmatch(r"(?:([^@/\s]+)@)?(\[[0-9a-fA-F:]+\]|[^:/@\s]+)(?::(\d{1,5}))?(/.*)?", address)
+    if not m or m[2].startswith("-"):
+        raise Problem("Type the server as user@host, with :port or /folder after it if needed.")
+    password = str(payload.get("password", ""))
+    known = Path.home() / ".ssh" / "known_hosts"
+    if not known.exists():
+        raise Problem(f"Connect once with: ssh {m[1] + '@' if m[1] else ''}{m[2]}\n"
+                      "so that the server's key is known.")
+    options = {"type": "sftp", "host": m[2].strip("[]"), "user": m[1] or "", "port": m[3] or "",
+               "known_hosts_file": known, "shell_type": "none", "pass": rclonekit.obscure(password) if password else ""}
+    if not password and not os.environ.get("SSH_AUTH_SOCK"):
+        keys = [Path.home() / ".ssh" / n for n in ("id_ed25519", "id_ecdsa", "id_rsa")]
+        options["key_file"] = next((str(k) for k in keys if k.exists()), "")
+    return checked(options, m[2].strip("[]"), m[4] or "")
+
+
+def own_remotes() -> list[tuple[str, str]]:
+    """Name and type of what the user set up with rclone itself."""
+    path = Path(os.environ.get("RCLONE_CONFIG") or floplug.config_home() / "rclone" / "rclone.conf")
+    cp = configparser.RawConfigParser(strict=False)
+    try:
+        cp.read(path, encoding="utf-8")
+    except (configparser.Error, UnicodeDecodeError):
+        return []  # encrypted, or not one
+    return [(s, cp.get(s, "type", fallback="")) for s in cp.sections()]
+
+
+def act_use_own(payload: dict) -> dict:
+    name = str(payload.get("name", ""))
+    if name not in [n for n, _ in own_remotes()]:
+        raise Problem("rclone no longer has that remote.")
+    return add_account(name, name, own_config=True)
+
+
+ADD = {
+    "nextcloud": [
+        {"id": "add", "label": "Sign in to Nextcloud\u2026", "title": "Sign in to Nextcloud", "primary": True,
+         "message": "Your browser opens the server's own sign-in.", "submit": "Continue", "timeout_ms": 300000,
+         "fields": [field("server", "Address, such as https://cloud.example.com")]},
+        {"id": "add-password", "label": "Use an app password\u2026", "title": "Nextcloud with an app password",
+         "message": "Make one in Nextcloud, in Settings, Security.", "submit": "Connect", "timeout_ms": 120000,
+         "fields": [field("server", "Address"), field("user", "User"), field("password", "App password", True)]},
+    ],
+    "mega": [
+        {"id": "add", "label": "Sign in to MEGA\u2026", "title": "Sign in to MEGA", "primary": True,
+         "message": "MEGA has no browser sign-in for other apps: the password is kept on this computer, readable only "
+                    "by you.", "submit": "Sign in", "timeout_ms": 150000,
+         "fields": [field("user", "Email"), field("password", "Password", True),
+                    field("code", "Two-factor code, if you use one")]},
+    ],
+    "icloud": [
+        {"id": "add", "label": "Sign in to iCloud\u2026", "title": "Sign in to iCloud", "primary": True,
+         "message": "Apple has no sign-in for other apps: this needs your Apple Account password, not an "
+                    "app-specific one. It is kept on this computer, readable only by you. Apple asks again about every "
+                    "30 days, and Advanced Data Protection must be off.", "submit": "Continue",
+         "timeout_ms": 180000,
+         "fields": [field("user", "Apple Account email"), field("password", "Password", True)]},
+    ],
+    "proton": [
+        {"id": "add", "label": "Sign in to Proton\u2026", "title": "Sign in to Proton Drive", "primary": True,
+         "message": "Open Proton Drive in a browser once first, so that its keys exist. The password is kept on this "
+                    "computer, readable only by you.", "submit": "Sign in", "timeout_ms": 180000,
+         "fields": [field("user", "Proton user"), field("password", "Password", True),
+                    field("code", "Two-factor code, if you use one"),
+                    field("mailbox", "Second (mailbox) password, if you have one", True)]},
+    ],
+    "s3": [
+        {"id": "add-b2", "label": "Add Backblaze B2\u2026", "title": "Backblaze B2", "submit": "Connect",
+         "message": "Make an application key in Backblaze, for one bucket if you can.", "timeout_ms": 120000,
+         "fields": [field("key_id", "Key ID"), field("key", "Application key", True),
+                    field("bucket", "Bucket (needed when the key is for one)")]},
+        {"id": "add-s3", "label": "Add Amazon S3\u2026", "title": "Amazon S3", "submit": "Connect",
+         "timeout_ms": 120000,
+         "fields": [field("key_id", "Access key ID"), field("key", "Secret access key", True),
+                    field("region", "Region", initial="us-east-1"), field("bucket", "Bucket (empty for all)")]},
+        {"id": "add-other", "label": "Add another S3 service\u2026", "title": "Another S3 service",
+         "message": "Cloudflare R2, Wasabi, MinIO, Hetzner and others.", "submit": "Connect", "timeout_ms": 120000,
+         "payload": {"other": True},
+         "fields": [field("endpoint", "Endpoint, such as https://s3.example.com"), field("key_id", "Access key ID"),
+                    field("key", "Secret access key", True), field("region", "Region (often empty)"),
+                    field("bucket", "Bucket (empty for all)")]},
+    ],
+    "remotes": [
+        {"id": "add-webdav", "label": "Add a WebDAV server\u2026", "title": "WebDAV server", "submit": "Connect",
+         "message": "ownCloud, Seafile, Koofr, a NAS and others.", "timeout_ms": 120000,
+         "fields": [field("server", "Address, such as https://dav.example.com/files"), field("user", "User"),
+                    field("password", "Password", True)]},
+        {"id": "add-sftp", "label": "Add an SFTP server\u2026", "title": "SFTP server", "submit": "Connect",
+         "message": "Without a password it uses your SSH keys.", "timeout_ms": 120000,
+         "fields": [field("server", "user@host, with :port or /folder if needed"),
+                    field("password", "Password (empty for a key)", True)]},
+    ],
+}
+
+
+def add_actions() -> list[dict]:
+    return ADD.get(ID) or [sign_in(P["name"])]
+
+
+# --- Commands -----------------------------------------------------------------------------
+
+
+def status(mounts_only: bool) -> dict:
+    rows, items, on = [], [], 0
+    for a in accounts():
+        folder, payload = folder_of(a), {"remote": a["remote"]}
+        if rclonekit.mounted(folder) and (mounts_only or rclonekit.answers(folder)):
+            on += 1
+            rows.append({"id": a["remote"], "label": a["label"], "path": str(folder), "icon": MANIFEST.get("icon", "cloud"),
+                         "disconnect_action": "disconnect", "disconnect_payload": payload})
+            if mounts_only:
+                continue
+            waiting = uploading(a)
+            detail = f"Uploading {floplug.count(waiting, 'file')}" if waiting else a.get("usage") or "Connected"
+            actions = []
+        else:
+            detail = "Not connected"
+            actions = [{"id": "connect", "label": "Connect", "payload": payload, "timeout_ms": 90000}]
+        if a.get("own_config"):
+            out = {"id": "sign-out", "label": "Remove", "payload": payload}
+        else:
+            out = {"id": "sign-out", "label": "Sign out", "danger": True, "payload": payload,
+                   "title": f"Sign out of {a['label']}?", "submit": "Sign out",
+                   "message": "Its folder goes from this computer; the files stay in the cloud."}
+        items.append({"title": a["label"], "detail": detail, "icon": "cloud", "actions": actions + [out]})
+    if mounts_only:
+        return {"mounts": rows}
+    missing = rclonekit.missing()
+    actions = list(add_actions())
+    if ID == "remotes":
+        used = {a["remote"] for a in accounts()}
+        for name, kind in own_remotes():
+            if name not in used:
+                items.append({"title": name, "detail": f"Set up in rclone ({kind})", "icon": "globe",
+                              "actions": [{"id": "use-own", "label": "Connect", "payload": {"name": name},
+                                           "timeout_ms": 90000}]})
+    if not rclonekit.find():
+        actions = [rclonekit.DOWNLOAD_ACTION]
+    all_accounts = accounts()
+    summary = ("Not signed in" if not all_accounts else f"{floplug.count(on, 'folder')} connected" if on
+               else "Not connected")
+    return {"summary": summary, "dependency_missing": missing, "mounts": rows, "items": items, "actions": actions}
+
+
+def disable() -> dict:
+    """All or nothing: with uploads waiting anywhere, nothing is let go."""
+    for a in accounts():
+        refuse_if_uploading(a)
+    for a in accounts():
+        disconnect(a)
+    return {}
+
+
+def resume() -> dict:
+    waiting = [a for a in accounts() if a.get("connected")]
+    for pause in (0, 5, 15):  # the network may still be coming up
+        if not waiting:
+            break
+        time.sleep(pause)
+        for a in list(waiting):
+            try:
+                connect(a)
+                waiting.remove(a)
+            except Problem:
+                pass
+    return {}
+
+
+def make_link(job: dict) -> None:
+    path = Path((job.get("paths") or [""])[0])
+    for a in accounts():
+        folder = folder_of(a)
+        if folder in path.parents:
+            floplug.progress(f"Getting a link for {path.name}\u2026")
+            rel = str(path.relative_to(folder))
+            if ID == "nextcloud":
+                url = nextcloud_link(a, rel)
+            else:
+                inside = "/".join(x for x in (a.get("path", "").strip("/"), rel) if x)
+                r = floplug.run([rclonekit.need(), *conf_args(a), "link", f"{a['remote']}:{inside}"], timeout=60)
+                url = r.stdout.strip()
+                if r.returncode != 0 or not url.startswith("https://"):
+                    raise Problem(rclonekit.reason(r.stderr) or "The cloud gave no link.")
+            floplug.done(f"Link for {path.name} copied", copy=url)
+            return
+    raise Problem("That isn't in a connected account.")
+
+
+def nextcloud_link(a: dict, rel: str) -> str:
+    try:
+        out = http_json(f"{a['server']}/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json",
+                        {"path": "/" + rel, "shareType": 3}, nextcloud_basic(a["user"], a["secret"]))
+        return str(out["ocs"]["data"]["url"])
+    except (OSError, ValueError, KeyError, TypeError):
+        raise Problem("The server gave no link; it may not allow public ones.")
+
+
+def main() -> None:
+    if ID not in PROVIDERS:
+        sys.exit("flo-cloud: no provider in manifest.json")
+    add = {"nextcloud": act_add_nextcloud, "mega": act_add_mega, "icloud": act_add_icloud,
+           "proton": act_add_proton}.get(ID, act_add_oauth)
+    floplug.main(
+        status=status,
+        actions={"get-rclone": rclonekit.download, "add": add, "add-password": act_add_nextcloud_password,
+                 "add-b2": act_add_b2, "add-s3": act_add_s3, "add-other": act_add_s3, "add-webdav": act_add_webdav,
+                 "add-sftp": act_add_sftp, "use-own": act_use_own, "connect": act_connect,
+                 "disconnect": act_disconnect, "sign-out": act_sign_out},
+        tools={"link": make_link}, disable=disable, enable=resume, resume=resume, cleanup=disable)
+
+
+if __name__ == "__main__":
+    main()

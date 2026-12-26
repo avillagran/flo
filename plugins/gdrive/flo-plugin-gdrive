@@ -30,6 +30,11 @@ import webbrowser
 from datetime import datetime
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+import rclonekit  # noqa: E402
+
 REMOTE_NAME = "flo-gdrive"
 IS_MACOS = platform.system() == "Darwin"
 INTERVAL_MAP = {
@@ -148,7 +153,9 @@ def find_rclone() -> str:
         for candidate in ("/opt/homebrew/bin/rclone", "/usr/local/bin/rclone"):
             if os.access(candidate, os.X_OK):
                 return candidate
-    return ""
+    # The one the cloud plugins download when there is none.
+    own = str(rclonekit.own_path())
+    return own if os.access(own, os.X_OK) else ""
 
 
 def parse_rclone_ini(path: Path) -> configparser.RawConfigParser:
@@ -646,6 +653,14 @@ def do_unmount(mp: Path) -> tuple[bool, str]:
     return False, "Could not unmount Google Drive (close open files first)"
 
 
+def remember_connected(on: bool) -> None:
+    """What Flo connects again when it starts (cmd_resume)."""
+    state = load_state()
+    if bool(state.get("connected")) != on:
+        state["connected"] = on
+        save_state(state)
+
+
 def do_mount(rclone_bin: str) -> tuple[bool, str, str]:
     mp = mount_path()
     mp.mkdir(parents=True, exist_ok=True)
@@ -670,8 +685,9 @@ def do_mount(rclone_bin: str) -> tuple[bool, str, str]:
         if r.returncode == 0:
             for _ in range(30):
                 if is_mounted(mp):
-                    return True, "Mounted Google Drive", str(mp)
+                    break
                 time.sleep(0.15)
+            remember_connected(True)
             return True, "Mounted Google Drive", str(mp)
         last_err = r.stderr.strip() or r.stdout.strip() or last_err
     return False, last_err, ""
@@ -1361,7 +1377,7 @@ def cmd_status(mounts_only: bool = False) -> int:
 
     dep_missing = ""
     if not rclone_bin:
-        dep_missing = f"Requires rclone. Install it with: {install_hint()}"
+        dep_missing = rclonekit.missing()
 
     items = []
     conn_info: dict = {}
@@ -1492,6 +1508,8 @@ def cmd_status(mounts_only: bool = False) -> int:
             parts.append(f"{sync_count} sync rule" + ("" if sync_count == 1 else "s"))
         summary = " \u00b7 ".join(parts)
 
+    if not rclone_bin:
+        actions = [rclonekit.DOWNLOAD_ACTION]
     print(json.dumps({
         "summary": summary,
         "dependency_missing": dep_missing,
@@ -1585,9 +1603,23 @@ def cmd_action(act: str, payload: dict) -> int:
         print(json.dumps({"ok": False, "error": msg}))
         return 1
 
+    if act == "get-rclone":
+        try:
+            print(json.dumps({"ok": True, **rclonekit.download()}))
+            return 0
+        except floplug.Problem as e:
+            print(json.dumps({"ok": False, "error": str(e)}))
+            return 1
+
     if act == "unmount":
+        waiting = pending_uploads()
+        if waiting:
+            print(json.dumps({"ok": False, "error": f"{files_text(waiting)} still uploading to Google Drive. "
+                              "Wait until they finish."}))
+            return 1
         ok, err = do_unmount(mount_path())
         if ok:
+            remember_connected(False)
             print(json.dumps({"ok": True, "message": "Google Drive disconnected"}))
             return 0
         print(json.dumps({"ok": False, "error": err}))
@@ -1723,6 +1755,30 @@ def cmd_enable() -> int:
     return 0
 
 
+def cmd_resume() -> int:
+    """Flo started: the Drive that was connected before a restart returns."""
+    rclone_bin = find_rclone()
+    if not (rclone_bin and is_signed_in() and load_state().get("connected")):
+        return 0
+    for pause in (0, 5, 15):  # the network may still be coming up
+        time.sleep(pause)
+        if do_mount(rclone_bin)[0]:
+            break
+    return 0
+
+
+def make_link(job: dict) -> None:
+    path = Path((job.get("paths") or [""])[0])
+    if mount_path() not in path.parents:
+        raise floplug.Problem("That isn't in the connected Drive.")
+    floplug.progress(f"Getting a link for {path.name}\u2026")
+    r = floplug.run([find_rclone(), "--config", rclone_conf(), "link",
+                     f"{REMOTE_NAME}:{path.relative_to(mount_path())}"], timeout=60)
+    if r.returncode != 0 or not r.stdout.startswith("https://"):
+        raise floplug.Problem(rclonekit.reason(r.stderr) or "Google gave no link.")
+    floplug.done(f"Link for {path.name} copied", copy=r.stdout.strip())
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         sys.stderr.write("usage: flo-plugin-gdrive status|action <id>|run-sync <id>|enable|disable|cleanup\n")
@@ -1736,6 +1792,10 @@ def main() -> int:
         return cmd_disable()
     if cmd == "enable":
         return cmd_enable()
+    if cmd == "resume":
+        return cmd_resume()
+    if cmd == "run":
+        floplug.main(tools={"link": make_link})
     if cmd == "run-sync" and len(sys.argv) >= 3:
         ok, msg = run_sync_rule(sys.argv[2])
         if not ok:

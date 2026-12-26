@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Flo plugin: KDE Connect (or GSConnect's daemon), files to paired phones."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+from floplug import Problem  # noqa: E402
+
+
+def devices(which: str = "--list-available") -> list[dict]:
+    r = floplug.run([floplug.need("kdeconnect-cli", "kdeconnect"), which, "--id-name-only"], timeout=10)
+    out = []
+    for line in r.stdout.splitlines():
+        ident, _, name = line.strip().partition(" ")
+        if ident and name:
+            out.append({"id": ident, "label": name})
+    return out
+
+
+def targets(_job: dict) -> dict:
+    return {"targets": devices(), "empty": "No paired device is near. Open KDE Connect on it, on the same network."}
+
+
+def send(job: dict) -> None:
+    device = next((d for d in devices() if d["id"] == job.get("target")), None)
+    if device is None:
+        raise Problem("That device is no longer there.")
+    cli, paths = floplug.need("kdeconnect-cli"), job.get("paths", [])
+    for n, path in enumerate(paths):
+        floplug.progress(f"Sending {Path(path).name} to {device['label']}\u2026", n / len(paths))
+        r = floplug.run([cli, "--device", device["id"], "--share", path], timeout=60)
+        if r.returncode != 0:
+            raise Problem(floplug.last_line(r.stderr, r.stdout) or "KDE Connect could not send the files.")
+    floplug.done(f"KDE Connect is sending to {device['label']}")  # its daemon goes on
+
+
+def status(_mounts_only: bool) -> dict:
+    if not floplug.which("kdeconnect-cli"):
+        return {"summary": "Not installed", "dependency_missing": "Needs KDE Connect here and its app on the phone. "
+                + floplug.install_hint("kdeconnect")}
+    near = devices()
+    return {"summary": f"{floplug.count(len(near), 'device')} near" if near else "No paired device is near",
+            "items": [{"title": d["label"], "detail": "Connected", "icon": "smartphone"} for d in near],
+            "actions": [{"id": "pair", "label": "Pair a device in KDE Connect"}] if floplug.which("kdeconnect-app")
+            else []}
+
+
+def pair(_payload: dict) -> dict:
+    import subprocess
+    subprocess.Popen([floplug.need("kdeconnect-app")], start_new_session=True, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return {}
+
+
+floplug.main(status=status, tools={"send": send}, targets={"send": targets}, actions={"pair": pair})

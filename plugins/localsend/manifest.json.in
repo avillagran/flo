@@ -1,0 +1,19 @@
+{
+  "id": "localsend",
+  "name": "LocalSend",
+  "description": "Send to phones and computers nearby: choose the device, see it go, cancel it.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-localsend",
+  "icon": "smartphone",
+  "group": "share",
+  "arch": "any",
+  "mounts": false,
+  "tools": [
+    {
+      "id": "send",
+      "label": "LocalSend…",
+      "menu": "share",
+      "pick": "Looking for devices…"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "vault",
+  "name": "Encrypted folders",
+  "description": "Folders whose files and names are encrypted, on a disk or in any cloud.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-vault",
+  "icon": "lock",
+  "group": "cloud",
+  "arch": "any"
+}

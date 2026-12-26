@@ -1,0 +1,27 @@
+{
+  "id": "privacy",
+  "name": "Clean metadata",
+  "description": "Copies of photos, videos and PDFs without place, camera, author or dates.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-privacy",
+  "icon": "lock",
+  "group": "tool",
+  "arch": "any",
+  "mounts": false,
+  "tools": [
+    {
+      "id": "clean",
+      "label": "Copy without metadata",
+      "icon": "lock",
+      "menu": "tools",
+      "types": [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "video/*",
+        "audio/*",
+        "application/pdf"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Flo plugin: LocalSend, through its command-line program.
+
+localsend-cli has no command that lists devices, so finding them is asking
+it to send to a name nobody has and reading what it discovers meanwhile.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import secrets
+import socket
+import subprocess
+import tarfile
+import threading
+import time
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+from floplug import Problem  # noqa: E402
+
+VERSION = "1.19.1"
+SHA256 = {
+    ("linux", "x86_64"): ("linux-x86-64-musl", "62a1d957737e3fbaad5dfdff9d8c527f09e05c1164a185cdaa61b8c2602ededa"),
+    ("linux", "aarch64"): ("linux-arm-64-musl", "5f491756789930a2609ee57001dfc71947af565d8afdbb5582c05e62049257fb"),
+    ("macos", "aarch64"): ("macos-arm-64", "d8f7c6d2c37d0be31b62778f134b90a79ce7390d58c773f44ba0e87dc9295178"),
+    ("macos", "x86_64"): ("macos-x86-64", "94cead8385fc5c9a059e738ce79929ecf304378b42d8eab7ebb3b90082f43acf"),
+}
+UNITS = {"B": 1, "K": 1024, "M": 1024 ** 2, "G": 1024 ** 3, "T": 1024 ** 4}
+SIZE = r"([\d.]+)\s*([KMGT]?)i?B"
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+
+def own_path() -> Path:
+    return floplug.tools_dir() / f"localsend-cli-{VERSION}" / "localsend-cli"
+
+
+def find() -> str:
+    return floplug.which("localsend-cli") or (str(own_path()) if os.access(own_path(), os.X_OK) else "")
+
+
+def download(_payload: dict) -> dict:
+    name, digest = SHA256.get(("macos" if floplug.IS_MACOS else "linux", floplug.ARCH), ("", ""))
+    if not digest:
+        raise Problem("LocalSend has no download for this computer.")
+    folder = own_path().parent
+    folder.mkdir(parents=True, exist_ok=True)
+    archive = folder / "localsend-cli.tar.gz"
+    floplug.download(f"https://github.com/localsend/localsend/releases/download/v{VERSION}/"
+                     f"LocalSend-CLI-{VERSION}-{name}.tar.gz", digest, archive)
+    with tarfile.open(archive) as t:
+        member = next((m for m in t.getmembers() if m.isfile() and Path(m.name).name == "localsend-cli"), None)
+        if member is None:
+            raise Problem("The download has no localsend-cli in it.")
+        tmp = floplug.temp_beside(folder, "")
+        with open(tmp, "wb") as out:
+            src = t.extractfile(member)
+            while chunk := src.read(1 << 20):
+                out.write(chunk)
+    os.chmod(tmp, 0o755)
+    os.replace(tmp, own_path())
+    archive.unlink()
+    return {"message": "LocalSend is ready"}
+
+
+def port_args() -> list[str]:
+    """The usual port, or a free one while the LocalSend app has it."""
+    with socket.socket() as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(("0.0.0.0", 53317))
+            return []
+        except OSError:
+            pass
+    with socket.socket() as s:
+        s.bind(("0.0.0.0", 0))
+        return ["--port", str(s.getsockname()[1])]
+
+
+def lines_of(p: subprocess.Popen):
+    """What it prints, a line at a time; its status line ends in \\r."""
+    buf = b""
+    while chunk := os.read(p.stdout.fileno(), 4096):
+        buf += chunk
+        *whole, buf = re.split(rb"[\r\n]+", buf)
+        for line in whole:
+            yield ANSI.sub("", line.decode("utf-8", "replace")).strip()
+    yield ANSI.sub("", buf.decode("utf-8", "replace")).strip()
+
+
+def targets(_job: dict) -> dict:
+    cli = find()
+    if not cli:
+        raise Problem("LocalSend isn't here yet: download it in its settings.")
+    p = floplug.popen([cli, *port_args(), "send", "--to", f"flo-discover-{secrets.token_hex(6)}", "--text", "."],
+                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    timer = threading.Timer(6, p.terminate)
+    timer.start()
+    found: dict[str, dict] = {}
+    try:
+        for line in lines_of(p):
+            m = re.fullmatch(r"D\s+(.+) \(([^()]+)\)", line)
+            if m:
+                found.setdefault(m[2], {"id": m[1], "label": m[1], "detail": m[2]})
+    finally:
+        timer.cancel()
+        p.wait()
+        floplug.finished(p)
+    names = [t["label"] for t in found.values()]
+    for t in found.values():  # two with one name are told apart by address
+        if names.count(t["label"]) > 1:
+            t["id"], t["label"] = t["detail"], f"{t['label']} ({t['detail']})"
+    return {"targets": sorted(found.values(), key=lambda t: t["label"].lower()),
+            "empty": "No device was found. Open LocalSend on the other device, on the same network."}
+
+
+def number(value: str, unit: str) -> float:
+    return float(value) * UNITS[unit or "B"]
+
+
+def send(job: dict) -> None:
+    cli, to, paths = find(), job.get("target", ""), job.get("paths", [])
+    if not cli or not to or not paths:
+        raise Problem("Nothing to send.")
+    floplug.progress(f"Waiting for {to} to accept\u2026")
+    p = floplug.popen([cli, *port_args(), "send", "--to", to, "--", *paths], stdout=subprocess.PIPE,
+                      stderr=subprocess.STDOUT)
+    last, shown = "", 0.0
+    for line in lines_of(p):
+        if m := re.search(SIZE + r"\s*/\s*" + SIZE, line):
+            sent, total = number(m[1], m[2]), number(m[3], m[4])
+            if total > 0 and sent > 0 and time.monotonic() - shown > 0.2:
+                shown = time.monotonic()
+                floplug.progress(f"Sending to {to}\u2026", sent / total)
+        elif line:
+            last = line
+    if p.wait() != 0:
+        why = re.sub(r"^(Error:|[A-Z])\s+", "", last)
+        if "not discovered" in why:
+            why = f"{to} is no longer there."
+        elif "eclined" in why or "ejected" in why:
+            why = f"{to} declined the files."
+        raise Problem(why or f"The files could not be sent to {to}.")
+    floplug.done(f"Sent to {to}")
+
+
+def status(_mounts_only: bool) -> dict:
+    app = floplug.which("localsend") or floplug.which("localsend_app")
+    actions = []
+    if app:
+        actions.append({"id": "open-app", "label": "Open LocalSend to receive files"})
+    if not find():
+        return {"summary": "Not ready", "dependency_missing": "Needs LocalSend's command-line program. Download it "
+                "below.", "actions": [{"id": "download", "label": "Download LocalSend (5 MB)", "primary": True,
+                                       "timeout_ms": 300000}] + actions}
+    return {"summary": "Ready: Share, LocalSend", "actions": actions}
+
+
+def open_app(_payload: dict) -> dict:
+    app = floplug.which("localsend") or floplug.which("localsend_app")
+    if not app:
+        raise Problem("The LocalSend app isn't installed.")
+    subprocess.Popen([app], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL)
+    return {}
+
+
+floplug.main(status=status, actions={"download": download, "open-app": open_app}, tools={"send": send},
+             targets={"send": targets})

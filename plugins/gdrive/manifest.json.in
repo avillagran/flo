@@ -1,8 +1,24 @@
 {
   "id": "gdrive",
   "name": "Google Drive",
-  "description": "Mount Google Drive and configure automatic folder sync via rclone.",
+  "description": "Your Google Drive as a folder, and folders synced on a schedule.",
   "version": "@PROJECT_VERSION@",
   "entry": "flo-plugin-gdrive",
-  "icon": "globe"
+  "icon": "cloud",
+  "group": "cloud",
+  "arch": "any",
+  "resume": true,
+  "tools": [
+    {
+      "id": "link",
+      "label": "Copy Google Drive link…",
+      "icon": "link",
+      "menu": "share",
+      "inside_mount": true,
+      "max": 1,
+      "title": "Copy a public link",
+      "message": "Anyone with the link will be able to open it.",
+      "submit": "Copy link"
+    }
+  ]
 }

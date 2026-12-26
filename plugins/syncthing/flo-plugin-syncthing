@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Flo plugin: Syncthing's folders in the sidebar, their state, and the
+copies it leaves when two computers changed the same file. Talks to
+Syncthing's own API on this computer with the key from its configuration."""
+
+from __future__ import annotations
+
+import json
+import os
+import ssl
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+from floplug import Problem  # noqa: E402
+
+STATES = {"idle": "Up to date", "scanning": "Looking for changes", "syncing": "Syncing", "sync-preparing": "Syncing",
+          "sync-waiting": "Waiting to sync", "scan-waiting": "Waiting to look for changes", "error": "Error"}
+
+
+def config_file() -> Path | None:
+    state = floplug.xdg("XDG_STATE_HOME", ".local/state")
+    for folder in (state / "syncthing", floplug.config_home() / "syncthing",
+                   Path.home() / "Library/Application Support/Syncthing"):
+        if (folder / "config.xml").is_file():
+            return folder / "config.xml"
+    return None
+
+
+class Api:
+    def __init__(self) -> None:
+        path = config_file()
+        gui = ET.parse(path).getroot().find("gui") if path else None
+        if gui is None:
+            raise Problem("Syncthing hasn't been set up yet. Start it once.")
+        address = (gui.findtext("address") or "127.0.0.1:8384").strip()
+        host, _, port = address.rpartition(":")
+        if host in ("", "0.0.0.0", "[::]", "*"):
+            host = "127.0.0.1"
+        if host not in ("127.0.0.1", "localhost", "[::1]"):
+            raise Problem("Syncthing's address isn't on this computer.")
+        tls = gui.get("tls") == "true"
+        self.base = f"{'https' if tls else 'http'}://{host}:{port}"
+        self.key = gui.findtext("apikey") or ""
+        # Its certificate is its own; this never leaves the computer.
+        self.context = ssl._create_unverified_context() if tls else None
+
+    def __call__(self, path: str, method: str = "GET", body=None):
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(self.base + path, data=data, method=method,
+                                     headers={"X-API-Key": self.key, "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=4, context=self.context) as r:
+                text = r.read()
+        except urllib.error.HTTPError as e:
+            raise Problem(f"Syncthing answered with an error ({e.code}).")
+        except OSError:
+            raise Problem("Syncthing isn't running.")
+        return json.loads(text) if text.strip() else None
+
+
+def folder_path(f: dict) -> str:
+    return os.path.expanduser(str(f.get("path", ""))).rstrip("/")
+
+
+def status(mounts_only: bool) -> dict:
+    if not config_file():
+        return {"summary": "Not set up", "dependency_missing": "Needs Syncthing, started once. "
+                + floplug.install_hint("syncthing"), "mounts": []}
+    try:
+        api = Api()
+        folders = api("/rest/config/folders") or []
+    except Problem as e:
+        return {"summary": "Not running", "dependency_missing": str(e), "mounts": []}
+    mounts = [{"id": f["id"], "label": f.get("label") or Path(folder_path(f)).name, "path": folder_path(f),
+               "icon": "refresh"} for f in folders if os.path.isdir(folder_path(f))]
+    if mounts_only:
+        return {"mounts": mounts}
+    items, busy = [], 0
+    for f in folders:
+        payload, name = {"folder": f["id"]}, f.get("label") or f["id"]
+        if f.get("paused"):
+            detail, actions = "Paused", [{"id": "resume-folder", "label": "Resume", "payload": payload}]
+        else:
+            st = api("/rest/db/status?folder=" + urllib.parse.quote(f["id"])) or {}
+            detail = STATES.get(st.get("state", ""), st.get("state", ""))
+            need = st.get("needBytes") or 0
+            busy += bool(need)
+            if need:
+                detail += f" \u00b7 {floplug.size_text(need)} to go"
+            if st.get("errors") or st.get("pullErrors"):
+                detail += f" \u00b7 {floplug.count(st.get('errors') or st.get('pullErrors'), 'error')}"
+            actions = [{"id": "scan", "label": "Scan now", "payload": payload},
+                       {"id": "pause-folder", "label": "Pause", "payload": payload}]
+        items.append({"title": name, "detail": detail, "icon": "refresh", "open_path": folder_path(f),
+                      "actions": actions})
+    links = (api("/rest/system/connections") or {}).get("connections") or {}
+    near = sum(1 for c in links.values() if c.get("connected"))
+    return {"summary": ("Syncing" if busy else "Up to date") + f" \u00b7 {floplug.count(near, 'device')} connected",
+            "mounts": [], "items": items, "actions": [{"id": "open", "label": "Open Syncthing in the browser"}]}
+
+
+def folder_id(payload: dict) -> str:
+    ident = str(payload.get("folder", ""))
+    if not ident:
+        raise Problem("That folder is no longer there.")
+    return urllib.parse.quote(ident, safe="")
+
+
+def pause(paused: bool):
+    def act(payload: dict) -> dict:
+        Api()(f"/rest/config/folders/{folder_id(payload)}", "PATCH", {"paused": paused})
+        return {}
+    return act
+
+
+def scan(payload: dict) -> dict:
+    Api()(f"/rest/db/scan?folder={folder_id(payload)}", "POST")
+    return {"message": "Syncthing is looking for changes"}
+
+
+def conflicts(job: dict) -> None:
+    top = Path(job["folder"])
+    floplug.progress(f"Looking for conflicts in {top.name}\u2026")
+    found, until, whole = [], time.monotonic() + 60, True
+    for at, folders, names in os.walk(top):
+        folders[:] = [d for d in folders if d not in (".stversions", ".stfolder")]
+        found += [str((Path(at) / n).relative_to(top)) for n in names if ".sync-conflict-" in n]
+        if time.monotonic() > until or len(found) >= 500:
+            whole = False
+            break
+    if not found:
+        floplug.done("No conflicts" if whole else "No conflicts so far; the folder is very large")
+        return
+    text = "Syncthing kept both versions of these. Compare them and delete the one you don't want.\n\n"
+    floplug.done(report={"title": floplug.count(len(found), "conflict"), "text": text + "\n".join(sorted(found))},
+                 copy="", select=str(top / sorted(found)[0]) if "/" not in sorted(found)[0] else "")
+
+
+floplug.main(status=status, tools={"conflicts": conflicts},
+             actions={"open": lambda _: floplug.open_url(Api().base), "scan": scan, "pause-folder": pause(True),
+                      "resume-folder": pause(False)})

@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Flo plugin: encrypted folders. What is kept in one is encrypted, names
+included, in an ordinary folder that can live on a disk or in any cloud.
+
+It is rclone's "crypt" format with no salt of its own, so the folder and its
+password are all it takes to open it, here or with rclone anywhere. The
+password is asked at every unlock and never stored; nothing decrypted is
+written to disk (what programs edit in place waits in memory-backed
+$XDG_RUNTIME_DIR)."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+import rclonekit  # noqa: E402
+from floplug import Problem  # noqa: E402
+
+MARK = ".flo-vault"
+REMOTE = "flovault"
+
+
+def home() -> Path:
+    return floplug.config_home() / "flo" / "plugins" / "vault"
+
+
+def vaults() -> list[dict]:
+    data = floplug.load_json(home() / "state.json", {})
+    return [v for v in data.get("vaults", []) if isinstance(v, dict) and v.get("folder") and v.get("label")]
+
+
+def save(all_vaults: list[dict]) -> None:
+    floplug.private_dir(home())
+    floplug.write_private(home() / "state.json", json.dumps({"vaults": all_vaults}, indent=2) + "\n")
+
+
+def vault(payload: dict) -> dict:
+    for v in vaults():
+        if v["label"] == payload.get("vault"):
+            return v
+    raise Problem("That folder is no longer here.")
+
+
+def opened(v: dict) -> Path:
+    return floplug.cache_home() / "flo" / "mounts" / "vault" / v["label"]
+
+
+def cache_of(v: dict) -> Path:
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+    if not runtime:
+        raise Problem("There is no private memory folder (XDG_RUNTIME_DIR) to work in.")
+    return floplug.private_dir(Path(runtime) / "flo-vault" / re.sub(r"\W", "_", v["label"]))
+
+
+def crypt_env(folder: str, password: str) -> dict:
+    """The remote exists only in the environment of rclone: no file has it."""
+    key = f"RCLONE_CONFIG_{REMOTE.upper()}_"
+    return {key + "TYPE": "crypt", key + "REMOTE": folder, key + "PASSWORD": rclonekit.obscure(password),
+            key + "FILENAME_ENCRYPTION": "standard", "RCLONE_CONFIG": "/dev/null"}
+
+
+def rclone(env: dict, *args, data: str | None = None):
+    return floplug.run([rclonekit.need(), *args], timeout=40, env={**os.environ, **env}, input=data)
+
+
+def typed_folder(payload: dict) -> Path:
+    text = os.path.expanduser(str(payload.get("folder", "")).strip())
+    if not text.startswith("/"):
+        raise Problem("Type the folder's whole path, such as ~/Private")
+    folder = Path(os.path.normpath(text))
+    inside = Path.home()
+    if folder in (Path("/"), inside) or folder in inside.parents:
+        raise Problem("Choose a folder made for this.")
+    return folder
+
+
+def unlock(v: dict, password: str) -> dict:
+    if not password:
+        raise Problem("Type the password.")
+    if rclonekit.mounted(opened(v)) and rclonekit.answers(opened(v)):
+        return {"open_path": str(opened(v))}
+    if not os.path.isdir(v["folder"]):
+        raise Problem(f"{floplug.tilde(v['folder'])} isn't there. Connect the disk or cloud that has it.")
+    env = crypt_env(v["folder"], password)
+    # A wrong password must not open: what was written then would be lost
+    # among files encrypted with another.
+    if rclone(env, "cat", f"{REMOTE}:{MARK}").stdout.strip() != MARK:
+        names = rclone(env, "lsf", f"{REMOTE}:", "--max-depth", "1").stdout.strip()
+        if not names:
+            raise Problem("That password doesn't open it.")
+    rclonekit.mount(f"{REMOTE}:", opened(v), ["--cache-dir", str(cache_of(v)), "--vfs-cache-mode", "minimal",
+                                              "--vfs-write-back", "1s", "--vfs-cache-max-age", "1m",
+                                              "--volname", v["label"]], env)
+    return {"message": f"{v['label']} is open", "open_path": str(opened(v))}
+
+
+def add(folder: Path) -> dict:
+    all_vaults = vaults()
+    if any(v["folder"] == str(folder) for v in all_vaults):
+        raise Problem("That folder is already in the list.")
+    label, n, used = folder.name, 1, {v["label"] for v in all_vaults}
+    while label in used:
+        n += 1
+        label = f"{folder.name} {n}"
+    v = {"folder": str(folder), "label": label}
+    save(all_vaults + [v])
+    return v
+
+
+def act_create(payload: dict) -> dict:
+    rclonekit.need()
+    folder, password = typed_folder(payload), str(payload.get("password", ""))
+    if len(password) < 10:
+        raise Problem("Use a password of 10 characters or more: it is all that protects the folder.")
+    if password != str(payload.get("again", "")):
+        raise Problem("The two passwords are different.")
+    if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
+        raise Problem(f"{floplug.tilde(folder)} isn't empty. Choose a new folder, then move your files into it.")
+    folder.mkdir(parents=True, exist_ok=True)
+    r = rclone(crypt_env(str(folder), password), "rcat", f"{REMOTE}:{MARK}", data=MARK)
+    if r.returncode != 0:
+        raise Problem(rclonekit.reason(r.stderr) or "The folder can't be written.")
+    return unlock(add(folder), password)
+
+
+def act_open_existing(payload: dict) -> dict:
+    rclonekit.need()
+    folder = typed_folder(payload)
+    if not folder.is_dir() or not any(folder.iterdir()):
+        raise Problem(f"{floplug.tilde(folder)} isn't an encrypted folder.")
+    before = vaults()
+    v = add(folder)
+    try:
+        return unlock(v, str(payload.get("password", "")))
+    except Problem:
+        save(before)
+        raise
+
+
+def lock(v: dict) -> None:
+    if not rclonekit.mounted(opened(v)):
+        return
+    waiting = rclonekit.pending(cache_of(v))
+    if waiting:
+        raise Problem(f"{floplug.count(waiting, 'file is', 'files are')} still being encrypted. Try again in a moment.")
+    if why := rclonekit.let_go(opened(v)):
+        raise Problem(why)
+
+
+def act_lock(payload: dict) -> dict:
+    v = vault(payload)
+    lock(v)
+    return {"message": f"{v['label']} is locked"}
+
+
+def act_forget(payload: dict) -> dict:
+    v = vault(payload)
+    lock(v)
+    save([x for x in vaults() if x["label"] != v["label"]])
+    return {"message": f"{v['label']} is off the list; its folder stays"}
+
+
+def disable() -> dict:
+    for v in vaults():
+        lock(v)
+    return {}
+
+
+def password_field(name: str = "password", label: str = "Password") -> dict:
+    return {"name": name, "label": label, "secret": True}
+
+
+def status(mounts_only: bool) -> dict:
+    rows, items = [], []
+    for v in vaults():
+        payload = {"vault": v["label"]}
+        on = rclonekit.mounted(opened(v))
+        if on:
+            rows.append({"id": v["label"], "label": v["label"], "path": str(opened(v)), "icon": "lock",
+                         "disconnect_action": "lock", "disconnect_payload": payload})
+        actions = [] if on else [{"id": "unlock", "label": "Unlock\u2026", "title": f"Unlock {v['label']}",
+                                  "submit": "Unlock", "payload": payload, "fields": [password_field()]}]
+        items.append({"title": v["label"], "detail": f"{floplug.tilde(v['folder'])} \u00b7 "
+                      + ("unlocked" if on else "locked"), "icon": "lock",
+                      "actions": actions + [{"id": "forget", "label": "Remove from the list", "payload": payload}]})
+    if mounts_only:
+        return {"mounts": rows}
+    actions = [
+        {"id": "create", "label": "New encrypted folder\u2026", "title": "New encrypted folder", "primary": True,
+         "message": "Nobody can recover a forgotten password, and the files with it.", "submit": "Create",
+         "fields": [{"name": "folder", "label": "Folder, such as ~/Private"}, password_field(),
+                    password_field("again", "The password again")]},
+        {"id": "open-existing", "label": "Open one that exists\u2026", "title": "Open an encrypted folder",
+         "submit": "Open", "fields": [{"name": "folder", "label": "Folder"}, password_field()]},
+    ] if rclonekit.find() else [rclonekit.DOWNLOAD_ACTION]
+    return {"summary": f"{len(rows)} unlocked" if rows else "Locked" if items else "None yet",
+            "dependency_missing": rclonekit.missing(), "mounts": rows, "items": items, "actions": actions}
+
+
+floplug.main(status=status, disable=disable, cleanup=disable,
+             actions={"get-rclone": rclonekit.download, "create": act_create, "open-existing": act_open_existing,
+                      "unlock": lambda p: unlock(vault(p), str(p.get("password", ""))), "lock": act_lock,
+                      "forget": act_forget})

@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Flo plugin: AirDrop through Omdrop (github.com/netmojo-systems/omdrop-plugin).
+
+Omdrop drives the Wi-Fi card, which only some cards allow. Looking for
+devices announces this computer over Bluetooth, so it happens only when the
+user asks to send."""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+from floplug import Problem  # noqa: E402
+
+GUIDE = "https://github.com/netmojo-systems/omdrop-plugin#install"
+
+
+def omdrop(*args, timeout: float = 15):
+    r = floplug.run([floplug.need("omdrop"), *args], timeout=timeout)
+    try:
+        return json.loads(r.stdout)
+    except ValueError:
+        if r.returncode != 0:
+            raise Problem(floplug.last_line(r.stderr, r.stdout) or "Omdrop didn't answer.")
+        return None
+
+
+def targets(_job: dict) -> dict:
+    found = omdrop("peers", "-n", "--json", timeout=28)
+    out = []
+    for p in found if isinstance(found, list) else []:
+        name = str(p.get("name") or "")
+        if p.get("mac") and name and not name.startswith("("):
+            out.append({"id": str(p["mac"]), "label": name})
+    return {"targets": out, "empty": "No device was found. On the iPhone, open AirDrop in Control Center and choose "
+                                     "Everyone for 10 Minutes."}
+
+
+def send(job: dict) -> None:
+    to, paths = str(job.get("target", "")), job.get("paths", [])
+    if not re.fullmatch(r"[0-9A-Fa-f:]{11,17}", to) or not paths:
+        raise Problem("Choose a device to send to.")
+    floplug.progress("Waiting for the other device to accept\u2026")
+    p = floplug.popen([floplug.need("omdrop"), "send", "--to", to, "--", *paths], stderr=subprocess.PIPE,
+                      stdout=subprocess.DEVNULL)
+    last, buf = "", b""
+    while chunk := p.stderr.read1(4096):
+        buf += chunk
+        *whole, buf = re.split(rb"[\r\n]+", buf)
+        for raw in whole:
+            line = raw.decode("utf-8", "replace").strip()
+            m = re.fullmatch(r"(\d+) / (\d+) bytes", line)
+            if m and int(m[2]):
+                floplug.progress("Sending with AirDrop\u2026", int(m[1]) / int(m[2]))
+            elif line:
+                last = line
+    if p.wait() != 0:
+        raise Problem(last or buf.decode("utf-8", "replace").strip() or "The files could not be sent.")
+    floplug.done("Sent with AirDrop")
+
+
+def status(_mounts_only: bool) -> dict:
+    if not floplug.which("omdrop"):
+        return {"summary": "Not installed", "dependency_missing": "Needs Omdrop and a Wi-Fi card it can drive (some "
+                "Apple Silicon Macs and a few PC cards).",
+                "actions": [{"id": "guide", "label": "Open Omdrop's guide", "primary": True}]}
+    try:
+        st = omdrop("status", "--json") or {}
+    except Problem as e:
+        return {"summary": "Not ready", "dependency_missing": str(e),
+                "actions": [{"id": "doctor", "label": "Check this computer in a terminal", "primary": True}]}
+    on = bool(st.get("receiving"))
+    items = [{"title": "Receive files", "icon": "downloads",
+              "detail": f"Visible as {st.get('name') or 'this computer'}" if on else str(st.get("reason") or "Off"),
+              "actions": [{"id": "off", "label": "Turn off"} if on else
+                          {"id": "on", "label": "Turn on for 10 minutes", "timeout_ms": 90000}]}]
+    if st.get("dir"):
+        items[0]["open_path"] = st["dir"]
+    return {"summary": "Visible to nearby devices" if on else "Ready", "items": items,
+            "actions": [{"id": "doctor", "label": "Check this computer in a terminal"}]}
+
+
+def switch(*args):
+    def act(_payload: dict) -> dict:
+        r = floplug.run([floplug.need("omdrop"), *args], timeout=80)
+        if r.returncode != 0:
+            raise Problem(floplug.last_line(r.stderr, r.stdout) or "Omdrop didn't answer.")
+        return {}
+    return act
+
+
+floplug.main(status=status, tools={"send": send}, targets={"send": targets},
+             actions={"guide": lambda _: floplug.open_url(GUIDE), "on": switch("on", "10m"), "off": switch("off"),
+                      "doctor": lambda _: floplug.open_terminal("omdrop doctor")})

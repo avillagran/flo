@@ -1,0 +1,11 @@
+{
+  "id": "icloud",
+  "name": "iCloud Drive",
+  "description": "Your iCloud Drive as a folder. Experimental: Apple asks again every month.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-cloud",
+  "icon": "cloud",
+  "group": "cloud",
+  "arch": "any",
+  "resume": true
+}

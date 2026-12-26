@@ -1,0 +1,19 @@
+{
+  "id": "tailscale",
+  "name": "Tailscale",
+  "description": "Send with Taildrop to your machines and phones, whole folders too.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-tailscale",
+  "icon": "tailnet",
+  "group": "share",
+  "arch": "any",
+  "mounts": false,
+  "tools": [
+    {
+      "id": "send",
+      "label": "Taildrop…",
+      "menu": "share",
+      "pick": "Looking for your machines…"
+    }
+  ]
+}

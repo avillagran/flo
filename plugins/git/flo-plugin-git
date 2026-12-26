@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Flo plugin: marks changed files in Git repositories, tells a repository's
+state and copies a file's web address.
+
+A folder that came from elsewhere may be a repository whose own settings run
+programs, and this runs just by opening it: those settings are turned off,
+and a repository that sets filters of its own gets no marks."""
+
+from __future__ import annotations
+
+import os
+import re
+import urllib.parse
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+from floplug import Problem  # noqa: E402
+
+SAFE = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.pager=cat",
+        "-c", "core.quotePath=false"]
+RANK = ("conflict", "modified", "added", "new", "ignored")
+
+
+def git(folder: str, *args, timeout: float = 8):
+    env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}
+    return floplug.run([floplug.need("git"), "-C", folder, *SAFE, *args], timeout=timeout, env=env)
+
+
+def runs_programs(folder: str) -> bool:
+    r = git(folder, "config", "--local", "--includes", "--get-regexp", r"^filter\..*\.(clean|process)$")
+    return any(not line.split(" ", 1)[-1].startswith("git-lfs ") for line in r.stdout.splitlines())
+
+
+def entries(folder: str, *more) -> list[tuple[str, str]]:
+    """(state, path from the repository's top) of what differs."""
+    r = git(folder, "status", "--porcelain=v2", "-z", "--ignore-submodules=dirty", *more, "--", ".")
+    if r.returncode != 0:
+        return []
+    out, parts = [], iter(r.stdout.split("\0"))
+    for e in parts:
+        kind = e[:1]
+        if kind == "1":
+            xy, path = e[2:4], e.split(" ", 8)[-1]
+        elif kind == "2":
+            xy, path = e[2:4], e.split(" ", 9)[-1]
+            next(parts, "")  # where it was before
+        elif kind == "u":
+            out.append(("conflict", e.split(" ", 10)[-1]))
+            continue
+        elif kind in ("?", "!"):
+            out.append(("new" if kind == "?" else "ignored", e[2:]))
+            continue
+        else:
+            continue
+        out.append(("added" if xy[0] == "A" and xy[1] == "." else "modified", path))
+    return out
+
+
+def emblems(folder: str) -> dict:
+    if not folder or runs_programs(folder):
+        return {}
+    r = git(folder, "rev-parse", "--show-prefix")
+    if r.returncode != 0:
+        return {}
+    prefix, out = r.stdout.rstrip("\n"), {}
+    for state, path in entries(folder, "--ignored=matching"):
+        if not path.startswith(prefix):
+            continue
+        name, inside = path[len(prefix):].split("/", 1)[0], "/" in path[len(prefix):].rstrip("/")
+        if not name or (state == "ignored" and inside):
+            continue  # a folder isn't ignored because something in it is
+        if inside and state in ("new", "added"):
+            state = "modified"
+        if name not in out or RANK.index(state) < RANK.index(out[name]):
+            out[name] = state
+    return out
+
+
+def top_of(job: dict) -> tuple[str, str]:
+    """The folder to ask in and the item, "" for the folder itself."""
+    path = (job.get("paths") or [""])[0]
+    if path and not os.path.isdir(path):
+        return os.path.dirname(path), path
+    return path or job["folder"], path
+
+
+def show(job: dict) -> None:
+    folder, _ = top_of(job)
+    if runs_programs(folder):
+        raise Problem("This repository sets programs of its own to run; look at it in a terminal.")
+    r = git(folder, "status", "--branch", "--porcelain=v2")
+    if r.returncode != 0:
+        raise Problem(floplug.last_line(r.stderr) or "This isn't a Git repository.")
+    info = dict(re.findall(r"^# branch\.(\w+) (.+)$", r.stdout, re.M))
+    top = git(folder, "rev-parse", "--show-toplevel").stdout.strip()
+    lines = [f"Branch: {info.get('head', '')}"]
+    if "upstream" in info:
+        ahead, behind = (info.get("ab") or "+0 -0").split()
+        lines.append(f"Compared with {info['upstream']}: {ahead[1:]} ahead, {behind[1:]} behind")
+    changed = entries(top)
+    lines.append("")
+    if changed:
+        lines += [f"{state:<9} {path}" for state, path in changed[:300]]
+        if len(changed) > 300:
+            lines.append(f"and {len(changed) - 300} more")
+    else:
+        lines.append("Nothing changed since the last commit.")
+    log = git(top, "log", "-8", "--format=%h  %s  (%an, %ar)", "--no-show-signature").stdout.strip()
+    floplug.done(report={"title": Path(top).name, "text": "\n".join(lines) + ("\n\nLast commits\n" + log if log else "")})
+
+
+def web_address(remote: str) -> str:
+    """https page of a remote, for the hosts whose addresses are known."""
+    m = re.fullmatch(r"(?:ssh://)?(?:[\w.-]+@)([\w.-]+)(?::\d+/|[:/])(.+?)(?:\.git)?/?", remote) or \
+        re.fullmatch(r"https?://(?:[^@/]+@)?([\w.-]+)(?::\d+)?/(.+?)(?:\.git)?/?", remote)
+    return f"https://{m[1]}/{m[2]}" if m else ""
+
+
+def link(job: dict) -> None:
+    folder, path = top_of(job)
+    remotes = git(folder, "remote").stdout.split()
+    if not remotes:
+        raise Problem("This repository has no remote.")
+    name = "origin" if "origin" in remotes else remotes[0]
+    base = web_address(git(folder, "remote", "get-url", name).stdout.strip())
+    if not base:
+        raise Problem("Its remote has no web address.")
+    top = git(folder, "rev-parse", "--show-toplevel").stdout.strip()
+    branch = git(folder, "symbolic-ref", "--quiet", "--short", "HEAD").stdout.strip()
+    known = branch and git(folder, "rev-parse", "--verify", "--quiet",
+                           f"refs/remotes/{name}/{branch}").returncode == 0
+    ref = branch if known else git(folder, "rev-parse", "HEAD").stdout.strip()
+    item = os.path.realpath(path or folder)
+    rel = os.path.relpath(item, top)
+    host = urllib.parse.urlsplit(base).hostname or ""
+    if rel == ".":
+        url = base
+    else:
+        kind = "tree" if os.path.isdir(item) else "blob"
+        if host == "bitbucket.org":
+            middle = "src"
+        elif host == "codeberg.org" or "gitea" in host or "forgejo" in host:
+            middle = "src/branch" if known else "src/commit"
+        elif "gitlab" in host:
+            middle = f"-/{kind}"
+        else:
+            middle = kind
+        url = f"{base}/{middle}/{urllib.parse.quote(ref)}/{urllib.parse.quote(rel)}"
+    floplug.done("Web address copied" if known else "Web address copied; push the commit so others can open it",
+                 copy=url)
+
+
+def status(_mounts_only: bool) -> dict:
+    if not floplug.which("git"):
+        return {"summary": "Not ready", "dependency_missing": floplug.install_hint("git")}
+    return {"summary": "Ready: marks changed files in repositories"}
+
+
+floplug.main(status=status, emblems=emblems, tools={"show": show, "link": link})

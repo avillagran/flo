@@ -1,0 +1,26 @@
+{
+  "id": "torrent",
+  "name": "Torrent preview",
+  "description": "See what a .torrent holds before opening it.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-torrent",
+  "icon": "archive",
+  "group": "tool",
+  "arch": "any",
+  "mounts": false,
+  "preview": [
+    "torrent"
+  ],
+  "tools": [
+    {
+      "id": "show",
+      "label": "Torrent contents",
+      "icon": "archive",
+      "menu": "tools",
+      "types": [
+        ".torrent"
+      ],
+      "max": 1
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "syncthing",
+  "name": "Syncthing",
+  "description": "Your Syncthing folders in the sidebar, with their state and their conflicts.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-syncthing",
+  "icon": "refresh",
+  "group": "device",
+  "arch": "any",
+  "tools": [
+    {
+      "id": "conflicts",
+      "label": "Show sync conflicts",
+      "icon": "refresh",
+      "menu": "tools",
+      "types": [
+        "dir"
+      ],
+      "folder": true,
+      "ancestor": ".stfolder",
+      "max": 1
+    }
+  ]
+}

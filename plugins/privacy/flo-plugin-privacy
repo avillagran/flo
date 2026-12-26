@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Flo plugin: a copy of a photo, video or PDF without what it says about
+you: place, camera, author, dates, editing history. Pictures keep every
+pixel (only their description is left out), and photos their orientation."""
+
+from __future__ import annotations
+
+import struct
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+from floplug import Problem  # noqa: E402
+
+
+def jpeg(data: bytes) -> bytes:
+    if data[:2] != b"\xff\xd8":
+        raise Problem("It isn't a JPEG.")
+    out, at, turn = bytearray(b"\xff\xd8"), 2, 0
+    while at + 4 <= len(data):
+        if data[at] != 0xFF:
+            raise Problem("The picture is damaged.")
+        marker = data[at + 1]
+        if marker == 0xFF:
+            at += 1
+            continue
+        if marker == 0xDA:  # the picture itself, to its end; nothing after it
+            end = data.rfind(b"\xff\xd9")
+            body = data[at:end + 2 if end > at else len(data)]
+            extra = body.find(b"\xff\xd9\xff\xd8")  # a second picture glued on
+            if turn > 1:
+                tiff = b"MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01" + struct.pack(">HH", turn, 0) + b"\0\0\0\0"
+                exif = b"Exif\0\0" + tiff
+                out[2:2] = b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif
+            return bytes(out + (body[:extra + 2] if extra >= 0 else body))
+        size = struct.unpack(">H", data[at + 2:at + 4])[0]
+        part = data[at:at + 2 + size]
+        if marker == 0xE1 and part[4:10] == b"Exif\0\0":
+            turn = turn or orientation(part[10:])
+        # Kept: JFIF, colour profile, Adobe's colour transform, and all that
+        # isn't an application's note or a comment.
+        keep = not (0xE0 <= marker <= 0xEF or marker == 0xFE) or marker in (0xE0, 0xEE) or \
+            (marker == 0xE2 and part[4:15] == b"ICC_PROFILE")
+        if keep:
+            out += part
+        at += 2 + size
+    raise Problem("The picture is damaged.")
+
+
+def orientation(tiff: bytes) -> int:
+    try:
+        end = {b"II": "<", b"MM": ">"}[tiff[:2]]
+        first = struct.unpack(end + "I", tiff[4:8])[0]
+        for i in range(struct.unpack(end + "H", tiff[first:first + 2])[0]):
+            e = tiff[first + 2 + i * 12:first + 14 + i * 12]
+            if struct.unpack(end + "H", e[:2])[0] == 0x0112:
+                value = struct.unpack(end + "H", e[8:10])[0]
+                return value if 1 <= value <= 8 else 0
+    except (KeyError, struct.error):
+        pass
+    return 0
+
+
+def png(data: bytes) -> bytes:
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise Problem("It isn't a PNG.")
+    out, at = bytearray(data[:8]), 8
+    while at + 12 <= len(data):
+        size = struct.unpack(">I", data[at:at + 4])[0]
+        kind = data[at + 4:at + 8]
+        if kind not in (b"eXIf", b"tEXt", b"zTXt", b"iTXt", b"tIME"):
+            out += data[at:at + 12 + size]
+        at += 12 + size
+        if kind == b"IEND":
+            return bytes(out)
+    raise Problem("The picture is damaged.")
+
+
+def webp(data: bytes) -> bytes:
+    if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        raise Problem("It isn't a WebP.")
+    out, at, end = bytearray(b"WEBP"), 12, min(len(data), 8 + struct.unpack("<I", data[4:8])[0])
+    while at + 8 <= end:
+        kind, size = data[at:at + 4], struct.unpack("<I", data[at + 4:at + 8])[0]
+        part = bytearray(data[at:at + 8 + size + (size & 1)])
+        if kind == b"VP8X":
+            part[8] &= ~0x0C  # it no longer has EXIF or XMP
+        if kind not in (b"EXIF", b"XMP "):
+            out += part
+        at += 8 + size + (size & 1)
+    return b"RIFF" + struct.pack("<I", len(out)) + bytes(out)
+
+
+def video(source: Path, tmp: Path) -> None:
+    r = floplug.run([floplug.need("ffmpeg"), "-nostdin", "-v", "error", "-y", "-i", f"file:{source}", "-map", "0:v?",
+                     "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1",
+                     "-fflags", "+bitexact", "-flags", "+bitexact", f"file:{tmp}"])
+    if r.returncode != 0:
+        raise Problem(floplug.last_line(r.stderr) or "The video could not be read.")
+
+
+def pdf(source: Path, tmp: Path) -> None:
+    r = floplug.run([floplug.need("qpdf"), "--remove-metadata", "--remove-info", source, tmp])
+    if r.returncode not in (0, 3):
+        raise Problem(floplug.last_line(r.stderr) or "The PDF could not be read.")
+
+
+PICTURES = {".jpg": jpeg, ".jpeg": jpeg, ".png": png, ".webp": webp}
+OTHERS = {".mp4": video, ".mov": video, ".m4v": video, ".mkv": video, ".webm": video, ".mp3": video, ".m4a": video,
+          ".flac": video, ".ogg": video, ".opus": video, ".pdf": pdf}
+
+
+def clean(job: dict) -> None:
+    paths, made = [Path(p) for p in job["paths"]], []
+    for n, path in enumerate(paths):
+        floplug.progress(f"Cleaning {path.name}\u2026", n / len(paths) if len(paths) > 1 else None)
+        suffix = path.suffix.lower()
+        tmp = floplug.temp_beside(path.parent, path.suffix)
+        try:
+            if suffix in PICTURES:
+                tmp.write_bytes(PICTURES[suffix](path.read_bytes()))
+            elif suffix in OTHERS:
+                OTHERS[suffix](path, tmp)
+            else:
+                raise Problem("This kind of file isn't supported yet.")
+        except Problem as e:
+            floplug.drop(tmp)
+            raise Problem(f"{path.name}: {e}")
+        made.append(floplug.publish(tmp, path.parent, f"{path.stem} clean", path.suffix))
+    floplug.done(f"Created {made[0].name}" if len(made) == 1 else f"Created {floplug.count(len(made), 'clean copy', 'clean copies')}",
+                 select=str(made[0]))
+
+
+floplug.main(status=lambda _: {"summary": "Ready: Tools, on photos, video, sound and PDFs"}, tools={"clean": clean})

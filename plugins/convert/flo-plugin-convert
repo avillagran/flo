@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Flo plugin: converts, resizes and turns pictures, video and sound with
+ImageMagick and ffmpeg. Always into a new file beside the original."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+from floplug import Problem  # noqa: E402
+
+PICTURE = {"jpg": ["-background", "white", "-flatten", "-quality", "90"], "png": [], "webp": ["-quality", "85"],
+           "avif": ["-quality", "60"]}
+TURN = {"left": "-90", "right": "90", "half": "180"}
+
+
+def picture(source: Path, suffix: str, options: list[str], stem: str) -> Path:
+    tmp = floplug.temp_beside(source.parent, suffix)
+    # Written through stdout: magick gives "%d" in a folder's name a meaning.
+    with open(tmp, "wb") as out:
+        r = floplug.run([floplug.need("magick", "imagemagick"), floplug.first_frame(source), "-auto-orient", *options,
+                         f"{suffix[1:]}:-"], stdout=out)
+    if r.returncode != 0 or tmp.stat().st_size == 0:
+        floplug.drop(tmp)
+        raise Problem(f"{source.name}: {floplug.last_line(r.stderr) or 'it could not be converted.'}")
+    return floplug.publish(tmp, source.parent, stem, suffix)
+
+
+def each(job: dict, doing: str, work) -> None:
+    paths, made = [Path(p) for p in job.get("paths", [])], []
+    for n, path in enumerate(paths):
+        floplug.progress(f"{doing} {path.name}\u2026", n / len(paths) if len(paths) > 1 else None)
+        made.append(work(path))
+    floplug.done(f"Created {made[0].name}" if len(made) == 1 else f"Created {floplug.count(len(made), 'file')}",
+                 select=str(made[0]))
+
+
+def image(job: dict) -> None:
+    kind = job.get("target")
+    if kind not in PICTURE:
+        raise Problem("Choose a format.")
+    each(job, "Converting", lambda p: picture(p, f".{kind}", PICTURE[kind], p.stem))
+
+
+def picture_suffix(path: Path) -> str:
+    suffix = path.suffix.lower().replace(".jpeg", ".jpg")
+    return suffix if suffix[1:] in PICTURE else ".png"
+
+
+def resize(job: dict) -> None:
+    side = str(job.get("target"))
+    if side not in ("3840", "1920", "1280", "640"):
+        raise Problem("Choose a size.")
+
+    def work(p: Path) -> Path:
+        suffix = picture_suffix(p)
+        return picture(p, suffix, ["-resize", f"{side}x{side}>", *PICTURE[suffix[1:]]], f"{p.stem} {side}px")
+    each(job, "Resizing", work)
+
+
+def turn(job: dict) -> None:
+    angle = TURN.get(str(job.get("target")))
+    if not angle:
+        raise Problem("Choose which way.")
+
+    def work(p: Path) -> Path:
+        suffix = picture_suffix(p)
+        return picture(p, suffix, ["-rotate", angle, *PICTURE[suffix[1:]]], f"{p.stem} rotated")
+    each(job, "Rotating", work)
+
+
+def video_options(height: int) -> list[str]:
+    return ["-vf", f"scale=-2:'min({height},trunc(ih/2)*2)'", "-c:v", "libx264", "-preset", "fast", "-crf", "22",
+            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-f", "mp4"]
+
+
+MEDIA = {
+    "mp4-1080": (".mp4", video_options(1080)),
+    "mp4-720": (".mp4", video_options(720)),
+    "gif": (".gif", ["-an", "-vf", "fps=12,scale='min(720,iw)':-1:flags=lanczos,split[a][b];[a]palettegen[p];"
+                     "[b][p]paletteuse", "-f", "gif"]),
+    "mp3": (".mp3", ["-vn", "-c:a", "libmp3lame", "-q:a", "2", "-f", "mp3"]),
+    "m4a": (".m4a", ["-vn", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-f", "ipod"]),
+    "opus": (".opus", ["-vn", "-c:a", "libopus", "-b:a", "128k", "-f", "opus"]),
+    "flac": (".flac", ["-vn", "-c:a", "flac", "-f", "flac"]),
+    "wav": (".wav", ["-vn", "-c:a", "pcm_s16le", "-f", "wav"]),
+}
+
+
+def media(job: dict) -> None:
+    if job.get("target") not in MEDIA:
+        raise Problem("Choose a format.")
+    suffix, options = MEDIA[job["target"]]
+    ffmpeg, ffprobe = floplug.need("ffmpeg"), floplug.which("ffprobe")
+
+    def work(source: Path) -> Path:
+        length = 0.0
+        if ffprobe:
+            r = floplug.run([ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                             f"file:{source}"], timeout=20)
+            try:
+                length = float(r.stdout.strip())
+            except ValueError:
+                pass
+        tmp = floplug.temp_beside(source.parent, suffix)
+        p = floplug.popen([ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-y",
+                           "-i", f"file:{source}", *options, f"file:{tmp}"], stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, errors="replace")
+        last = ""
+        for line in p.stdout:
+            key, eq, value = line.strip().partition("=")
+            if key == "out_time_us" and length > 0 and value.lstrip("-").isdigit():
+                floplug.progress(f"Converting {source.name}\u2026", int(value) / 1e6 / length)
+            elif not eq or " " in key:
+                last = line.strip() or last
+        if p.wait() != 0:
+            floplug.drop(tmp)
+            raise Problem(f"{source.name}: {last or 'it could not be converted.'}")
+        return floplug.publish(tmp, source.parent, source.stem, suffix)
+    each(job, "Converting", work)
+
+
+def status(_mounts_only: bool) -> dict:
+    missing = [p for tool, p in (("magick", "imagemagick"), ("ffmpeg", "ffmpeg")) if not floplug.which(tool)]
+    return {"summary": "Ready: Tools, on pictures, video and sound" if not missing else "Not ready",
+            "dependency_missing": floplug.install_hint(" ".join(missing)) if missing else ""}
+
+
+floplug.main(status=status, tools={"image": image, "resize": resize, "turn": turn, "video": media, "audio": media})

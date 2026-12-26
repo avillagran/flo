@@ -1,0 +1,70 @@
+{
+  "id": "pdf",
+  "name": "PDF tools",
+  "description": "Join, split, extract and shrink PDFs, and make them from pictures.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-pdf",
+  "icon": "pdf",
+  "group": "tool",
+  "arch": "any",
+  "mounts": false,
+  "tools": [
+    {
+      "id": "join",
+      "label": "Join PDFs",
+      "icon": "pdf",
+      "menu": "tools",
+      "types": [
+        "application/pdf"
+      ],
+      "min": 2
+    },
+    {
+      "id": "split",
+      "label": "Split into pages",
+      "icon": "pdf",
+      "menu": "tools",
+      "types": [
+        "application/pdf"
+      ],
+      "max": 1
+    },
+    {
+      "id": "extract",
+      "label": "Extract pages…",
+      "icon": "pdf",
+      "menu": "tools",
+      "types": [
+        "application/pdf"
+      ],
+      "max": 1,
+      "title": "Extract pages",
+      "submit": "Extract",
+      "fields": [
+        {
+          "name": "pages",
+          "label": "Pages, such as 1-3,7"
+        }
+      ]
+    },
+    {
+      "id": "shrink",
+      "label": "Make the PDF smaller",
+      "icon": "pdf",
+      "menu": "tools",
+      "types": [
+        "application/pdf"
+      ],
+      "max": 1
+    },
+    {
+      "id": "from-images",
+      "label": "Make a PDF",
+      "icon": "pdf",
+      "menu": "tools",
+      "types": [
+        "image/*"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "onedrive",
+  "name": "OneDrive",
+  "description": "Your OneDrive as a folder.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-cloud",
+  "icon": "cloud",
+  "group": "cloud",
+  "arch": "any",
+  "resume": true,
+  "tools": [
+    {
+      "id": "link",
+      "label": "Copy OneDrive link…",
+      "icon": "link",
+      "menu": "share",
+      "inside_mount": true,
+      "max": 1,
+      "title": "Copy a public link",
+      "message": "Anyone with the link will be able to open it.",
+      "submit": "Copy link"
+    }
+  ]
+}

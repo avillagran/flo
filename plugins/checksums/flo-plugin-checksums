@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Flo plugin: checksums of files, and checking them against one you were
+given or a list such as SHA256SUMS."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+from floplug import Problem  # noqa: E402
+
+KINDS = ("md5", "sha1", "sha256", "sha512", "blake2b")
+BY_LENGTH = {32: ("md5",), 40: ("sha1",), 64: ("sha256",), 128: ("sha512", "blake2b")}
+
+
+class Meter:
+    def __init__(self, paths: list[Path]) -> None:
+        self.total, self.seen, self.told = sum(p.stat().st_size for p in paths) or 1, 0, 0.0
+
+    def add(self, n: int, name: str) -> None:
+        self.seen += n
+        if self.seen / self.total - self.told > 0.01:
+            self.told = self.seen / self.total
+            floplug.progress(f"Reading {name}\u2026", self.told)
+
+
+def digests(path: Path, kinds, meter: Meter) -> dict[str, str]:
+    hashes = {k: hashlib.new(k, usedforsecurity=False) for k in kinds}
+    try:
+        with open(path, "rb") as f:
+            while chunk := f.read(1 << 20):
+                for h in hashes.values():
+                    h.update(chunk)
+                meter.add(len(chunk), path.name)
+    except OSError as e:
+        raise Problem(f"{path.name}: {e.strerror}")
+    return {k: h.hexdigest() for k, h in hashes.items()}
+
+
+def show(job: dict) -> None:
+    paths = [Path(p) for p in job["paths"]]
+    floplug.progress("Reading\u2026")
+    meter = Meter(paths)
+    if len(paths) == 1:
+        found = digests(paths[0], KINDS, meter)
+        text = "\n\n".join(f"{k.upper()}\n{v}" for k, v in found.items())
+        floplug.done(report={"title": paths[0].name, "text": text, "copy": found["sha256"]})
+        return
+    rows = [f"{digests(p, ('sha256',), meter)['sha256']}  {p.name}" for p in paths]
+    floplug.done(report={"title": "SHA-256", "text": "\n".join(rows)})
+
+
+def compare(job: dict) -> None:
+    path, given = Path(job["paths"][0]), str(job.get("fields", {}).get("checksum", ""))
+    m = re.search(r"\b[0-9a-fA-F]{32,128}\b", given)
+    kinds = BY_LENGTH.get(len(m[0])) if m else None
+    if not kinds:
+        raise Problem("Paste an MD5, SHA-1, SHA-256, SHA-512 or BLAKE2b checksum.")
+    found = digests(path, kinds, Meter([path]))
+    for kind, value in found.items():
+        if value == m[0].lower():
+            floplug.done(f"{path.name} is the expected file ({kind.upper()})")
+            return
+    raise Problem(f"{path.name} is NOT the expected file: its {kinds[0].upper()} is {found[kinds[0]]}")
+
+
+def check_list(job: dict) -> None:
+    listing = Path(job["paths"][0])
+    if listing.stat().st_size > 8 << 20:
+        raise Problem(f"{listing.name} is not a list of checksums.")
+    wanted = []
+    for line in listing.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = re.fullmatch(r"\\?([0-9a-fA-F]{32,128})[ \t]+[ *]?(.+?)\s*", line)
+        if m and len(m[1]) in BY_LENGTH:
+            wanted.append((m[1].lower(), m[2]))
+        elif m := re.fullmatch(r"(\w+) \((.+)\) = ([0-9a-fA-F]{32,128})", line):
+            wanted.append((m[3].lower(), m[2]))
+    if not wanted:
+        raise Problem(f"{listing.name} is not a list of checksums.")
+    # Only files beside or below the list: a list says nothing about others.
+    here = [(d, n, listing.parent / n) for d, n in wanted
+            if not n.startswith("/") and ".." not in Path(n).parts and (listing.parent / n).is_file()]
+    meter = Meter([p for _, _, p in here])
+    bad = [n for d, n, p in here if d not in digests(p, BY_LENGTH.get(len(d), ("sha256",)), meter).values()]
+    absent = len(wanted) - len(here)
+    if bad:
+        floplug.done(report={"title": f"{floplug.count(len(bad), 'file is', 'files are')} NOT as listed",
+                             "text": "\n".join(bad)})
+    elif not here:
+        raise Problem("None of the listed files is here.")
+    else:
+        floplug.done(f"{floplug.count(len(here), 'file is', 'files are')} as listed"
+                     + (f"; {absent} not here" if absent else ""))
+
+
+floplug.main(status=lambda _: {"summary": "Ready: Tools, on any file"},
+             tools={"show": show, "compare": compare, "check-list": check_list})

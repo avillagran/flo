@@ -1,0 +1,24 @@
+{
+  "id": "duplicates",
+  "name": "Find duplicates",
+  "description": "Files with the same contents in a folder. It only tells; it deletes nothing.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-duplicates",
+  "icon": "copy",
+  "group": "tool",
+  "arch": "any",
+  "mounts": false,
+  "tools": [
+    {
+      "id": "find",
+      "label": "Find duplicates",
+      "icon": "copy",
+      "menu": "tools",
+      "types": [
+        "dir"
+      ],
+      "folder": true,
+      "max": 1
+    }
+  ]
+}

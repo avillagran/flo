@@ -1,0 +1,40 @@
+{
+  "id": "git",
+  "name": "Git",
+  "description": "Marks what changed in repositories, tells their state and copies web links.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-git",
+  "icon": "code",
+  "group": "tool",
+  "arch": "any",
+  "mounts": false,
+  "emblems": {
+    "ancestor": ".git"
+  },
+  "tools": [
+    {
+      "id": "show",
+      "label": "Git status",
+      "icon": "code",
+      "menu": "tools",
+      "types": [
+        "*"
+      ],
+      "folder": true,
+      "ancestor": ".git",
+      "max": 1
+    },
+    {
+      "id": "link",
+      "label": "Copy web link",
+      "icon": "link",
+      "menu": "tools",
+      "types": [
+        "*"
+      ],
+      "folder": true,
+      "ancestor": ".git",
+      "max": 1
+    }
+  ]
+}

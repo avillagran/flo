@@ -1,0 +1,10 @@
+{
+  "id": "sshhosts",
+  "name": "SSH servers",
+  "description": "The hosts of your SSH configuration and of this network, opened as folders.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-sshhosts",
+  "icon": "terminal",
+  "group": "device",
+  "arch": "any"
+}

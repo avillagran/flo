@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Flo plugin: what a .torrent file holds, before opening it anywhere.
+Reads the file only; it asks no tracker and downloads nothing."""
+
+from __future__ import annotations
+
+import hashlib
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+from floplug import Problem  # noqa: E402
+
+
+def decode(data: bytes, at: int = 0, depth: int = 0):
+    """Bencode: (value, end). Dictionaries also remember where "info" is."""
+    if depth > 40:
+        raise ValueError
+    c = data[at:at + 1]
+    if c == b"i":
+        end = data.index(b"e", at)
+        return int(data[at + 1:end]), end + 1
+    if c == b"l":
+        out, at = [], at + 1
+        while data[at:at + 1] != b"e":
+            value, at = decode(data, at, depth + 1)
+            out.append(value)
+        return out, at + 1
+    if c == b"d":
+        out, at = {}, at + 1
+        while data[at:at + 1] != b"e":
+            key, at = decode(data, at, depth + 1)
+            start = at
+            out[key], at = decode(data, at, depth + 1)
+            if depth == 0 and key == b"info":
+                out["info-bytes"] = data[start:at]
+        return out, at + 1
+    colon = data.index(b":", at)
+    size = int(data[at:colon])
+    if size < 0 or colon + 1 + size > len(data):
+        raise ValueError
+    return data[colon + 1:colon + 1 + size], colon + 1 + size
+
+
+def words(value) -> str:
+    text = value.decode("utf-8", "replace") if isinstance(value, bytes) else str(value)
+    return "".join(c for c in text if c.isprintable())
+
+
+def tree(node: dict, at: tuple = ()):
+    """BitTorrent v2's files."""
+    for name, value in node.items():
+        if name == b"" and isinstance(value, dict):
+            yield "/".join(at), value.get(b"length", 0)
+        elif isinstance(value, dict):
+            yield from tree(value, (*at, words(name)))
+
+
+def describe(path: str) -> str:
+    p = Path(path)
+    if p.stat().st_size > 32 << 20:
+        raise Problem(f"{p.name} is too large for a torrent.")
+    try:
+        meta, _ = decode(p.read_bytes())
+        info = meta[b"info"]
+        if b"files" in info:
+            files = [("/".join(words(x) for x in f[b"path"]), int(f[b"length"])) for f in info[b"files"]]
+        elif b"length" in info:
+            files = [(words(info[b"name"]), int(info[b"length"]))]
+        else:
+            files = [(n, int(s)) for n, s in tree(info[b"file tree"])]
+        trackers = {words(t) for tier in meta.get(b"announce-list", []) for t in tier}
+        if b"announce" in meta:
+            trackers.add(words(meta[b"announce"]))
+        lines = [words(info.get(b"name", p.stem)),
+                 f"{floplug.count(len(files), 'file')} \u00b7 {floplug.size_text(sum(s for _, s in files))}"]
+        if info.get(b"private"):
+            lines.append("Private")
+        if meta.get(b"comment"):
+            lines.append(words(meta[b"comment"])[:300])
+        lines.append("Info hash: " + hashlib.sha1(meta["info-bytes"], usedforsecurity=False).hexdigest())
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+        raise Problem(f"{p.name} is not a torrent file.")
+    lines += ["", *(f"{floplug.size_text(size):>9}  {name}" for name, size in files[:2000])]
+    if len(files) > 2000:
+        lines.append(f"and {len(files) - 2000} more")
+    if trackers:
+        lines += ["", "Trackers", *sorted(trackers)[:50]]
+    return "\n".join(lines)
+
+
+def show(job: dict) -> None:
+    path = job["paths"][0]
+    floplug.done(report={"title": Path(path).name, "text": describe(path)})
+
+
+floplug.main(status=lambda _: {"summary": "Ready: Space previews .torrent files"}, tools={"show": show},
+             preview=describe)

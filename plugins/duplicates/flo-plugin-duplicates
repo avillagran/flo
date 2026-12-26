@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Flo plugin: finds files with the same contents in a folder. It tells;
+it deletes nothing."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import stat
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+from floplug import Problem  # noqa: E402
+
+
+def digest(path: str, limit: int = 0) -> bytes:
+    h = hashlib.blake2b(digest_size=20)
+    with open(path, "rb") as f:
+        if limit:
+            h.update(f.read(limit))
+        else:
+            while chunk := f.read(1 << 20):
+                h.update(chunk)
+    return h.digest()
+
+
+def grouped(paths: list[str], key) -> list[list[str]]:
+    out: dict = {}
+    for p in paths:
+        try:
+            out.setdefault(key(p), []).append(p)
+        except OSError:
+            pass  # gone or unreadable: not a duplicate we can vouch for
+    return [g for g in out.values() if len(g) > 1]
+
+
+def find(job: dict) -> None:
+    top = (job.get("paths") or [job["folder"]])[0]
+    device, sizes, seen, count = os.stat(top).st_dev, {}, set(), 0
+    for at, folders, names in os.walk(top):
+        # Other disks and clouds mounted inside are left alone, and so are
+        # repositories, where equal files are normal.
+        folders[:] = [d for d in folders if d != ".git" and os.lstat(os.path.join(at, d)).st_dev == device]
+        for name in names:
+            path = os.path.join(at, name)
+            try:
+                st = os.lstat(path)
+            except OSError:
+                continue
+            if not stat.S_ISREG(st.st_mode) or st.st_size == 0 or (st.st_dev, st.st_ino) in seen:
+                continue  # hard links are one file
+            seen.add((st.st_dev, st.st_ino))
+            sizes.setdefault(st.st_size, []).append(path)
+            count += 1
+            if count % 2000 == 0:
+                floplug.progress(f"Looking at {count} files\u2026")
+    same_size = {s: g for s, g in sizes.items() if len(g) > 1}
+    total, read, found = sum(s * len(g) for s, g in same_size.items()) or 1, 0, []
+    for size, group in sorted(same_size.items(), reverse=True):
+        for likely in grouped(group, lambda p: digest(p, 65536)):
+            found += [(size, g) for g in ([likely] if size <= 65536 else grouped(likely, digest))]
+        read += size * len(group)
+        floplug.progress("Comparing files\u2026", read / total)
+    if not found:
+        floplug.done(f"No duplicates in {floplug.count(count, 'file')}")
+        return
+    wasted = sum(size * (len(g) - 1) for size, g in found)
+    lines = [f"{floplug.size_text(wasted)} could be freed by keeping one of each.", ""]
+    for size, g in found[:300]:
+        lines += [f"{floplug.size_text(size)} \u00d7 {len(g)}", *("    " + os.path.relpath(p, top) for p in sorted(g)), ""]
+    if len(found) > 300:
+        lines.append(f"and {len(found) - 300} more groups")
+    floplug.done(report={"title": f"{floplug.count(len(found), 'group')} of duplicates", "text": "\n".join(lines)})
+
+
+floplug.main(status=lambda _: {"summary": "Ready: Tools, on a folder"}, tools={"find": find})

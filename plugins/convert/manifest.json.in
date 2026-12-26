@@ -1,0 +1,148 @@
+{
+  "id": "convert",
+  "name": "Convert",
+  "description": "Convert, resize and rotate pictures; convert video and sound.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-convert",
+  "icon": "refresh",
+  "group": "tool",
+  "arch": "any",
+  "mounts": false,
+  "tools": [
+    {
+      "id": "image",
+      "label": "Convert picture",
+      "icon": "pictures",
+      "menu": "tools",
+      "types": [
+        "image/*"
+      ],
+      "choices": [
+        {
+          "id": "jpg",
+          "label": "JPG"
+        },
+        {
+          "id": "png",
+          "label": "PNG"
+        },
+        {
+          "id": "webp",
+          "label": "WebP"
+        },
+        {
+          "id": "avif",
+          "label": "AVIF"
+        }
+      ]
+    },
+    {
+      "id": "resize",
+      "label": "Resize picture",
+      "icon": "pictures",
+      "menu": "tools",
+      "types": [
+        "image/*"
+      ],
+      "choices": [
+        {
+          "id": "3840",
+          "label": "3840 px"
+        },
+        {
+          "id": "1920",
+          "label": "1920 px"
+        },
+        {
+          "id": "1280",
+          "label": "1280 px"
+        },
+        {
+          "id": "640",
+          "label": "640 px"
+        }
+      ]
+    },
+    {
+      "id": "turn",
+      "label": "Rotate picture",
+      "icon": "refresh",
+      "menu": "tools",
+      "types": [
+        "image/*"
+      ],
+      "choices": [
+        {
+          "id": "left",
+          "label": "To the left"
+        },
+        {
+          "id": "right",
+          "label": "To the right"
+        },
+        {
+          "id": "half",
+          "label": "Upside down"
+        }
+      ]
+    },
+    {
+      "id": "video",
+      "label": "Convert video",
+      "icon": "videos",
+      "menu": "tools",
+      "types": [
+        "video/*"
+      ],
+      "choices": [
+        {
+          "id": "mp4-1080",
+          "label": "MP4 (1080p)"
+        },
+        {
+          "id": "mp4-720",
+          "label": "MP4 (720p)"
+        },
+        {
+          "id": "gif",
+          "label": "GIF"
+        },
+        {
+          "id": "mp3",
+          "label": "MP3 (sound only)"
+        }
+      ]
+    },
+    {
+      "id": "audio",
+      "label": "Convert sound",
+      "icon": "music",
+      "menu": "tools",
+      "types": [
+        "audio/*"
+      ],
+      "choices": [
+        {
+          "id": "mp3",
+          "label": "MP3"
+        },
+        {
+          "id": "m4a",
+          "label": "M4A"
+        },
+        {
+          "id": "opus",
+          "label": "Opus"
+        },
+        {
+          "id": "flac",
+          "label": "FLAC"
+        },
+        {
+          "id": "wav",
+          "label": "WAV"
+        }
+      ]
+    }
+  ]
+}

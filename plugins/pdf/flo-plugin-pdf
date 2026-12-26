@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Flo plugin: joins, splits, extracts, shrinks and makes PDFs with qpdf,
+Ghostscript and ImageMagick. The originals stay as they are."""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+from floplug import Problem  # noqa: E402
+
+
+def by_name(paths) -> list[Path]:
+    """In the order a person would number them: 2 before 10."""
+    return sorted((Path(p) for p in paths),
+                  key=lambda p: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", p.name)])
+
+
+def qpdf(*args) -> str:
+    r = floplug.run([floplug.need("qpdf"), *args])
+    if r.returncode not in (0, 3):  # 3: done, with warnings
+        why = floplug.last_line(r.stderr)
+        raise Problem("It is protected with a password." if "invalid password" in why else why or "qpdf failed.")
+    return r.stdout
+
+
+def join(job: dict) -> None:
+    paths = by_name(job["paths"])
+    floplug.progress(f"Joining {floplug.count(len(paths), 'PDF')}\u2026")
+    folder = paths[0].parent
+    tmp = floplug.temp_beside(folder, ".pdf")
+    qpdf("--empty", "--pages", *paths, "--", tmp)
+    out = floplug.publish(tmp, folder, f"{paths[0].stem} joined", ".pdf")
+    floplug.done(f"Created {out.name}", select=str(out))
+
+
+def split(job: dict) -> None:
+    path = Path(job["paths"][0])
+    pages = int(qpdf("--show-npages", path))
+    if pages < 2:
+        raise Problem(f"{path.name} has a single page.")
+    folder, n = path.parent / f"{path.stem} pages", 1
+    while True:
+        try:
+            folder.mkdir()
+            break
+        except FileExistsError:
+            n += 1
+            folder = path.parent / f"{path.stem} pages {n}"
+    for page in range(1, pages + 1):
+        floplug.progress(f"Page {page} of {pages}\u2026", (page - 1) / pages)
+        tmp = floplug.temp_beside(folder, ".pdf")
+        qpdf(path, "--pages", ".", str(page), "--", tmp)
+        floplug.publish(tmp, folder, f"{path.stem} {page:0{len(str(pages))}d}", ".pdf")
+    floplug.done(f"Created {floplug.count(pages, 'page')} in {folder.name}", select=str(folder))
+
+
+def extract(job: dict) -> None:
+    path, wanted = Path(job["paths"][0]), re.sub(r"\s", "", str(job.get("fields", {}).get("pages", "")))
+    if not re.fullmatch(r"\d+(-\d+)?(,\d+(-\d+)?)*", wanted):
+        raise Problem("Type pages such as 1-3,7")
+    pages = int(qpdf("--show-npages", path))
+    if any(not 1 <= int(n) <= pages for n in re.findall(r"\d+", wanted)):
+        raise Problem(f"{path.name} has {floplug.count(pages, 'page')}.")
+    tmp = floplug.temp_beside(path.parent, ".pdf")
+    qpdf(path, "--pages", ".", wanted, "--", tmp)
+    out = floplug.publish(tmp, path.parent, f"{path.stem} p{wanted}", ".pdf")
+    floplug.done(f"Created {out.name}", select=str(out))
+
+
+def shrink(job: dict) -> None:
+    path = Path(job["paths"][0])
+    floplug.progress(f"Making {path.name} smaller\u2026")
+    tmp = floplug.temp_beside(path.parent, ".pdf")
+    with open(tmp, "wb") as out:
+        r = floplug.run([floplug.need("gs", "ghostscript"), "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE",
+                         "-sDEVICE=pdfwrite", "-dPDFSETTINGS=/ebook", "-sOutputFile=%stdout", "-sstdout=%stderr",
+                         f"--permit-file-read={path}", "-f", path], stdout=out)
+    before, after = path.stat().st_size, tmp.stat().st_size
+    if r.returncode != 0 or after == 0:
+        raise Problem(floplug.last_line(r.stderr) or "Ghostscript failed.")
+    if after >= before * 0.95:
+        floplug.drop(tmp)
+        floplug.done(f"{path.name} is already about as small as it gets")
+        return
+    out = floplug.publish(tmp, path.parent, f"{path.stem} smaller", ".pdf")
+    floplug.done(f"Created {out.name}: {floplug.size_text(before)} to {floplug.size_text(after)}", select=str(out))
+
+
+def from_images(job: dict) -> None:
+    paths = by_name(job["paths"])
+    floplug.progress(f"Making a PDF of {floplug.count(len(paths), 'picture')}\u2026")
+    tmp = floplug.temp_beside(paths[0].parent, ".pdf")
+    with open(tmp, "wb") as out:
+        r = floplug.run([floplug.need("magick", "imagemagick"), *(floplug.first_frame(p) for p in paths), "-auto-orient",
+                         "-background", "white", "-alpha", "remove", "-quality", "88", "pdf:-"], stdout=out)
+    if r.returncode != 0 or tmp.stat().st_size == 0:
+        raise Problem(floplug.last_line(r.stderr) or "The pictures could not be read.")
+    out = floplug.publish(tmp, paths[0].parent, paths[0].stem, ".pdf")
+    floplug.done(f"Created {out.name}", select=str(out))
+
+
+def status(_mounts_only: bool) -> dict:
+    missing = [p for tool, p in (("qpdf", "qpdf"), ("gs", "ghostscript"), ("magick", "imagemagick"))
+               if not floplug.which(tool)]
+    return {"summary": "Ready: Tools, on PDFs and pictures" if not missing else "Not ready",
+            "dependency_missing": floplug.install_hint(" ".join(missing)) if missing else ""}
+
+
+floplug.main(status=status, tools={"join": join, "split": split, "extract": extract, "shrink": shrink,
+                                   "from-images": from_images})

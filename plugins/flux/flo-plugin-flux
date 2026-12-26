@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Flo plugin: Flux (github.com/bjarneo/flux), files to paired phones."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
+import floplug  # noqa: E402
+from floplug import Problem  # noqa: E402
+
+GUIDE = "https://github.com/bjarneo/flux/blob/main/docs/install.md"
+
+
+def state() -> dict:
+    r = floplug.run([floplug.need("flux-cli"), "status", "--json"], timeout=8)
+    try:
+        out = json.loads(r.stdout)
+    except ValueError:
+        out = None
+    if r.returncode != 0 or not isinstance(out, dict):
+        raise Problem(floplug.last_line(r.stderr, r.stdout) or "Flux isn't running.")
+    return out
+
+
+def phones(st: dict) -> list[dict]:
+    out = [{"id": str(d["id"]), "label": str(d.get("name") or d["id"]),
+            "detail": "" if d.get("online") else "offline: gets them later"}
+           for d in st.get("devices") or [] if d.get("paired") and d.get("id")]
+    return sorted(out, key=lambda t: (t["detail"], t["label"].lower()))
+
+
+def targets(_job: dict) -> dict:
+    return {"targets": phones(state()), "empty": "No phone is paired. Open Flux and pair one."}
+
+
+def send(job: dict) -> None:
+    st, to = state(), str(job.get("target", ""))
+    phone = next((p for p in phones(st) if p["id"] == to), None)
+    if phone is None:
+        raise Problem("That phone is no longer paired.")
+    r = floplug.run([floplug.need("flux-cli"), f"--device={to}", "send", *job.get("paths", [])], timeout=60)
+    if r.returncode != 0:
+        raise Problem(floplug.last_line(r.stderr, r.stdout) or "Flux could not send the files.")
+    floplug.done(f"Flux is sending to {phone['label']}")  # it goes on by itself
+
+
+def status(_mounts_only: bool) -> dict:
+    if not floplug.which("flux-cli"):
+        return {"summary": "Not installed", "dependency_missing": "Needs Flux on this computer and its app on the "
+                "phone.", "actions": [{"id": "guide", "label": "Open the install guide", "primary": True}]}
+    try:
+        st = state()
+    except Problem as e:
+        return {"summary": "Not ready", "dependency_missing": str(e),
+                "actions": [{"id": "on", "label": "Turn Flux on", "primary": True}]}
+    items = []
+    folder = (st.get("settings") or {}).get("downloadDir")
+    if folder:
+        items.append({"title": "Received files", "detail": floplug.tilde(folder), "icon": "downloads",
+                      "open_path": folder})
+    for p in phones(st):
+        items.append({"title": p["label"], "detail": p["detail"] or "Connected", "icon": "smartphone"})
+    return {"summary": floplug.count(len(phones(st)), "paired phone"), "items": items,
+            "actions": [{"id": "open", "label": "Pair a phone in Flux"}]}
+
+
+def cli(*args):
+    def act(_payload: dict) -> dict:
+        r = floplug.run([floplug.need("flux-cli"), *args], timeout=20)
+        if r.returncode != 0:
+            raise Problem(floplug.last_line(r.stderr, r.stdout) or "Flux didn't answer.")
+        return {}
+    return act
+
+
+floplug.main(status=status, tools={"send": send}, targets={"send": targets},
+             actions={"guide": lambda _: floplug.open_url(GUIDE), "on": cli("on"), "open": cli("open")})

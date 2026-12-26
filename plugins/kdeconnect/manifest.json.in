@@ -1,0 +1,23 @@
+{
+  "id": "kdeconnect",
+  "name": "KDE Connect",
+  "description": "Send to phones paired with KDE Connect.",
+  "version": "@PROJECT_VERSION@",
+  "entry": "flo-plugin-kdeconnect",
+  "icon": "smartphone",
+  "group": "share",
+  "arch": "any",
+  "os": "linux",
+  "mounts": false,
+  "tools": [
+    {
+      "id": "send",
+      "label": "KDE Connect…",
+      "menu": "share",
+      "pick": "Looking for your phones…",
+      "types": [
+        "file"
+      ]
+    }
+  ]
+}
