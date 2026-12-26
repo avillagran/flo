@@ -154,7 +154,8 @@ anyway; PSS is what Flo adds.
 
 ## Tests
 
-`ctest --test-dir build` runs `flo-tests` through `tests/run-isolated.sh`,
+`ctest --test-dir build -j8` runs `flo-tests` (in four parts, side by side)
+and the plugins' own suites through `tests/run-isolated.sh`,
 which creates `build/test-runs/run-<time>-<random>/` (0700) with its own
 `TMPDIR`, `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`,
 `XDG_STATE_HOME`, `XDG_RUNTIME_DIR` and an unreachable session bus, and keeps

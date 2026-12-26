@@ -10,7 +10,7 @@ one place where it departs from Files on purpose.
 | View | hidden files, thumbnails, automatic sizes, saved folder views, inspector, sidebar, MC operation bar |
 | Appearance | theme, borders, animations |
 | Shortcuts | the Files or Nautilus profile, the shortcut help |
-| Plugins | downloadable plugins and the apps Flo works with, each with a switch; an installed plugin has its own page |
+| Plugins | the downloadable plugins in groups, each with a switch; an installed one has its own page |
 | System | default file manager and file chooser, Super+Shift+F, session, recent servers, updates |
 | About Flo | version, author, links, memory in use |
 
@@ -53,6 +53,9 @@ outlives the panel.
   timers but keeps its setup; `<entry> enable` brings them back. A plugin
   that answers with an error (files still uploading, a folder in use) stays
   on and the row says why. Plugins that don't know `disable` get `cleanup`.
-- LocalSend, Tailscale and Dropbox are used when they are installed on the
-  computer; off removes them from the Share menu and the sidebar, and Flo
-  stops asking for their state.
+- LocalSend and Tailscale also work without their plugin when the app is on
+  the computer: the switch then governs what Flo does by itself, and the
+  page offers the plugin, which takes its place.
+
+The list is grouped as the manifests say (`group`): cloud drives, share,
+devices and servers, file tools. See [PLUGINS.md](PLUGINS.md).

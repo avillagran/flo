@@ -337,18 +337,33 @@ each puts back what it replaced.
 
 ## Plugins
 
-Optional integrations live outside the `flo` binary and are downloaded on demand from GitHub Releases (with SHA-256 verification) by turning them on in **Preferences → Plugins**, or with the CLI. Turning one off disconnects it and stops its timers but keeps it installed and set up:
+Optional integrations live outside the `flo` binary and are downloaded on
+demand from GitHub Releases (with SHA-256 verification) by turning them on in
+**Preferences → Plugins**, or with the CLI:
+
+- **Cloud drives** as folders: Google Drive, Dropbox, OneDrive, iCloud Drive,
+  Nextcloud, Box, pCloud, MEGA, Proton Drive, S3 & Backblaze B2, any WebDAV,
+  SFTP or rclone remote, and encrypted folders.
+- **Share** with progress and Cancel: any phone by QR code, LocalSend,
+  Taildrop, AirDrop, Flux, KDE Connect.
+- **Devices and servers**: Syncthing, SSH servers, Apple Time Capsule.
+- **File tools**: convert pictures, video and sound; PDFs; clean metadata;
+  checksums; Git marks and links; duplicates; torrent contents; desktop
+  background.
+
+Turning one off disconnects it and stops its timer; its setup stays. What
+each one needs, which are experimental and how to write one:
+[docs/PLUGINS.md](docs/PLUGINS.md).
 
 ```sh
 flo plugin list
-flo plugin install timecapsule   # Apple Time Capsule (legacy SMB1/NT1 via FUSE3, no sudo)
-flo plugin install gdrive        # Google Drive mount + scheduled folder sync (via rclone)
+flo plugin install gdrive
 flo plugin remove <id>
 ```
 
 ## Building
 
-Requires CMake 3.16+, a C++17 compiler, GLib/GIO, libpng and libjpeg-turbo,
+Requires CMake 3.19+, a C++17 compiler, GLib/GIO, libpng and libjpeg-turbo,
 plus `bsdtar` (libarchive) at runtime for compress and extract. FLTK 1.4 is
 a build-time dependency only: the `flo` binary links `libfltk.a` statically
 by default, so the fltk package isn't needed at runtime

@@ -79,8 +79,7 @@ jobs:
 
       - name: Test
         run: |
-          ctest --test-dir build --output-on-failure
-          python3 plugins/gdrive/test_gdrive.py
+          ctest --test-dir build -j4 --output-on-failure
 
       - name: Build Time Capsule plugin
         run: |
@@ -140,14 +139,9 @@ jobs:
           sha256sum "$ph_name.tar.gz" > "$ph_name.tar.gz.sha256"
           echo "ph_name=$ph_name" >> "$GITHUB_OUTPUT"
 
+          # The Python plugins are the same everywhere: one job packs them.
           if [ "${{ matrix.arch }}" = "x86_64" ]; then
-            gd_name="flo-plugin-gdrive-$version-linux-any"
-            gd_root="$RUNNER_TEMP/$gd_name"
-            install -Dm755 plugins/gdrive/flo-plugin-gdrive "$gd_root/flo-plugin-gdrive"
-            sed "s/@PROJECT_VERSION@/$version/g" plugins/gdrive/manifest.json.in > "$gd_root/manifest.json"
-            tar -C "$RUNNER_TEMP" -czf "$gd_name.tar.gz" "$gd_name"
-            sha256sum "$gd_name.tar.gz" > "$gd_name.tar.gz.sha256"
-            echo "gd_name=$gd_name" >> "$GITHUB_OUTPUT"
+            python3 tools/package-plugins.py "$version" .
           fi
 
       - uses: actions/attest-build-provenance@v2
@@ -160,7 +154,7 @@ jobs:
       - uses: actions/attest-build-provenance@v2
         if: matrix.arch == 'x86_64'
         with:
-          subject-path: ${{ steps.pkg.outputs.gd_name }}.tar.gz
+          subject-path: flo-plugin-*-linux-any.tar.gz
 
       - uses: actions/upload-artifact@v4
         with:
@@ -172,8 +166,8 @@ jobs:
             ${{ steps.pkg.outputs.tc_name }}.tar.gz.sha256
             ${{ steps.pkg.outputs.ph_name }}.tar.gz
             ${{ steps.pkg.outputs.ph_name }}.tar.gz.sha256
-            flo-plugin-gdrive-*.tar.gz
-            flo-plugin-gdrive-*.tar.gz.sha256
+            flo-plugin-*-linux-any.tar.gz
+            flo-plugin-*-linux-any.tar.gz.sha256
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')

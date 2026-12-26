@@ -95,7 +95,7 @@ look or the keys above.
 | `org.freedesktop.FileManager1`, single instance, `flo PATH` | Done |
 | Drives with mount / unmount / eject (GIO), mounted MTP devices | Done (MTP compiled only) |
 | Tailnet machines over SFTP (GVfs), the SFTP password prompt in the window | Done |
-| Share: Dropbox link, LocalSend, Taildrop; Open with and Set default | Done |
+| Share: Dropbox link, LocalSend, Taildrop; Open with and Set default | Done; more ways and tools come as plugins ([PLUGINS.md](PLUGINS.md)) |
 | Live Omarchy language, plural rules | Done |
 | Remembered listings for instant back/forward | Done |
 | Text previews (Folio's text pages) | Done, in Flo's existing thumbnail slot and size (List rows, Grid art area, inspector tile): the first 4 KiB of regular text and code files, binary refused, read off the UI thread, cached in `$XDG_CACHE_HOME/flo/text-previews` (checked against mtime and size) and in memory; drawn as a page in the theme's colours (`core/text_preview.h`, `ui/text_previews.h`) |
