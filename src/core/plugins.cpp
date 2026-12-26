@@ -3,6 +3,7 @@
 #include "core/fsutil.h"
 #include "core/json.h"
 #include "core/process.h"
+#include "core/trash.h"
 #include "core/xdg.h"
 #include "platform/platform.h"
 
@@ -48,26 +49,15 @@ std::string trim(const std::string &s) {
     return s.substr(a, b - a);
 }
 
+// Deletes one plugin's folder, or a staging one: only what is directly
+// inside plugins_dir(), with the trash module's deletion (never through
+// links, never onto something mounted inside).
 bool remove_tree(const std::string &path) {
-    struct stat st{};
-    if (::lstat(path.c_str(), &st) != 0)
-        return errno == ENOENT;
-    if (!S_ISDIR(st.st_mode))
-        return ::unlink(path.c_str()) == 0;
-    DIR *d = ::opendir(path.c_str());
-    if (!d)
+    const std::string name = path_basename(path);
+    if (name.empty() || name == "." || name == ".." || path != path_join(plugins_dir(), name))
         return false;
-    bool ok = true;
-    while (dirent *de = ::readdir(d)) {
-        if (std::strcmp(de->d_name, ".") == 0 || std::strcmp(de->d_name, "..") == 0)
-            continue;
-        if (!remove_tree(path_join(path, de->d_name)))
-            ok = false;
-    }
-    ::closedir(d);
-    if (::rmdir(path.c_str()) != 0)
-        ok = false;
-    return ok;
+    std::string error;
+    return !exists_nofollow(path) || trash::delete_direct(path, true, error);
 }
 
 bool safe_rel_name(const std::string &rel) {
@@ -221,7 +211,7 @@ std::string resolve_latest_tag(const std::string &repo, std::string &error) {
     RunOptions opt;
     opt.timeout_ms = 20000;
     const ProcessResult r = run_process(
-        {"curl", "-fsSL", "-H", "Accept: application/vnd.github+json", "-H", "User-Agent: flo", url}, opt);
+        {"curl", "-q", "-fsSL", "--proto", "=https", "--proto-redir", "=https", "-H", "Accept: application/vnd.github+json", "-H", "User-Agent: flo", url}, opt);
     if (!r.ok()) {
         error = "Could not query latest Flo release: " + trim(r.err.empty() ? "network error" : r.err);
         return {};
@@ -242,10 +232,22 @@ std::string resolve_latest_tag(const std::string &repo, std::string &error) {
 bool verify_tar_safe(const std::string &archive, std::string &error) {
     RunOptions opt;
     opt.timeout_ms = 15000;
+    opt.max_output = 4u << 20;
     const ProcessResult list = run_process({"tar", "-tzf", archive}, opt);
-    if (!list.ok()) {
+    const ProcessResult kinds = run_process({"tar", "-tvzf", archive}, opt);
+    if (!list.ok() || !kinds.ok() || list.out.size() >= opt.max_output || kinds.out.size() >= opt.max_output) {
         error = "Invalid plugin archive: " + trim(list.err);
         return false;
+    }
+    // Files and folders only: no links, devices or pipes.
+    for (std::size_t at = 0; at < kinds.out.size();) {
+        const char kind = kinds.out[at];
+        if (kind != '-' && kind != 'd' && kind != '\n') {
+            error = "Refused an archive with links or special files";
+            return false;
+        }
+        const std::size_t nl = kinds.out.find('\n', at);
+        at = nl == std::string::npos ? kinds.out.size() : nl + 1;
     }
     std::size_t pos = 0;
     while (pos < list.out.size()) {
@@ -404,7 +406,7 @@ std::vector<PluginInfo> list_plugins() {
         if (!is_dir_nofollow(dir))
             continue;
         PluginInfo inst;
-        if (!load_manifest_dir(dir, inst))
+        if (!load_manifest_dir(dir, inst) || inst.id != de->d_name)
             continue;
         bool merged = false;
         for (auto &existing : out) {
@@ -452,9 +454,9 @@ bool install_plugin(const std::string &id_or_archive, const std::string &version
         return false;
     }
 
-    const std::string stage = path_join(base, ".staging-" + std::to_string(::getpid()));
-    remove_tree(stage);
-    if (!make_dirs(stage, 0700)) {
+    // A fresh folder of its own: two installs at once never share one.
+    std::string stage = path_join(base, ".staging-XXXXXX");
+    if (!::mkdtemp(stage.data())) {
         error = "Could not create staging directory";
         return false;
     }
@@ -517,12 +519,18 @@ bool install_plugin(const std::string &id_or_archive, const std::string &version
 
         RunOptions dl_opt;
         dl_opt.timeout_ms = 120000;
-        const ProcessResult dl = run_process({"curl", "-fsSL", "-o", archive_path, tar_url}, dl_opt);
+        // FLO_PLUGIN_BASE_URL may be a local mirror; GitHub is https only.
+        const std::string proto = std::getenv("FLO_PLUGIN_BASE_URL") ? "=https,http,file" : "=https";
+        const ProcessResult dl = run_process({"curl", "-q", "-fsSL", "--proto", proto, "--proto-redir", "=https",
+                                              "--max-filesize", "67108864", "-o", archive_path, tar_url},
+                                             dl_opt);
         if (!dl.ok()) {
             error = "Download failed (" + filename + "): " + trim(dl.err.empty() ? "not found in release" : dl.err);
             return false;
         }
-        const ProcessResult dl_sha = run_process({"curl", "-fsSL", "-o", sha_path, sha_url}, dl_opt);
+        const ProcessResult dl_sha = run_process({"curl", "-q", "-fsSL", "--proto", proto, "--proto-redir", "=https",
+                                                  "--max-filesize", "4096", "-o", sha_path, sha_url},
+                                                 dl_opt);
         if (!dl_sha.ok()) {
             error = "Checksum download failed (" + filename + ".sha256)";
             return false;
@@ -556,7 +564,7 @@ bool install_plugin(const std::string &id_or_archive, const std::string &version
     }
     RunOptions tar_opt;
     tar_opt.timeout_ms = 30000;
-    const ProcessResult ex = run_process({"tar", "-xzf", archive_path, "-C", extract_dir}, tar_opt);
+    const ProcessResult ex = run_process({"tar", "-xzf", archive_path, "--no-same-owner", "--no-same-permissions", "-C", extract_dir}, tar_opt);
     if (!ex.ok()) {
         error = "Could not extract plugin archive: " + trim(ex.err);
         return false;
@@ -576,7 +584,8 @@ bool install_plugin(const std::string &id_or_archive, const std::string &version
         error = "Archive plugin id mismatch (" + loaded.id + " != " + id_or_archive + ")";
         return false;
     }
-    if (!exists_nofollow(loaded.entry_path)) {
+    struct stat entry{};
+    if (::lstat(loaded.entry_path.c_str(), &entry) != 0 || !S_ISREG(entry.st_mode)) {
         error = "Plugin entry executable missing: " + loaded.entry_path;
         return false;
     }
@@ -617,6 +626,10 @@ bool remove_plugin(const std::string &id, std::string &error) {
         error = "Plugin is not installed: " + id;
         return false;
     }
+    // A plugin that can't let go now (uploads waiting, a folder in use)
+    // stays installed.
+    if (!switch_plugin(p, false, error))
+        return false;
     if (::access(p.entry_path.c_str(), X_OK) == 0) {
         RunOptions opt;
         opt.timeout_ms = 10000;

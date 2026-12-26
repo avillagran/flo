@@ -7,6 +7,7 @@
 
 #include <cstdlib>
 #include <sys/stat.h>
+#include <unistd.h>
 
 using namespace flo;
 using namespace flo_test;
@@ -123,7 +124,25 @@ TEST(plugins_catalog_install_status_action_remove) {
     CHECK_EQ(err, std::string("in use"));
     CHECK(plugins::switch_plugin(busy, true, err));
 
+    // A link inside the plugin's folder goes; what it points to stays.
+    const std::string kept = path_join(sandbox, "kept");
+    CHECK(make_dirs(kept, 0755));
+    write_file(path_join(kept, "file.txt"), "mine");
+    CHECK(::symlink(kept.c_str(), path_join(info.install_dir, "link").c_str()) == 0);
+
+    // Archives with links are refused, and what is installed stays.
+    const std::string bad = path_join(sandbox, "bad.tar.gz");
+    CHECK(::symlink(kept.c_str(), path_join(src, "sneaky").c_str()) == 0);
+    CHECK(run_process({"tar", "-C", path_join(sandbox, "pkg"), "-czf", bad, "demo-plugin"}).ok());
+    CHECK(!plugins::install_plugin(bad, "", err, &inst_id));
+    CHECK(plugins::find_plugin("demo", info) && info.installed);
+    // Installing over it replaces it.
+    CHECK(plugins::install_plugin(tarball, "", err, &inst_id));
+    CHECK(::symlink(kept.c_str(), path_join(info.install_dir, "link").c_str()) == 0);
+
     CHECK(plugins::remove_plugin("demo", err));
+    CHECK(exists_nofollow(path_join(kept, "file.txt")));
+    CHECK(!exists_nofollow(info.install_dir));
     CHECK(!plugins::has_installed_plugins());
     CHECK(exists_nofollow(marker));
 
