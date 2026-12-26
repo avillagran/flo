@@ -727,3 +727,27 @@ TEST(file_ops_progress_follows_the_clock_with_many_sources) {
     CHECK(done);
     CHECK(events <= ms() / 80 + 8); // one per 80 ms, and the changes of phase
 }
+
+// Sending to the trash on a drive mounted by rclone offers to delete there
+// instead of uploading a trash folder nothing lists; replacing still keeps
+// the occupant.
+TEST(cloud_drives_have_no_trash) {
+    const std::string d = private_dir("cloud-trash");
+    ::mkdir((d + "/Drive").c_str(), 0700);
+    ::mkdir((d + "/Drive/sub").c_str(), 0700);
+    write_file(d + "/Drive/sub/a.txt", "a");
+    write_file(d + "/near.txt", "n");
+    const std::string fixture = d + "/mountinfo";
+    write_file(fixture, "22 1 259:2 / / rw shared:1 - btrfs /dev/nvme0n1p2 rw\n"
+                        "40 22 0:60 / " + d + "/Drive rw shared:9 - fuse.rclone flo-gdrive: rw\n");
+    ::setenv("FLO_TEST_MOUNTINFO", fixture.c_str(), 1);
+    trash::Receipt r;
+    std::string error;
+    bool no_trash = false;
+    CHECK(!trash::put(d + "/Drive/sub/a.txt", r, error, nullptr, &no_trash));
+    CHECK(no_trash && exists(d + "/Drive/sub/a.txt"));
+    CHECK(trash::put(d + "/near.txt", r, error, nullptr, &no_trash));
+    CHECK(!no_trash && !exists(d + "/near.txt"));
+    CHECK(trash::put(d + "/Drive/sub/a.txt", r, error)); // a replaced occupant
+    ::unsetenv("FLO_TEST_MOUNTINFO");
+}

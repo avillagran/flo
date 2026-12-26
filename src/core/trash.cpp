@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <sstream>
@@ -67,6 +68,23 @@ std::string topdir_for(const std::string &dir) {
         cur = up;
     }
     return cur;
+}
+
+// Whether `dir` is in a cloud drive mounted by rclone. A trash folder there
+// would be uploaded, and nothing lists it (trash_dirs() skips remote
+// drives), while the service itself keeps what is deleted.
+bool on_cloud_drive(const std::string &dir) {
+    char *real = ::realpath(dir.c_str(), nullptr);
+    const std::string path = real ? real : dir;
+    ::free(real);
+    std::size_t best = 0;
+    bool cloud = false;
+    for (const auto &m : read_mountinfo())
+        if (path_inside(path, m.root_path) && m.root_path.size() >= best) {
+            best = m.root_path.size();
+            cloud = m.fs_type == "fuse.rclone";
+        }
+    return cloud;
 }
 
 bool ensure_trash(const std::string &trash_dir) {
@@ -193,6 +211,14 @@ bool put(const std::string &path_in, Receipt &receipt, std::string &error, const
             error = name + " is (or holds) a trash folder; it can't be trashed.";
             return false;
         }
+
+    // Only for callers that can offer to delete instead: replacing, moving
+    // and undoing still need a place to keep what they set aside.
+    if (no_trash && on_cloud_drive(path_dirname(path))) {
+        *no_trash = true;
+        error = "The drive holding " + name + " has no usable trash; it was left alone.";
+        return false;
+    }
 
     // The home trash serves its own device; everything else goes to its
     // volume's trash, so trashing never copies.

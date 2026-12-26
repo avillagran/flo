@@ -3,6 +3,7 @@
 import json
 import os
 import platform
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -24,6 +25,139 @@ def run_plugin(args, env, stdin_obj=None):
         env=env,
     )
     return r.returncode, r.stdout, r.stderr
+
+
+def test_sync_safety():
+    """Syncs never take more than the folder they were given. The real rclone
+    runs when it is installed, on an alias remote inside the sandbox."""
+    real = shutil.which("rclone")
+    # Left in TMPDIR: the test deletes no trees.
+    root = Path(tempfile.mkdtemp(prefix="flo-gdrive-")).resolve()
+    home, drive, fake_bin = root / "home", root / "drive", root / "bin"
+    for d in (home, drive, fake_bin):
+        d.mkdir()
+    log = root / "rclone.log"
+    remote_conf = root / "remote.conf"
+    remote_conf.write_text(f"[flo-gdrive]\ntype = alias\nremote = {drive}\n")
+    shim = fake_bin / "rclone"
+    shim.write_text(f"""#!/usr/bin/env python3
+import os, sys
+args = sys.argv[1:]
+with open({str(log)!r}, "a") as f:
+    f.write(" ".join(args) + "\\n")
+if "--config" in args:
+    args[args.index("--config") + 1] = {str(remote_conf)!r}
+real = {real!r}
+if real:
+    os.execv(real, [real] + args)
+print("rclone v1.76.0")
+""")
+    shim.chmod(0o755)
+    env = os.environ.copy()
+    env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), XDG_CACHE_HOME=str(home / ".cache"),
+               PATH=f"{fake_bin}:{env.get('PATH', '')}", FLO_GDRIVE_TEST_FAKE_MOUNT="1",
+               FLO_GDRIVE_SKIP_SYSTEMCTL="1", FLO_GDRIVE_OFFLINE="1")
+    conf = home / ".config/flo/plugins/gdrive/rclone.conf"
+    conf.parent.mkdir(parents=True)
+    conf.write_text('[flo-gdrive]\ntype = drive\ntoken = {"access_token":"x"}\n')
+    state = conf.parent / "state.json"
+
+    def action(name, payload):
+        rc, out, err = run_plugin(["action", name], env, payload)
+        res = json.loads(out)
+        assert (rc == 0) == res["ok"], (out, err)
+        return res
+
+    def add(folder, mode):
+        return action("add_sync", {"local_path": str(folder), "remote_path": "", "mode": mode, "interval": "manual"})
+
+    def rule_id():
+        return json.loads(state.read_text())["syncs"][-1]["id"]
+
+    # Folders that hold more than the sync are refused, links included.
+    (home / "link").symlink_to(home, target_is_directory=True)
+    for bad in ("~", str(home), str(root), "/", "/etc/flo", str(home / ".config"), str(home / ".ssh/x"),
+                str(home / "link"), str(home / ".cache/flo/mounts/gdrive/Google Drive/x")):
+        assert not add(bad, "download")["ok"], bad
+    assert not state.exists() or not json.loads(state.read_text())["syncs"]
+
+    # A rule saved by an older version is checked again when it runs.
+    state.write_text(json.dumps({"syncs": [{"id": "old", "local_path": str(home), "remote_path": "",
+                                            "mode": "download", "interval": "manual"}]}))
+    res = action("sync_now", {"sync_id": "old"})
+    assert not res["ok"] and "home folder" in res["error"], res
+    assert " sync " not in (log.read_text() if log.exists() else "")
+    state.write_text('{"syncs": []}')
+
+    # download: what Drive doesn't have is moved beside the folder.
+    down = home / "Down"
+    down.mkdir()
+    (down / "mine.txt").write_text("only here")
+    (drive / "theirs.txt").write_text("from drive")
+    assert add(down, "download")["ok"]
+    assert not add(down / "inner", "bisync")["ok"]  # overlaps
+    assert action("sync_now", {"sync_id": rule_id()})["ok"]
+    assert "--backup-dir" in log.read_text()
+    if real:
+        assert (down / "theirs.txt").read_text() == "from drive"
+        assert not (down / "mine.txt").exists()
+        kept = list((home / "Down (removed by sync)").glob("*/mine.txt"))
+        assert len(kept) == 1 and kept[0].read_text() == "only here"
+
+    # upload: a missing or empty folder never empties Drive.
+    up = home / "Up"
+    assert add(up, "upload")["ok"]
+    up_id = rule_id()
+    assert not action("sync_now", {"sync_id": up_id})["ok"]  # empty
+    up.rename(home / "Unplugged")
+    res = action("sync_now", {"sync_id": up_id})
+    assert not res["ok"] and "mounted" in res["error"], res
+    assert not up.exists()
+    assert (drive / "theirs.txt").exists()
+
+    # upload: many deletions stop and wait for the user.
+    (home / "Unplugged").rename(up)
+    (up / "new.txt").write_text("new")
+    if real:
+        for i in range(130):
+            (drive / f"old{i}.txt").write_text("x")
+        rc, _, err = run_plugin(["run-sync", up_id], env)
+        assert rc != 0 and "Paused" in err, err
+        left = len(list(drive.glob("old*.txt")))
+        assert left >= 30, left
+        rc, _, err = run_plugin(["run-sync", up_id], env)  # the timer keeps off
+        assert rc != 0 and len(list(drive.glob("old*.txt"))) == left
+        assert action("sync_now", {"sync_id": up_id})["ok"]
+        assert sorted(f.name for f in drive.iterdir()) == ["new.txt"]
+
+    # bisync: an emptied folder doesn't empty the other side.
+    both = home / "Both"
+    assert add(both, "bisync")["ok"]
+    both_id = rule_id()
+    (both / "a.txt").write_text("a")
+    assert action("sync_now", {"sync_id": both_id})["ok"]
+    if real:
+        assert (drive / "a.txt").exists() and (both / "new.txt").exists()
+        both.rename(home / "BothAway")
+        assert not action("sync_now", {"sync_id": both_id})["ok"]
+        both.mkdir()
+        assert not action("sync_now", {"sync_id": both_id})["ok"]
+        assert (drive / "a.txt").exists() and (drive / "new.txt").exists()
+
+    # Signing out waits for files that aren't uploaded yet.
+    meta = home / ".cache/rclone/vfsMeta/flo-gdrive/folder"
+    meta.mkdir(parents=True)
+    (meta / "big.iso").write_text(json.dumps({"Dirty": True}))
+    (meta / "done.txt").write_text(json.dumps({"Dirty": False}))
+    res = action("sign_out", {})
+    assert not res["ok"] and "1 file " in res["error"], res
+    assert conf.exists()
+    _, out, _ = run_plugin(["status"], env)
+    out_action = next(a for a in json.loads(out)["actions"] if a["id"] == "sign_out")
+    assert "not uploaded" in out_action["message"] and out_action["payload"] == {"leave_pending": True}
+    assert action("sign_out", {"leave_pending": True})["ok"]
+    assert not conf.exists()
+    print("sync safety PASSED" + ("" if real else " (without rclone: flags only)"))
 
 
 def main():
@@ -299,4 +433,5 @@ sys.exit(0)
 
 
 if __name__ == "__main__":
+    test_sync_safety()
     main()

@@ -9,6 +9,7 @@ Zero bytes added to the flo binary; uses system rclone (MIT).
 from __future__ import annotations
 
 import configparser
+import fcntl
 import html
 import http.server
 import json
@@ -441,6 +442,66 @@ def is_mounted(mp: Path) -> bool:
     return False
 
 
+def pending_uploads() -> int:
+    """Files written to the mount that rclone hasn't uploaded yet.
+
+    rclone notes each cached file in vfsMeta and marks it Dirty until it is
+    uploaded, so this needs no running mount and no network."""
+    xdg = os.environ.get("XDG_CACHE_HOME")
+    base = (Path(xdg) if xdg else Path.home() / ".cache") / "rclone" / "vfsMeta"
+    count = 0
+    try:
+        remotes = [d for d in base.iterdir() if d.name.startswith(REMOTE_NAME) and d.is_dir()]
+    except OSError:
+        return 0
+    for remote in remotes:
+        for folder, _, files in os.walk(remote):
+            for name in files:
+                try:
+                    info = json.loads((Path(folder) / name).read_text(encoding="utf-8"))
+                    count += bool(isinstance(info, dict) and info.get("Dirty"))
+                except (OSError, ValueError):
+                    pass
+    return count
+
+
+def files_text(n: int) -> str:
+    return "1 file" if n == 1 else f"{n} files"
+
+
+def refuse_local_folder(path: str, others: list[str]) -> str:
+    """Why `path` can't be synced, or "" when it can.
+
+    A sync makes one side equal to the other, so a folder that holds more
+    than the synced files (the home folder, a whole drive, a system folder)
+    would lose all the rest."""
+    real = os.path.realpath(path)
+    home = os.path.realpath(Path.home())
+
+    def inside(child: str, parent: str) -> bool:
+        return child == parent or child.startswith(parent.rstrip("/") + "/")
+
+    if inside(home, real):
+        return f"{tilde(path)} holds your whole home folder. Choose a folder made for this sync."
+    system = ("/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/opt", "/proc", "/root", "/run/user",
+              "/sbin", "/sys", "/usr", "/System", "/Library", "/Applications")
+    if real.count("/") < 2 or any(inside(real, d) for d in system):
+        return f"{path} is a system folder. Choose a folder made for this sync."
+    if os.path.ismount(real):
+        return f"{tilde(path)} is a whole drive. Choose a folder inside it."
+    if inside(real, os.path.realpath(mount_path())):
+        return "That folder is Google Drive itself. Choose a folder on this computer."
+    private = [os.path.join(home, d) for d in (".config", ".local", ".cache", ".ssh", ".gnupg")]
+    private += [os.path.realpath(config_dir()), os.path.realpath(cache_dir())]
+    if any(inside(real, d) or inside(d, real) for d in private):
+        return f"{tilde(path)} holds settings and keys. Choose a folder made for this sync."
+    for other in others:
+        o = os.path.realpath(os.path.expanduser(other))
+        if inside(real, o) or inside(o, real):
+            return f"{tilde(path)} overlaps {tilde(other)}, which is synced already."
+    return ""
+
+
 def tilde(p: str) -> str:
     h = str(Path.home())
     if p == h:
@@ -746,11 +807,11 @@ WIZARD_HTML = """<!doctype html>
   </div>
 
   <div id="step3" class="card locked">
-    <div class="step-head"><span class="num">3</span><span class="step-title">Configure OAuth app &amp; add yourself as Test User</span></div>
-    <p class="step-desc">Opens directly inside <code class="pid-label">your new project</code>. Set App name to <code>Flo</code>, Audience to <b>External</b> (keep this new project in Testing), then add your Gmail under <b>Audience → Test users</b>.</p>
+    <div class="step-head"><span class="num">3</span><span class="step-title">Configure and publish the OAuth app</span></div>
+    <p class="step-desc">Opens directly inside <code class="pid-label">your new project</code>. Set App name to <code>Flo</code>, Audience to <b>External</b>, then press <b>Audience → Publish app</b>. Left in Testing, Google signs you out every 7 days. It is your own app: when Google warns that it is unverified, choose <b>Advanced → Go to Flo</b>.</p>
     <div class="actions">
       <a id="link-auth" class="btn secondary disabled" target="_blank" rel="noopener" href="#">Configure OAuth app →</a>
-      <a id="link-audience" class="btn secondary disabled" target="_blank" rel="noopener" href="#">Add Test User →</a>
+      <a id="link-audience" class="btn secondary disabled" target="_blank" rel="noopener" href="#">Publish app →</a>
     </div>
   </div>
 
@@ -1176,47 +1237,103 @@ def run_guided_setup(rclone_bin: str) -> tuple[bool, str, str]:
         server.server_close()
 
 
-def run_sync_rule(sync_id: str) -> tuple[bool, str]:
+# An upload stops after deleting this many files in Drive in one run, and
+# waits for the user: a folder emptied by accident must not empty Drive too.
+MAX_UPLOAD_DELETES = 100
+
+
+def rclone_at_least(rclone_bin: str, major: int, minor: int) -> bool:
+    try:
+        r = subprocess.run([rclone_bin, "version"], capture_output=True, text=True, timeout=10)
+        m = re.search(r"rclone v(\d+)\.(\d+)", r.stdout)
+        return bool(m) and (int(m.group(1)), int(m.group(2))) >= (major, minor)
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def removed_dir(local_path: str) -> str:
+    """Where a download puts the local files it replaces or removes: beside
+    the folder, so moving them there stays on the same drive."""
+    folder = Path(local_path)
+    return str(folder.parent / f"{folder.name} (removed by sync)" / datetime.now().strftime("%Y-%m-%d %H.%M.%S"))
+
+
+def finish_sync(sync_id: str, **changes) -> None:
+    # Read again: rules may have been added or removed while rclone ran.
+    state = load_state()
+    for rule in state["syncs"]:
+        if rule.get("id") == sync_id:
+            rule.update(changes)
+            rule["last_sync"] = datetime.now().strftime("%H:%M")
+            save_state(state)
+            return
+
+
+def run_sync_rule(sync_id: str, by_user: bool = False) -> tuple[bool, str]:
     rclone_bin = find_rclone()
     if not rclone_bin:
         return False, f"rclone is not installed ({install_hint()})"
     if not is_signed_in():
         return False, "Not signed in to Google Drive"
-    state = load_state()
-    rule = next((s for s in state["syncs"] if s.get("id") == sync_id), None)
+    rule = next((s for s in load_state()["syncs"] if s.get("id") == sync_id), None)
     if not rule:
         return False, f"Sync rule not found: {sync_id}"
+    if rule.get("paused") and not by_user:
+        return False, "Paused: press Sync now to go on"
 
+    # One run at a time per rule: the timer and Sync now may meet.
+    config_dir().mkdir(parents=True, exist_ok=True)
+    with open(config_dir() / f"sync-{sync_id}.lock", "w", encoding="utf-8") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return False, "This folder is syncing already"
+        return run_sync_locked(rclone_bin, rule, by_user)
+
+
+def run_sync_locked(rclone_bin: str, rule: dict, by_user: bool) -> tuple[bool, str]:
+    sync_id = rule["id"]
     local_path = os.path.expanduser(rule["local_path"])
-    Path(local_path).mkdir(parents=True, exist_ok=True)
-    remote_rel = rule.get("remote_path", "").strip("/")
-    remote = f"{REMOTE_NAME}:{remote_rel}"
+    remote = f"{REMOTE_NAME}:{rule.get('remote_path', '').strip('/')}"
     mode = rule.get("mode", "bisync")
-    conf = str(rclone_conf())
 
+    def fail(err: str, **changes) -> tuple[bool, str]:
+        finish_sync(sync_id, last_status=f"error: {err[:60]}", **changes)
+        return False, err
+
+    refused = refuse_local_folder(local_path, [])
+    if refused:
+        return fail(refused)
+    # Never created here: a missing folder is most likely on a drive that
+    # isn't mounted, and an empty one in its place would empty the other side.
+    if not os.path.isdir(local_path):
+        return fail(f"{tilde(local_path)} isn't there (is its drive mounted?)")
+
+    base = [rclone_bin, "--config", str(rclone_conf())]
     if mode == "upload":
-        cmd = [rclone_bin, "--config", conf, "sync", local_path, remote]
+        with os.scandir(local_path) as entries:
+            if next(entries, None) is None:
+                return fail(f"{tilde(local_path)} is empty; Drive was left as it is")
+        cmd = base + ["sync", local_path, remote]
+        if not (rule.get("paused") and by_user):
+            cmd += ["--max-delete", str(MAX_UPLOAD_DELETES)]
     elif mode == "download":
-        cmd = [rclone_bin, "--config", conf, "sync", remote, local_path]
+        cmd = base + ["sync", remote, local_path, "--backup-dir", removed_dir(local_path)]
     else:
-        cmd = [rclone_bin, "--config", conf, "bisync", local_path, remote, "--create-empty-src-dirs"]
+        cmd = base + ["bisync", local_path, remote, "--create-empty-src-dirs"]
+        if rclone_at_least(rclone_bin, 1, 66):
+            cmd += ["--resilient", "--recover", "--max-lock", "2m"]
         if not rule.get("initialized"):
             cmd.append("--resync")
 
     r = subprocess.run(cmd, capture_output=True, text=True)
-    now = datetime.now().strftime("%H:%M")
     if r.returncode == 0:
-        rule["initialized"] = True
-        rule["last_sync"] = now
-        rule["last_status"] = "ok"
-        save_state(state)
+        finish_sync(sync_id, initialized=True, last_status="ok", paused=False)
         return True, f"Synced {tilde(local_path)} ({mode})"
-
-    err = (r.stderr.strip() or r.stdout.strip() or f"rclone exited with {r.returncode}").splitlines()[-1]
-    rule["last_sync"] = now
-    rule["last_status"] = f"error: {err[:60]}"
-    save_state(state)
-    return False, err
+    if mode == "upload" and "max-delete" in r.stderr:
+        return fail(f"Paused after {MAX_UPLOAD_DELETES} deletions in Drive (they are in its trash). "
+                    "Sync now deletes the rest.", paused=True)
+    return fail((r.stderr.strip() or r.stdout.strip() or f"rclone exited with {r.returncode}").splitlines()[-1])
 
 
 def cmd_status(mounts_only: bool = False) -> int:
@@ -1334,7 +1451,8 @@ def cmd_status(mounts_only: bool = False) -> int:
             "label": "Add sync\u2026",
             "primary": mounted,
             "title": "Configure folder sync",
-            "message": "Sync a local folder with Google Drive (mode: bisync, upload, or download; interval: manual, 5m, 15m, 30m, 1h).",
+            "message": "bisync keeps both sides the same. upload makes Drive a copy of the folder, deleting the rest there. "
+                       "download makes the folder a copy of Drive; what it replaces is kept beside it.",
             "submit": "Add sync",
             "timeout_ms": 30000,
             "fields": [
@@ -1344,13 +1462,19 @@ def cmd_status(mounts_only: bool = False) -> int:
                 {"name": "interval", "label": "Auto-sync (manual, 5m, 15m, 1h)", "initial": "15m"},
             ],
         })
+        waiting = pending_uploads()
+        out_msg = "Unmounts Google Drive, stops scheduled sync timers, and removes the saved OAuth token."
+        if waiting:
+            out_msg = (f"{files_text(waiting)} not uploaded yet: signing out now leaves them only in this "
+                       "computer's rclone cache, not in Google Drive. Cancel to let them finish.")
         actions.append({
             "id": "sign_out",
             "label": "Sign out",
             "title": "Sign out of Google Drive?",
-            "message": "Unmounts Google Drive, stops scheduled sync timers, and removes the saved OAuth token.",
+            "message": out_msg,
             "submit": "Sign out",
             "danger": True,
+            "payload": {"leave_pending": waiting > 0},
         })
 
     if dep_missing:
@@ -1484,8 +1608,16 @@ def cmd_action(act: str, payload: dict) -> int:
             print(json.dumps({"ok": False, "error": "Interval must be manual, 5m, 15m, 30m, 1h, 6h, or daily"}))
             return 1
         local_abs = os.path.abspath(os.path.expanduser(local_raw))
-        Path(local_abs).mkdir(parents=True, exist_ok=True)
         state = load_state()
+        refused = refuse_local_folder(local_abs, [s.get("local_path", "") for s in state["syncs"]])
+        if refused:
+            print(json.dumps({"ok": False, "error": refused}))
+            return 1
+        try:
+            Path(local_abs).mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            print(json.dumps({"ok": False, "error": f"Could not create {tilde(local_abs)}: {e.strerror}"}))
+            return 1
         rule = {
             "id": uuid.uuid4().hex[:8],
             "local_path": local_abs,
@@ -1507,7 +1639,7 @@ def cmd_action(act: str, payload: dict) -> int:
 
     if act == "sync_now":
         sync_id = str(payload.get("sync_id", ""))
-        ok, msg = run_sync_rule(sync_id)
+        ok, msg = run_sync_rule(sync_id, by_user=True)
         if ok:
             print(json.dumps({"ok": True, "message": msg}))
             return 0
@@ -1524,7 +1656,16 @@ def cmd_action(act: str, payload: dict) -> int:
         return 0
 
     if act == "sign_out":
-        do_unmount(mount_path())
+        # Without the sign-in, files still waiting could never be uploaded.
+        waiting = pending_uploads()
+        if waiting and payload.get("leave_pending") is not True:
+            print(json.dumps({"ok": False, "error": f"{files_text(waiting)} still uploading to Google Drive. "
+                              "Wait until they finish, then sign out."}))
+            return 1
+        ok, err = do_unmount(mount_path())
+        if not ok:
+            print(json.dumps({"ok": False, "error": err}))
+            return 1
         state = load_state()
         for s in state.get("syncs", []):
             remove_timer(s.get("id", ""))
