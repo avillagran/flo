@@ -310,8 +310,11 @@ std::vector<DiscoveredCapsule> discover_capsules() {
         std::size_t pos = txt.find("adVN=");
         if (pos != std::string::npos) {
             pos += 5;
-            std::size_t end = txt.find_first_of(",\" ", pos);
+            // "Time Capsule" has a space, plain or as avahi's \032.
+            std::size_t end = txt.find_first_of(",\"", pos);
             share = txt.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
+            for (std::size_t p = 0; (p = share.find("\\032", p)) != std::string::npos; ++p)
+                share.replace(p, 4, " ");
         }
         if (share.empty())
             share = "Data";

@@ -23,6 +23,8 @@ GUIDE = "https://github.com/netmojo-systems/omdrop-plugin#install"
 
 def omdrop(*args, timeout: float = 15):
     r = floplug.run([floplug.need("omdrop"), *args], timeout=timeout)
+    if args[0] == "peers" and "currently OFF" in r.stderr:  # with an empty list: it hasn't looked
+        raise Problem("Omdrop only looks for devices while Receive files is on.")
     try:
         return json.loads(r.stdout)
     except ValueError:
@@ -76,13 +78,15 @@ def status(_mounts_only: bool) -> dict:
         return {"summary": "Not ready", "dependency_missing": str(e),
                 "actions": [{"id": "doctor", "label": "Check this computer in a terminal", "primary": True}]}
     on = bool(st.get("receiving"))
-    items = [{"title": "Receive files", "icon": "downloads",
-              "detail": f"Visible as {st.get('name') or 'this computer'}" if on else str(st.get("reason") or "Off"),
+    seen = on and st.get("visible") is True
+    detail = f"Visible as {st.get('name') or 'this computer'}" if seen else \
+        str(st.get("reason") or ("On, but other devices can't see it" if on else "Off"))
+    items = [{"title": "Receive files", "icon": "downloads", "detail": detail,
               "actions": [{"id": "off", "label": "Turn off"} if on else
                           {"id": "on", "label": "Turn on for 10 minutes", "timeout_ms": 90000}]}]
     if st.get("dir"):
         items[0]["open_path"] = st["dir"]
-    return {"summary": "Visible to nearby devices" if on else "Ready", "items": items,
+    return {"summary": "Visible to nearby devices" if seen else "Not visible" if on else "Ready", "items": items,
             "actions": [{"id": "doctor", "label": "Check this computer in a terminal"}]}
 
 

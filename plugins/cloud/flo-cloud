@@ -48,7 +48,8 @@ def sign_in(name: str) -> dict:
 PROVIDERS = {
     "dropbox": {"name": "Dropbox", "type": "dropbox", "oauth": True},
     "onedrive": {"name": "OneDrive", "type": "onedrive", "oauth": True},
-    "box": {"name": "Box", "type": "box", "oauth": True},
+    # Its sign-in is renewed with a key that works once: never two rclones at a time.
+    "box": {"name": "Box", "type": "box", "oauth": True, "single": True},
     "pcloud": {"name": "pCloud", "type": "pcloud", "oauth": True},
     "nextcloud": {"name": "Nextcloud", "type": "webdav"},
     "mega": {"name": "MEGA", "type": "mega"},
@@ -123,7 +124,8 @@ def spec(a: dict) -> str:
 def new_remote() -> str:
     used = {a["remote"] for a in accounts()}
     n = 1
-    while f"flo-{ID}-{n}" in used or conf_path(f"flo-{ID}-{n}").exists():
+    while f"flo-{ID}-{n}" in used or conf_path(f"flo-{ID}-{n}").exists() or \
+            rclonekit.pending(floplug.cache_home() / "flo" / "cloud" / ID / f"flo-{ID}-{n}"):
         n += 1
     return f"flo-{ID}-{n}"
 
@@ -190,6 +192,10 @@ def checked(options: dict, label: str, path: str = "", **more) -> dict:
     except Problem:
         conf.unlink(missing_ok=True)
         raise
+    if "2fa" in options:  # a used code would only make the next connection fail
+        kept = read_conf(conf, remote)
+        kept.pop("2fa", None)
+        write_conf(conf, remote, kept)
     return add_account(remote, label, path=path, **more)
 
 
@@ -203,8 +209,10 @@ def connect(a: dict) -> dict:
     if P.get("read_only"):
         options.append("--read-only")
     folder = folder_of(a)
+    usage = rclonekit.usage(conf_args(a), spec(a)) if P.get("single") else ""
     rclonekit.mount(spec(a), folder, options)
-    update(a["remote"], connected=True, usage=rclonekit.usage(conf_args(a), spec(a)))
+    update(a["remote"], connected=True,
+           usage=usage if P.get("single") else rclonekit.usage(conf_args(a), spec(a)))
     return {"message": f"{a['label']} is connected", "open_path": str(folder)}
 
 
@@ -239,30 +247,125 @@ def act_disconnect(payload: dict) -> dict:
 
 def act_sign_out(payload: dict) -> dict:
     a = account(payload)
-    waiting = rclonekit.pending(cache_of(a))
-    if waiting:
-        raise Problem(f"{floplug.count(waiting, 'file has', 'files have')} not reached {a['label']} yet. "
-                      "Connect it and let them finish first.")
-    disconnect(a)
+    waiting, kept = rclonekit.pending(cache_of(a)), None
+    if waiting and payload.get("leave") is not True:
+        # Not a refusal: when the sign-in is no longer good, they can't be sent.
+        return {"next": {"id": "sign-out", "label": "Sign out anyway", "danger": True, "submit": "Sign out anyway",
+                         "title": f"{floplug.count(waiting, 'file has', 'files have')} not reached {a['label']}",
+                         "message": "To send them, cancel and let them finish. If you sign out now, they stay only on "
+                                    "this computer.",
+                         "payload": {"remote": a["remote"], "leave": True}}}
+    if why := rclonekit.let_go(folder_of(a)):
+        raise Problem(why)
+    if rclonekit.pending(cache_of(a)):
+        kept = rclonekit.set_aside(cache_of(a))
+    else:
+        rclonekit.forget_cache(cache_of(a))
     save([x for x in accounts() if x["remote"] != a["remote"]])
     if not a.get("own_config"):
         conf_path(a["remote"]).unlink(missing_ok=True)
+    if kept:
+        return {"message": f"Signed out. The files that weren't sent are in {tilde(kept / 'vfs')}",
+                "open_path": str(kept / "vfs")}
     return {"message": f"Signed out of {a['label']}"}
 
 
 # --- Signing in -------------------------------------------------------------------------
 
 
-def act_add_oauth(_payload: dict) -> dict:
-    """rclone opens the browser and waits for the provider's answer on
-    127.0.0.1:53682, the address its registration with each provider names."""
-    rclone = rclonekit.need()
+def config_step(conf: Path, remote: str, argv: list, timeout: float) -> dict:
+    """One question or answer of rclone's sign-in; {} when it is over."""
+    r = floplug.run([rclonekit.need(), "--config", conf, "config", *argv], timeout=timeout)
+    try:
+        answer = json.loads(r.stdout) if r.stdout.strip().startswith("{") else {}
+    except ValueError:
+        answer = {}
+    if r.returncode != 0 or answer.get("Error"):
+        conf.unlink(missing_ok=True)
+        raise Problem(answer.get("Error") or rclonekit.reason(r.stderr) or "The sign-in was not completed.")
+    return answer if answer.get("State") else {}
+
+
+def waiting_sign_in(payload: dict) -> tuple[str, Path]:
+    remote = str(payload.get("remote", ""))
+    conf = home() / f"{remote}.signing-in"
+    if not re.fullmatch(rf"flo-{ID}-\d+", remote) or not conf.exists():
+        raise Problem("That sign-in is no longer waiting.")
+    return remote, conf
+
+
+def options_of(answer: dict) -> list[tuple[str, str]]:
+    return [(str(e["Value"]), str(e.get("Help") or e["Value"]))
+            for e in (answer.get("Option") or {}).get("Examples") or [] if e.get("Value")]
+
+
+def choose(remote: str, state: str, title: str, options: list[tuple[str, str]]) -> dict:
+    """A form that asks for one of rclone's options by its number."""
+    return {"next": {"id": "add", "label": "Continue", "title": title, "submit": "Continue", "timeout_ms": 180000,
+                     "message": "\n".join(f"{n}. {text}" for n, (_, text) in enumerate(options, 1)),
+                     "payload": {"remote": remote, "state": state, "options": "\n".join(v for v, _ in options)},
+                     "fields": [field("number", "Number", initial="1")]}}
+
+
+def chosen(payload: dict) -> str:
+    options, n = str(payload.get("options", "")).split("\n"), str(payload.get("number", "")).strip(" .")
+    if not n.isdigit() or not 1 <= int(n) <= len(options):
+        raise Problem(f"Type a number from 1 to {len(options)}.")
+    return options[int(n) - 1]
+
+
+def keep_sign_in(conf: Path, remote: str) -> dict:
+    try:
+        check(conf, remote)
+        os.chmod(conf, 0o600)
+        os.replace(conf, conf_path(remote))
+    finally:
+        conf.unlink(missing_ok=True)
+    return add_account(remote, P["name"])
+
+
+def act_add_onedrive(payload: dict) -> dict:
+    """Like the others, but Microsoft may have several drives for one
+    account, or refuse to list them: rclone asks, and Flo answers or asks."""
+    if payload.get("remote"):
+        remote, conf = waiting_sign_in(payload)
+        argv = ["update", remote, "--continue", "--state", str(payload.get("state", "")), "--result", chosen(payload)]
+    else:
+        free_sign_in_port()
+        remote = new_remote()
+        conf = floplug.private_dir(home()) / f"{remote}.signing-in"
+        conf.unlink(missing_ok=True)
+        argv = ["create", remote, P["type"], "--non-interactive"]
+    until = time.monotonic() + 285
+    for _ in range(12):
+        answer = config_step(conf, remote, argv, max(1, until - time.monotonic()))
+        if not answer:
+            return keep_sign_in(conf, remote)
+        option = answer.get("Option") or {}
+        name, given = option.get("Name", ""), options_of(answer)
+        if name == "config_driveid" and len(given) > 1:
+            return choose(remote, answer["State"], "Which OneDrive?", given)
+        result = "true" if name in ("config_is_local", "config_drive_ok") else str(
+            option.get("DefaultStr") or (given[0][0] if given else ""))
+        argv = ["update", remote, "--continue", "--state", answer["State"], "--result", result]
+    conf.unlink(missing_ok=True)
+    raise Problem("The sign-in was not completed.")
+
+
+def free_sign_in_port() -> None:
     with socket.socket() as s:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind(("127.0.0.1", 53682))
         except OSError:
             raise Problem("Another sign-in is waiting in the browser. Finish or cancel it first.")
+
+
+def act_add_oauth(_payload: dict) -> dict:
+    """rclone opens the browser and waits for the provider's answer on
+    127.0.0.1:53682, the address its registration with each provider names."""
+    rclone = rclonekit.need()
+    free_sign_in_port()
     remote = new_remote()
     conf = floplug.private_dir(home()) / f"{remote}.signing-in"
     conf.unlink(missing_ok=True)
@@ -271,12 +374,9 @@ def act_add_oauth(_payload: dict) -> dict:
                         timeout=285)
         if r.returncode != 0 or not read_conf(conf, remote).get("token"):
             raise Problem(rclonekit.reason(r.stderr) or "The sign-in was not completed.")
-        check(conf, remote)
-        os.chmod(conf, 0o600)
-        os.replace(conf, conf_path(remote))
+        return keep_sign_in(conf, remote)
     finally:
         conf.unlink(missing_ok=True)
-    return add_account(remote, P["name"])
 
 
 def required(payload: dict, *names: str) -> list[str]:
@@ -374,68 +474,47 @@ def act_add_nextcloud_password(payload: dict) -> dict:
 
 def act_add_mega(payload: dict) -> dict:
     user, password = required(payload, "user", "password")
-    out = checked({"type": "mega", "user": user, "pass": rclonekit.obscure(password),
-                   "2fa": str(payload.get("code", "")).strip()}, "MEGA")
-    forget_code()
-    return out
+    return checked({"type": "mega", "user": user, "pass": rclonekit.obscure(password),
+                    "2fa": str(payload.get("code", "")).strip()}, "MEGA")
 
 
 def act_add_proton(payload: dict) -> dict:
     user, password = required(payload, "user", "password")
     second = str(payload.get("mailbox", ""))
-    out = checked({"type": "protondrive", "username": user, "password": rclonekit.obscure(password),
-                   "2fa": str(payload.get("code", "")).strip(),
-                   "mailbox_password": rclonekit.obscure(second) if second else ""}, "Proton Drive")
-    forget_code()
-    return out
-
-
-def forget_code() -> None:
-    """A used 2FA code would only make the next connection fail."""
-    a = accounts()[-1]
-    path = conf_path(a["remote"])
-    options = read_conf(path, a["remote"])
-    if options.pop("2fa", None):
-        write_conf(path, a["remote"], options)
+    # Its own cache never notices what other devices change.
+    return checked({"type": "protondrive", "username": user, "password": rclonekit.obscure(password),
+                    "2fa": str(payload.get("code", "")).strip(), "enable_caching": "false",
+                    "mailbox_password": rclonekit.obscure(second) if second else ""}, "Proton Drive")
 
 
 def act_add_icloud(payload: dict) -> dict:
-    rclone = rclonekit.need()
-    remote = str(payload.get("remote", ""))
-    if remote:  # the second step: Apple's code
-        if not re.fullmatch(r"flo-icloud-\d+", remote):
-            raise Problem("That sign-in is no longer waiting.")
-        conf = home() / f"{remote}.signing-in"
-        if not conf.exists():
-            raise Problem("That sign-in is no longer waiting.")
-        code = re.sub(r"\D", "", str(payload.get("code", "")))
-        argv = ["--continue", "--state", str(payload.get("state", "")), "--result", code]
+    if payload.get("remote"):  # Apple's code, or which phone gets it
+        remote, conf = waiting_sign_in(payload)
+        result = chosen(payload) if "options" in payload else re.sub(r"\s", "", str(payload.get("code", "")))
+        if not result:
+            raise Problem("Type the code.")
+        argv = ["update", remote, "--continue", "--state", str(payload.get("state", "")), "--result", result]
     else:
         user, password = required(payload, "user", "password")
         remote = new_remote()
         conf = floplug.private_dir(home()) / f"{remote}.signing-in"
         write_conf(conf, remote, {"type": "iclouddrive", "apple_id": user, "password": rclonekit.obscure(password)})
-        argv = ["--non-interactive"]
-    r = floplug.run([rclone, "--config", conf, "config", "update", remote, *argv], timeout=90)
-    try:
-        answer = json.loads(r.stdout) if r.stdout.strip().startswith("{") else {}
-    except ValueError:
-        answer = {}
-    if r.returncode != 0 or answer.get("Error"):
-        conf.unlink(missing_ok=True)
-        raise Problem(answer.get("Error") or rclonekit.reason(r.stderr) or "Apple didn't accept the sign-in.")
-    if answer.get("State"):
-        return {"next": {"id": "add", "label": "Continue", "title": "Apple's code",
-                         "message": "Type the six digits Apple shows on your other devices.",
-                         "submit": "Continue", "timeout_ms": 180000,
-                         "payload": {"remote": remote, "state": answer["State"]},
-                         "fields": [field("code", "Code")]}}
-    try:
-        check(conf, remote)
-        os.replace(conf, conf_path(remote))
-    finally:
-        conf.unlink(missing_ok=True)
-    return add_account(remote, "iCloud Drive")
+        argv = ["update", remote, "--non-interactive"]
+    answer = config_step(conf, remote, argv, 90)
+    if not answer:
+        return keep_sign_in(conf, remote)
+    state, phones = answer["State"], options_of(answer)
+    step = {"id": "add", "label": "Continue", "title": "Apple's code", "submit": "Continue", "timeout_ms": 180000,
+            "payload": {"remote": remote, "state": state}}
+    if state == "2fa_sms_select" and phones:
+        return choose(remote, state, "Which phone gets the code?", phones)
+    if state.startswith("2fa_sms_"):
+        step.update(message="Type the code Apple sent to your phone.", fields=[field("code", "Code")])
+    else:
+        step.update(message="Type the six digits Apple shows on your other devices. "
+                            "Type sms to get them on your phone.",
+                    fields=[field("code", "Code")])
+    return {"next": step}
 
 
 def act_add_b2(payload: dict) -> dict:
@@ -673,7 +752,7 @@ def main() -> None:
     if ID not in PROVIDERS:
         sys.exit("flo-cloud: no provider in manifest.json")
     add = {"nextcloud": act_add_nextcloud, "mega": act_add_mega, "icloud": act_add_icloud,
-           "proton": act_add_proton}.get(ID, act_add_oauth)
+           "proton": act_add_proton, "onedrive": act_add_onedrive}.get(ID, act_add_oauth)
     floplug.main(
         status=status,
         actions={"get-rclone": rclonekit.download, "add": add, "add-password": act_add_nextcloud_password,

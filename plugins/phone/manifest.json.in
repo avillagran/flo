@@ -6,6 +6,7 @@
   "tested": "0.0.7",
   "entry": "flo-plugin-phone",
   "icon": "smartphone",
+  "os": "linux",
   "mounts": false,
   "sessions": [
     {

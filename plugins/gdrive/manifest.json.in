@@ -3,7 +3,7 @@
   "name": "Google Drive",
   "description": "Your Google Drive as a folder, and folders synced on a schedule.",
   "version": "@PROJECT_VERSION@",
-  "tested": "0.0.7",
+  "tested": "0.0.9",
   "entry": "flo-plugin-gdrive",
   "icon": "cloud",
   "group": "cloud",

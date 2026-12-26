@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -12,17 +13,36 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "common")]
 import floplug  # noqa: E402
 from floplug import Problem  # noqa: E402
 
-GUIDE = "https://github.com/bjarneo/flux/blob/main/docs/install.md"
+GUIDE = "https://github.com/bjarneo/flux/blob/master/docs/install.md"
+
+
+def find() -> str:
+    """flux-cli, or the plain "flux" of a build of one's own; Flux CD, for
+    Kubernetes, has a program of that name too."""
+    if found := floplug.which("flux-cli"):
+        return found
+    found = floplug.which("flux")
+    if found and not re.match(r"flux version|Error", floplug.run([found, "--version"], timeout=5).stdout or "Error"):
+        return found
+    return ""
+
+
+def need() -> str:
+    return find() or floplug.need("flux-cli")
+
+
+def why(r, otherwise: str) -> str:
+    return re.sub(r"^flux(-cli)?: ", "", floplug.last_line(r.stderr, r.stdout)) or otherwise
 
 
 def state() -> dict:
-    r = floplug.run([floplug.need("flux-cli"), "status", "--json"], timeout=8)
+    r = floplug.run([need(), "status", "--json"], timeout=8)
     try:
         out = json.loads(r.stdout)
     except ValueError:
         out = None
     if r.returncode != 0 or not isinstance(out, dict):
-        raise Problem(floplug.last_line(r.stderr, r.stdout) or "Flux isn't running.")
+        raise Problem(why(r, "Flux isn't running."))
     return out
 
 
@@ -42,14 +62,14 @@ def send(job: dict) -> None:
     phone = next((p for p in phones(st) if p["id"] == to), None)
     if phone is None:
         raise Problem("That phone is no longer paired.")
-    r = floplug.run([floplug.need("flux-cli"), f"--device={to}", "send", *job.get("paths", [])], timeout=60)
+    r = floplug.run([need(), f"--device={to}", "send", *job.get("paths", [])], timeout=60)
     if r.returncode != 0:
-        raise Problem(floplug.last_line(r.stderr, r.stdout) or "Flux could not send the files.")
+        raise Problem(why(r, "Flux could not send the files."))
     floplug.done(f"Flux is sending to {phone['label']}")  # it goes on by itself
 
 
 def status(_mounts_only: bool) -> dict:
-    if not floplug.which("flux-cli"):
+    if not find():
         return {"summary": "Not installed", "dependency_missing": "Needs Flux on this computer and its app on the "
                 "phone.", "actions": [{"id": "guide", "label": "Open the install guide", "primary": True}]}
     try:
@@ -70,9 +90,9 @@ def status(_mounts_only: bool) -> dict:
 
 def cli(*args):
     def act(_payload: dict) -> dict:
-        r = floplug.run([floplug.need("flux-cli"), *args], timeout=20)
+        r = floplug.run([need(), *args], timeout=20)
         if r.returncode != 0:
-            raise Problem(floplug.last_line(r.stderr, r.stdout) or "Flux didn't answer.")
+            raise Problem(why(r, "Flux didn't answer."))
         return {}
     return act
 

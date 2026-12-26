@@ -5,6 +5,8 @@ pixel (only their description is left out), and photos their orientation."""
 
 from __future__ import annotations
 
+import json
+import re
 import struct
 import sys
 from pathlib import Path
@@ -15,27 +17,25 @@ import floplug  # noqa: E402
 from floplug import Problem  # noqa: E402
 
 
+RESTARTS = tuple(bytes([m]) for m in range(0xD0, 0xD8))  # marks inside a JPEG's pixels
+
+
 def jpeg(data: bytes) -> bytes:
     if data[:2] != b"\xff\xd8":
         raise Problem("It isn't a JPEG.")
-    out, at, turn = bytearray(b"\xff\xd8"), 2, 0
-    while at + 4 <= len(data):
+    out, at, turn, seen = bytearray(b"\xff\xd8"), 2, 0, False
+    while at + 2 <= len(data):
         if data[at] != 0xFF:
             raise Problem("The picture is damaged.")
         marker = data[at + 1]
         if marker == 0xFF:
             at += 1
             continue
-        if marker == 0xDA:  # the picture itself, to its end; nothing after it
-            end = data.rfind(b"\xff\xd9")
-            body = data[at:end + 2 if end > at else len(data)]
-            extra = body.find(b"\xff\xd9\xff\xd8")  # a second picture glued on
-            if turn > 1:
-                tiff = b"MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01" + struct.pack(">HH", turn, 0) + b"\0\0\0\0"
-                exif = b"Exif\0\0" + tiff
-                out[2:2] = b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif
-            return bytes(out + (body[:extra + 2] if extra >= 0 else body))
-        size = struct.unpack(">H", data[at + 2:at + 4])[0]
+        if marker == 0xD9:
+            break  # what follows isn't the picture: a phone's video, a second picture
+        size = struct.unpack(">H", data[at + 2:at + 4].ljust(2, b"\0"))[0]
+        if size < 2:
+            raise Problem("The picture is damaged.")
         part = data[at:at + 2 + size]
         if marker == 0xE1 and part[4:10] == b"Exif\0\0":
             turn = turn or orientation(part[10:])
@@ -46,7 +46,20 @@ def jpeg(data: bytes) -> bytes:
         if keep:
             out += part
         at += 2 + size
-    raise Problem("The picture is damaged.")
+        if marker == 0xDA:  # the pixels, up to the next real marker
+            start, seen = at, True
+            while (at := data.find(b"\xff", at)) >= 0 and \
+                    (data[at + 1:at + 2] in (b"\0", b"\xff") or data[at + 1:at + 2] in RESTARTS):
+                at += 1 if data[at + 1] == 0xFF else 2
+            at = at if at >= 0 else len(data)
+            out += data[start:at]
+    if not seen:
+        raise Problem("The picture is damaged.")
+    if turn > 1:
+        tiff = b"MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01" + struct.pack(">HH", turn, 0) + b"\0\0\0\0"
+        exif = b"Exif\0\0" + tiff
+        out[2:2] = b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif
+    return bytes(out + b"\xff\xd9")
 
 
 def orientation(tiff: bytes) -> int:
@@ -93,9 +106,25 @@ def webp(data: bytes) -> bytes:
     return b"RIFF" + struct.pack("<I", len(out)) + bytes(out)
 
 
+def languages(source: Path) -> list[str]:
+    """What tells a film's sound and subtitle tracks apart stays."""
+    r = floplug.run([floplug.need("ffprobe", "ffmpeg"), "-v", "error", "-show_entries",
+                     "stream=codec_type:stream_tags=language", "-of", "json", f"file:{source}"], timeout=60)
+    try:
+        streams = json.loads(r.stdout)["streams"]
+    except (ValueError, KeyError):
+        return []
+    out = []
+    for letter, kind in (("a", "audio"), ("s", "subtitle")):
+        for n, s in enumerate(s for s in streams if s.get("codec_type") == kind):
+            if re.fullmatch(r"[A-Za-z-]{2,12}", language := str((s.get("tags") or {}).get("language", ""))):
+                out += [f"-metadata:s:{letter}:{n}", f"language={language}"]
+    return out
+
+
 def video(source: Path, tmp: Path) -> None:
     r = floplug.run([floplug.need("ffmpeg"), "-nostdin", "-v", "error", "-y", "-i", f"file:{source}", "-map", "0:v?",
-                     "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1",
+                     "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1", *languages(source),
                      "-fflags", "+bitexact", "-flags", "+bitexact", f"file:{tmp}"])
     if r.returncode != 0:
         raise Problem(floplug.last_line(r.stderr) or "The video could not be read.")
@@ -103,8 +132,11 @@ def video(source: Path, tmp: Path) -> None:
 
 def pdf(source: Path, tmp: Path) -> None:
     r = floplug.run([floplug.need("qpdf"), "--remove-metadata", "--remove-info", source, tmp])
+    if "unrecognized argument" in r.stderr:
+        raise Problem("This needs qpdf 11.10 or newer.")
     if r.returncode not in (0, 3):
-        raise Problem(floplug.last_line(r.stderr) or "The PDF could not be read.")
+        raise Problem("It is protected with a password." if "invalid password" in r.stderr else
+                      floplug.last_line(r.stderr) or "The PDF could not be read.")
 
 
 PICTURES = {".jpg": jpeg, ".jpeg": jpeg, ".png": png, ".webp": webp}

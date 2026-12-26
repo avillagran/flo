@@ -3,6 +3,7 @@
   "name": "Flux",
   "description": "Send to phones paired with Flux.",
   "version": "@PROJECT_VERSION@",
+  "tested": "0.0.9",
   "entry": "flo-plugin-flux",
   "icon": "smartphone",
   "group": "share",

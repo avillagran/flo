@@ -15,7 +15,8 @@ import floplug  # noqa: E402
 from floplug import Problem  # noqa: E402
 
 KINDS = ("md5", "sha1", "sha256", "sha512", "blake2b")
-BY_LENGTH = {32: ("md5",), 40: ("sha1",), 64: ("sha256",), 128: ("sha512", "blake2b")}
+BY_LENGTH = {32: ("md5",), 40: ("sha1",), 56: ("sha224",), 64: ("sha256",), 96: ("sha384",),
+             128: ("sha512", "blake2b")}
 
 
 class Meter:
@@ -78,7 +79,8 @@ def check_list(job: dict) -> None:
         m = re.fullmatch(r"\\?([0-9a-fA-F]{32,128})[ \t]+[ *]?(.+?)\s*", line)
         if m and len(m[1]) in BY_LENGTH:
             wanted.append((m[1].lower(), m[2]))
-        elif m := re.fullmatch(r"(\w+) \((.+)\) = ([0-9a-fA-F]{32,128})", line):
+        elif (m := re.fullmatch(r"(\w+) \((.+)\) = ([0-9a-fA-F]{32,128})", line)) and \
+                m[1].lower() in BY_LENGTH.get(len(m[3]), ()):
             wanted.append((m[3].lower(), m[2]))
     if not wanted:
         raise Problem(f"{listing.name} is not a list of checksums.")
@@ -86,7 +88,7 @@ def check_list(job: dict) -> None:
     here = [(d, n, listing.parent / n) for d, n in wanted
             if not n.startswith("/") and ".." not in Path(n).parts and (listing.parent / n).is_file()]
     meter = Meter([p for _, _, p in here])
-    bad = [n for d, n, p in here if d not in digests(p, BY_LENGTH.get(len(d), ("sha256",)), meter).values()]
+    bad = [n for d, n, p in here if d not in digests(p, BY_LENGTH[len(d)], meter).values()]
     absent = len(wanted) - len(here)
     if bad:
         floplug.done(report={"title": f"{floplug.count(len(bad), 'file is', 'files are')} NOT as listed",

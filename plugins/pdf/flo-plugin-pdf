@@ -17,7 +17,7 @@ from floplug import Problem  # noqa: E402
 def by_name(paths) -> list[Path]:
     """In the order a person would number them: 2 before 10."""
     return sorted((Path(p) for p in paths),
-                  key=lambda p: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", p.name)])
+                  key=lambda p: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", p.stem)])
 
 
 def qpdf(*args) -> str:
@@ -81,7 +81,10 @@ def shrink(job: dict) -> None:
                          "-sDEVICE=pdfwrite", "-dPDFSETTINGS=/ebook", "-sOutputFile=%stdout", "-sstdout=%stderr",
                          f"--permit-file-read={path}", "-f", path], stdout=out)
     before, after = path.stat().st_size, tmp.stat().st_size
-    if r.returncode != 0 or after == 0:
+    if "password" in r.stderr.lower():
+        raise Problem("It is protected with a password.")
+    # Ghostscript says that all went well also when it left pages out.
+    if r.returncode != 0 or after == 0 or qpdf("--show-npages", tmp) != qpdf("--show-npages", path):
         raise Problem(floplug.last_line(r.stderr) or "Ghostscript failed.")
     if after >= before * 0.95:
         floplug.drop(tmp)
@@ -96,8 +99,10 @@ def from_images(job: dict) -> None:
     floplug.progress(f"Making a PDF of {floplug.count(len(paths), 'picture')}\u2026")
     tmp = floplug.temp_beside(paths[0].parent, ".pdf")
     with open(tmp, "wb") as out:
-        r = floplug.run([floplug.need("magick", "imagemagick"), *(floplug.first_frame(p) for p in paths), "-auto-orient",
-                         "-background", "white", "-alpha", "remove", "-quality", "88", "pdf:-"], stdout=out)
+        # A fax or a scan in one TIFF: all its pages.
+        pages = (p if p.suffix.lower() in (".tif", ".tiff") else floplug.first_frame(p) for p in paths)
+        r = floplug.run([floplug.need("magick", "imagemagick"), *pages, "-auto-orient", "-background", "white",
+                         "-alpha", "remove", "-quality", "88", "pdf:-"], stdout=out, cwd="/")
     if r.returncode != 0 or tmp.stat().st_size == 0:
         raise Problem(floplug.last_line(r.stderr) or "The pictures could not be read.")
     out = floplug.publish(tmp, paths[0].parent, paths[0].stem, ".pdf")

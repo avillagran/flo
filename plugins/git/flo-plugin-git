@@ -4,7 +4,8 @@ state and copies a file's web address.
 
 A folder that came from elsewhere may be a repository whose own settings run
 programs, and this runs just by opening it: those settings are turned off,
-and a repository that sets filters of its own gets no marks."""
+nothing is fetched, submodules aren't entered, and a repository that sets
+filters of its own gets no marks."""
 
 from __future__ import annotations
 
@@ -20,18 +21,25 @@ import floplug  # noqa: E402
 from floplug import Problem  # noqa: E402
 
 SAFE = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.pager=cat",
-        "-c", "core.quotePath=false"]
+        "-c", "core.quotePath=false", "-c", "protocol.allow=never"]
+# As "git lfs install" writes them. Git runs these through a shell, so that
+# the first word is git-lfs says nothing about the rest.
+LFS = re.compile(r"git-lfs (clean -- %f|filter-process)")
 RANK = ("conflict", "modified", "added", "new", "ignored")
 
 
 def git(folder: str, *args, timeout: float = 8):
-    env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}
+    env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1",
+           "LC_ALL": "C"}
     return floplug.run([floplug.need("git"), "-C", folder, *SAFE, *args], timeout=timeout, env=env)
 
 
 def runs_programs(folder: str) -> bool:
-    r = git(folder, "config", "--local", "--includes", "--get-regexp", r"^filter\..*\.(clean|process)$")
-    return any(not line.split(" ", 1)[-1].startswith("git-lfs ") for line in r.stdout.splitlines())
+    for scope in ("--local", "--worktree"):
+        r = git(folder, "config", scope, "--includes", "--get-regexp", r"^filter\..*\.(clean|process)$")
+        if any(not LFS.fullmatch(line.split(" ", 1)[-1]) for line in r.stdout.splitlines()):
+            return True
+    return False
 
 
 def entries(folder: str, *more) -> list[tuple[str, str]]:
@@ -91,7 +99,7 @@ def show(job: dict) -> None:
     folder, _ = top_of(job)
     if runs_programs(folder):
         raise Problem("This repository sets programs of its own to run; look at it in a terminal.")
-    r = git(folder, "status", "--branch", "--porcelain=v2")
+    r = git(folder, "status", "--branch", "--porcelain=v2", "--ignore-submodules=dirty")
     if r.returncode != 0:
         raise Problem(floplug.last_line(r.stderr) or "This isn't a Git repository.")
     info = dict(re.findall(r"^# branch\.(\w+) (.+)$", r.stdout, re.M))
@@ -114,8 +122,10 @@ def show(job: dict) -> None:
 
 def web_address(remote: str) -> str:
     """https page of a remote, for the hosts whose addresses are known."""
+    if m := re.fullmatch(r"(https?)://(?:[^@/]+@)?([\w.-]+:\d+)/(.+?)(?:\.git)?/?", remote):
+        return f"{m[1]}://{m[2]}/{m[3]}"  # a server on a port of its own
     m = re.fullmatch(r"(?:ssh://)?(?:[\w.-]+@)([\w.-]+)(?::\d+/|[:/])(.+?)(?:\.git)?/?", remote) or \
-        re.fullmatch(r"https?://(?:[^@/]+@)?([\w.-]+)(?::\d+)?/(.+?)(?:\.git)?/?", remote)
+        re.fullmatch(r"https?://(?:[^@/]+@)?([\w.-]+)/(.+?)(?:\.git)?/?", remote)
     return f"https://{m[1]}/{m[2]}" if m else ""
 
 

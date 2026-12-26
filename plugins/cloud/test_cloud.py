@@ -40,6 +40,29 @@ a = sys.argv[1:]
 real = {RCLONE!r}
 def conf():
     return a[a.index("--config") + 1]
+def ask(state, name="", *examples, default=""):
+    print(json.dumps({{"State": state, "Option": {{"Name": name, "DefaultStr": default, "Examples": [
+        {{"Value": v, "Help": h}} for v, h in examples]}} if name else None, "Error": ""}}))
+    sys.exit(0)
+def ready(name):
+    open(conf(), "w").write(f"[{{name}}]\\ntype = alias\\nremote = {CLOUD}\\n")
+    ask("")
+if "config" in a and a[a.index("config") + 2].startswith("flo-onedrive-"):  # rclone's own questions, in its order
+    name = a[a.index("config") + 2]
+    if "create" in a:
+        open(conf(), "w").write("x")
+        ask("*oauth-islocal,choose_type,,", "config_is_local", ("true", "Yes"), ("false", "No"), default="true")
+    state, result = a[a.index("--state") + 1], a[a.index("--result") + 1]
+    if state.startswith("*oauth-islocal") and result == "true":
+        ask("choose_type_done", "config_type", ("onedrive", "Personal or Business"), ("url", "Site"), default="onedrive")
+    if state == "choose_type_done" and result == "onedrive":
+        ask("driveid_final", "config_driveid", ("b!1", "OneDrive (personal)"), ("b!2", "Bundles (business)"))
+    if state == "driveid_final" and result == "b!2":
+        ask("driveid_final_end", "config_drive_ok", ("true", "Yes"), ("false", "No"), default="true")
+    if state == "driveid_final_end" and result == "true":
+        ready(name)
+    print(json.dumps({{"State": "", "Error": "not expected: " + state + " " + result}}))
+    sys.exit(0)
 if "config" in a and "create" in a:
     name = a[a.index("create") + 1]
     if os.path.exists({str(ROOT / "refuse")!r}):
@@ -49,7 +72,11 @@ if "config" in a and "create" in a:
 if "config" in a and "update" in a:
     name = a[a.index("update") + 1]
     if "--continue" not in a:
-        print(json.dumps({{"State": "2fa_do", "Option": {{"Name": "config_2fa"}}, "Error": ""}}))
+        ask("2fa_do", "config_2fa")
+    elif a[a.index("--result") + 1] == "sms":
+        ask("2fa_sms_select", "config_2fa_phone", ("1", "+56 9 11"), ("2", "+56 9 22"))
+    elif a[a.index("--state") + 1] == "2fa_sms_select":
+        ask("2fa_sms_do" if a[a.index("--result") + 1] == "2" else "bad", "config_2fa")
     elif a[a.index("--result") + 1] != "123456":
         print(json.dumps({{"State": "", "Error": "wrong code"}}))
     else:
@@ -332,17 +359,17 @@ def test_other_clouds():
     assert out["ok"], out
     own = HOME / ".config/rclone/rclone.conf"
     own.parent.mkdir(parents=True, exist_ok=True)
-    own.write_text(f"[my nas]\ntype = alias\nremote = {CLOUD}\n")
+    own.write_text(f"[mi ñas ñandú]\ntype = alias\nremote = {CLOUD}\n")
     st = plugin("remotes", "status")
-    assert ("my nas", "Set up in rclone (alias)") in [(i["title"], i["detail"]) for i in st["items"]], st
+    assert ("mi ñas ñandú", "Set up in rclone (alias)") in [(i["title"], i["detail"]) for i in st["items"]], st
     assert not act("remotes", "use-own", name="nope")["ok"]
-    out = act("remotes", "use-own", name="my nas")
+    out = act("remotes", "use-own", name="mi ñas ñandú")
     assert out["ok"], out
     if FUSE:
         check_mounted("remotes", "127.0.0.1")
-        assert (HOME / ".cache/flo/mounts/remotes/my nas/hello.txt").exists(), out
+        assert (HOME / ".cache/flo/mounts/remotes/mi ñas ñandú/hello.txt").exists(), out
         settle("remotes")
-    assert act("remotes", "sign-out", remote="my nas")["ok"] and "my nas" in own.read_text()
+    assert act("remotes", "sign-out", remote="mi ñas ñandú")["ok"] and "mi ñas ñandú" in own.read_text()
     assert "Type the server" in act("remotes", "add-sftp", server="-oProxyCommand=x")["error"]
     assert "ssh -p 2222 ana@nas.test\n" in act("remotes", "add-sftp", server="ana@nas.test:2222")["error"]
 
@@ -362,6 +389,75 @@ def test_icloud():
         settle("icloud")
 
 
+def test_icloud_sms():
+    step = act("icloud", "add", user="ana@example.com", password="x")["next"]["payload"]
+    out = act("icloud", "add", code="sms", **step)["next"]
+    assert out["message"] == "1. +56 9 11\n2. +56 9 22" and out["fields"][0]["name"] == "number", out
+    assert "1 to 2" in act("icloud", "add", number="3", **out["payload"])["error"]
+    out = act("icloud", "add", number="2", **out["payload"])["next"]
+    assert "sent to your phone" in out["message"] and out["payload"]["state"] == "2fa_sms_do", out
+    out = act("icloud", "add", code="123456", **out["payload"])
+    assert out["ok"], out
+    if FUSE:
+        settle("icloud")
+
+
+def test_onedrive():
+    out = act("onedrive", "add")
+    assert out["ok"] and "2. Bundles (business)" in out["next"]["message"], out
+    out = act("onedrive", "add", number="2", **out["next"]["payload"])
+    assert out["ok"], out
+    assert not list(conf_dir("onedrive").glob("*.signing-in"))
+    if FUSE:
+        check_mounted("onedrive", "OneDrive", write=False)
+        settle("onedrive")
+
+
+def test_sign_out_unsent():
+    """What never reached the cloud is neither lost nor given to the next
+    account; copies of what did are dropped."""
+    if not FUSE:
+        return
+    port = free_port()
+    serve("webdav", port, "--user", "ana", "--pass", "x")
+    login = dict(server=f"http://127.0.0.1:{port}", user="ana", password="x")
+    assert act("remotes", "add-webdav", **login)["ok"]
+    where = plugin("remotes", "status", "--mounts-only")["mounts"][0]
+    folder, remote = Path(where["path"]), where["disconnect_payload"]["remote"]
+    cache = HOME / ".cache/flo/cloud/remotes" / remote
+    (folder / "hello.txt").read_text()
+    SERVERS[-1].terminate()
+    SERVERS[-1].wait()
+    (folder / "unsent.txt").write_text("only here\n")
+    out = act("remotes", "sign-out", remote=remote)
+    assert out["ok"] and "1 file has not reached" in out["next"]["title"], out
+    assert (folder / "unsent.txt").exists()  # it only asked
+    for _ in range(40):  # rclone may still hold it, trying to send it
+        out = act("remotes", "sign-out", **out["next"]["payload"]) if "next" in out else \
+            act("remotes", "sign-out", remote=remote, leave=True)
+        if out["ok"]:
+            break
+        time.sleep(0.5)
+    assert out["ok"] and "weren't sent" in out["message"], out
+    kept = [p for p in Path(out["open_path"]).rglob("*") if p.is_file()]
+    assert "only here\n" in [p.read_text() for p in kept] and not cache.exists(), kept
+    serve("webdav", port, "--user", "ana", "--pass", "x")
+    assert act("remotes", "add-webdav", **login)["ok"]
+    remote = plugin("remotes", "status", "--mounts-only")["mounts"][0]["disconnect_payload"]["remote"]
+    (folder / "hello.txt").read_text()
+    assert not (folder / "unsent.txt").exists()
+    cache = HOME / ".cache/flo/cloud/remotes" / remote
+    outside = ROOT / "outside"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("keep")
+    (cache / "vfs" / "link").symlink_to(outside)
+    assert [p for p in (cache / "vfs").rglob("*") if p.is_file()]
+    time.sleep(1.5)
+    out = act("remotes", "sign-out", remote=remote)
+    assert out["ok"] and "next" not in out, out
+    assert not list((cache / "vfs").rglob("*")) and (outside / "keep.txt").read_text() == "keep"
+
+
 def test_without_rclone():
     empty = ROOT / "empty-bin"
     empty.mkdir()
@@ -374,7 +470,8 @@ def test_without_rclone():
 
 
 TESTS = {"without-rclone": test_without_rclone, "oauth": test_oauth, "nextcloud": test_nextcloud, "s3": test_s3,
-         "other-clouds": test_other_clouds, "icloud": test_icloud}
+         "other-clouds": test_other_clouds, "icloud": test_icloud,
+         "icloud-sms": test_icloud_sms, "onedrive": test_onedrive, "sign-out-unsent": test_sign_out_unsent}
 
 
 def clean_up():
@@ -402,5 +499,5 @@ if __name__ == "__main__":
     if failed:
         sys.exit(f"flo-cloud: failed: {', '.join(failed)}")
     print(f"flo-cloud: {', '.join(names)} passed ({time.monotonic() - began:.0f} s)"
-          + ("" if RCLONE else "; no rclone 1.70+ here, so the rest wasn't tested")
+          + ("" if RCLONE else "; no rclone 1.75.2+ here, so the rest wasn't tested")
           + ("" if FUSE else "; no FUSE here, so no mounts"))

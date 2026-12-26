@@ -3,7 +3,7 @@
   "name": "Clean metadata",
   "description": "Copies of photos, videos and PDFs without place, camera, author or dates.",
   "version": "@PROJECT_VERSION@",
-  "tested": "0.0.8",
+  "tested": "0.0.9",
   "entry": "flo-plugin-privacy",
   "icon": "lock",
   "group": "tool",

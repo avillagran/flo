@@ -94,10 +94,18 @@ def unlock(v: dict, password: str) -> dict:
         names = rclone(env, "lsf", f"{REMOTE}:", "--max-depth", "1").stdout.strip()
         if not names:
             raise Problem("That password doesn't open it.")
+    # Nothing is mounted now. An edit still here is one whose rclone died before
+    # it was encrypted: it must not be lost, nor be counted with the new ones.
+    note = ""
+    if left := rclonekit.pending(cache_of(v)):
+        kept = rclonekit.set_aside(cache_of(v))
+        note = (f". {floplug.count(left, 'file')} from last time {'was' if left == 1 else 'were'} not encrypted: "
+                f"copy {'it' if left == 1 else 'them'} from {kept}/vfs before turning the computer off")
+    rclonekit.forget_cache(cache_of(v))
     rclonekit.mount(f"{REMOTE}:", opened(v), ["--cache-dir", str(cache_of(v)), "--vfs-cache-mode", "minimal",
                                               "--vfs-write-back", "1s", "--vfs-cache-max-age", "1m",
                                               "--volname", v["label"]], env)
-    return {"message": f"{v['label']} is open", "open_path": str(opened(v))}
+    return {"message": f"{v['label']} is open{note}", "open_path": str(opened(v))}
 
 
 def add(folder: Path) -> dict:
@@ -146,11 +154,14 @@ def act_open_existing(payload: dict) -> dict:
 def lock(v: dict) -> None:
     if not rclonekit.mounted(opened(v)):
         return
-    waiting = rclonekit.pending(cache_of(v))
+    alive = rclonekit.answers(opened(v))
+    waiting = rclonekit.pending(cache_of(v)) if alive else 0  # by whom? unlock() keeps them
     if waiting:
         raise Problem(f"{floplug.count(waiting, 'file is', 'files are')} still being encrypted. Try again in a moment.")
     if why := rclonekit.let_go(opened(v)):
         raise Problem(why)
+    if alive:
+        rclonekit.forget_cache(cache_of(v))  # readable copies have no place in a locked folder
 
 
 def act_lock(payload: dict) -> dict:

@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import traceback
 import urllib.request
 from pathlib import Path
 
@@ -266,6 +267,8 @@ def install_hint(package: str) -> str:
         return f"Install it with: omarchy-pkg-add {package}"
     if shutil.which("pacman"):
         return f"Install it with: sudo pacman -S {package}"
+    if shutil.which("apt"):
+        return f"Install it with: sudo apt install {package}"
     return f"Install the package {package}."
 
 
@@ -351,15 +354,21 @@ def main(status=None, actions: dict | None = None, tools: dict | None = None, ta
         else:
             sys.stderr.write(f"unknown command: {' '.join(args)}\n")
             sys.exit(2)
-    except Problem as e:
+    except Exception as e:  # also what nobody expected: a full disk, a file that went away
         with _lock:  # while _stop() ends the children, their failure is not news
             pass
         for t in list(_temps):
             drop(Path(t))
+        text = str(e)
+        if isinstance(e, OSError) and e.strerror:
+            text = (f"{Path(os.fsdecode(e.filename)).name}: " if e.filename else "") + e.strerror
+        elif not isinstance(e, Problem):
+            traceback.print_exc()
+            text = f"Something unexpected happened ({type(e).__name__}: {text})"
         if command == "run":
-            say({"event": "error", "error": str(e)})
+            say({"event": "error", "error": text})
         else:
-            say({"ok": False, "error": str(e), "mounts": []})
+            say({"ok": False, "error": text, "mounts": []})
         sys.exit(1)
     # The watcher may still hold stdin; everything is said.
     sys.stdout.flush()

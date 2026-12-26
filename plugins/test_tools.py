@@ -135,6 +135,9 @@ if to == "NODE test":  # word for word what 1.19 prints
                      "\\x1b[1G\\x1b[2K\\x1b[38;5;13mS\\x1b[39m NODE test: Declined\\r\\n" + bar + "\\x1b[1G\\x1b[2K")
     sys.stdout.flush()
     sys.exit("Error: Transfer failed")
+if to == "192.168.7.22":  # chosen by address, told by name
+    print("S Twin: Declined", flush=True)
+    sys.exit("Error: Transfer failed")
 if to == "Slow":
     print("  1.0 MiB / 4.0 MiB\\r", end="", flush=True)
     time.sleep(30)
@@ -152,6 +155,7 @@ print("S  Done")
     assert b.calls("localsend-cli")[-1][-2:] == ["--", str(f)]
     has(b.fails("localsend", "send", paths=[f], target="Rude"), "Rude declined")
     has(b.fails("localsend", "send", paths=[f], target="NODE test"), "NODE test declined")
+    has(b.fails("localsend", "send", paths=[f], target="192.168.7.22"), "declined")
     # Cancelled: it ends at once and takes localsend-cli with it.
     p = b.start("localsend", "send", paths=[f], target="Slow")
     while "fraction" not in json.loads(p.stdout.readline()):
@@ -182,8 +186,10 @@ if "-" in a:
     open({str(got)!r}, "wb").write(sys.stdin.buffer.read())
 if a[-1].startswith("old"):
     sys.exit("file access denied")
-for n in (10, 60, 100):
-    sys.stderr.write(f"x  {{n}}.00%  1MB/s\\r"); sys.stderr.flush(); time.sleep(0.25)
+if not a[-1].endswith(".ts.net.:"):  # anything else goes through a DNS the computer may not use
+    sys.exit("no such host")
+for n in (10, 60, 100) if sys.stderr.isatty() else ():  # as the real one
+    sys.stderr.write(f"\\x1b[2Kx  {{n}}.00%  1MB/s\\r"); sys.stderr.flush(); time.sleep(0.25)
 """)
     assert [t["label"] for t in b.ask("tailscale", "targets", "send")["targets"]] == ["mbp", "old"]
     has(b.ask("tailscale", "status")["summary"], "2 machines")
@@ -197,6 +203,10 @@ for n in (10, 60, 100):
     with zipfile.ZipFile(got) as z:
         assert z.read("dir/in.txt") == b"inside"
     has(b.fails("tailscale", "send", paths=[f], target="old.tail.ts.net"), "denied")
+    if os.getuid() != 0:  # half a folder doesn't pass for the whole of it
+        (d / "closed.txt").write_text("x")
+        (d / "closed.txt").chmod(0)
+        has(b.fails("tailscale", "send", paths=[d], target="mbp.tail.ts.net"), "closed.txt: Permission denied")
     has(b.fails("tailscale", "send", paths=[f], target="--help"), "Choose")
     st["BackendState"] = "NeedsLogin"
     state.write_text(json.dumps(st))
@@ -223,6 +233,12 @@ if "status" in a:
     has(b.ok("flux", "send", paths=[f], target="p1")["message"], "Pixel")
     assert b.calls("flux-cli")[-1] == ["--device=p1", "send", str(f)]
     has(b.fails("flux", "send", paths=[f], target="p3"), "no longer paired")
+    # A build of one's own is called flux, like Kubernetes' Flux CD.
+    fake = (b.bin / "flux-cli").read_text()
+    (b.bin / "flux-cli").unlink()
+    b.fake("flux", "print('flux version 2.4.0')")
+    has(b.ask("flux", "status")["dependency_missing"], "Needs Flux")
+    (b.bin / "flux").write_text(fake + "if a == ['--version']: print('flux-cli dev')\n")
     st = b.ask("flux", "status")
     assert st["items"][0]["open_path"].endswith("/Downloads") and st["summary"] == "2 paired phones", st
 
@@ -247,6 +263,14 @@ elif a[0] == "send":
     assert events[-1]["event"] == "done" and 0.25 in [e.get("fraction") for e in events], events
     has(b.fails("airdrop", "send", paths=[f], target="00:bb:cc:dd:ee:ff"), "declined")
     has(b.ask("airdrop", "status")["summary"], "Ready")
+    b.fake("omdrop", """
+if a[0] == "status":
+    print(json.dumps({"receiving": True, "visible": False, "reason": "Contacts only"}))
+else:
+    sys.stderr.write("Receiving is currently OFF\\n"); print("[]")
+""")
+    has(b.ask("airdrop", "targets", "send")["error"], "while Receive files is on")
+    has(b.ask("airdrop", "status")["items"][0]["detail"], "Contacts only")
 
 
 @test()
@@ -263,6 +287,8 @@ if "--id-name-only" in a:
     b.ok("kdeconnect", "send", paths=[f, f], target="ab_12")
     assert b.calls("kdeconnect-cli")[-1] == ["--device", "ab_12", "--share", str(f)]
     has(b.fails("kdeconnect", "send", paths=[f], target="gone"), "no longer")
+    b.fake("kdeconnect-cli", "sys.exit('The daemon is not running')")
+    has(b.ask("kdeconnect", "status")["dependency_missing"], "not running")
 
 
 # --- Devices and servers ---------------------------------------------------------
@@ -282,10 +308,11 @@ def syncthing():
             body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
             asked.append((self.command, self.path, body))
             out = {"/rest/config/folders": [{"id": "k 1", "label": "Sync", "path": str(sync)},
-                                            {"id": "k2", "path": str(b.work / "gone"), "paused": True}],
+                                            {"id": "k2", "path": str(b.work / "gone"), "paused": True},
+                                            {"id": "a/b", "path": str(sync / "sub")}],
                    "/rest/system/connections": {"connections": {"A": {"connected": True}, "B": {"connected": False}}},
                    "/rest/db/status?folder=k%201": {"state": "syncing", "needBytes": 2500000}}.get(self.path)
-            good = self.headers.get("X-API-Key") == "secret"
+            good = self.headers.get("X-API-Key") == "secret" and "a%2Fb" not in self.path  # one that isn't ready
             self.send_response(200 if good else 403)
             self.end_headers()
             self.wfile.write(json.dumps(out).encode() if good and out is not None else b"")
@@ -305,9 +332,9 @@ def syncthing():
     st = b.ask("syncthing", "status")
     has(st["summary"], "Syncing", "1 device connected")
     has(st["items"][0]["detail"], "2.5 MB to go")
-    assert st["items"][1]["actions"][0]["id"] == "resume-folder"
+    assert st["items"][1]["actions"][0]["id"] == "resume-folder" and st["items"][2]["detail"] == "Busy", st
     m = b.ask("syncthing", "status", "--mounts-only")["mounts"]
-    assert [x["path"] for x in m] == [str(sync)], m
+    assert [x["path"] for x in m] == [str(sync), str(sync / "sub")], m
     assert b.ask("syncthing", "action", "pause-folder", folder="k 1")["ok"]
     assert asked[-1] == ("PATCH", "/rest/config/folders/k%201", '{"paused": true}')
     assert b.ask("syncthing", "action", "scan", folder="k 1")["ok"]
@@ -331,17 +358,19 @@ def sshhosts():
     b.fake("avahi-browse", """
 if "_ssh._tcp" in a:
     print('=;eth0;IPv4;pi;_ssh._tcp;local;pi.local;192.168.7.9;22;')
+    print('=;eth0;IPv4;nas2;_ssh._tcp;local;nas2.local;192.168.7.8;2222;')
     print('=;eth0;IPv4;bad;_ssh._tcp;local;-oProxyCommand=x;192.168.7.9;22;')
 """)
     st = b.ask("sshhosts", "status")
     rows = {i["title"]: i for i in st["items"]}
-    assert set(rows) == {"vps", "nas", "backup", "eq", "pi.local"}, rows
+    assert set(rows) == {"vps", "nas", "backup", "eq", "pi.local", "nas2.local:2222"}, rows
     assert rows["vps"]["detail"] == "vps.example" and rows["nas"]["detail"] == "10.0.0.5" and \
         rows["eq"]["detail"] == "eq.example", rows
     assert rows["nas"]["open_path"] == "sftp://nas/"
     assert b.ask("sshhosts", "action", "show", host="nas")["ok"]
     assert b.ask("sshhosts", "status", "--mounts-only")["mounts"][0]["path"] == "sftp://nas/"
     assert not b.ask("sshhosts", "action", "show", host="-oProxyCommand=x")["ok"]
+    assert rows["nas2.local:2222"]["open_path"] == "sftp://nas2.local:2222/", rows
     assert b.ask("sshhosts", "action", "hide", host="nas")["ok"]
     assert b.ask("sshhosts", "status", "--mounts-only")["mounts"] == []
 
@@ -377,6 +406,24 @@ def convert():
         has(sh("ffprobe", "-v", "error", "-show_entries", "stream=codec_name", "-of", "csv=p=0", out), codec)
     for target in ("m4a", "opus", "flac", "wav"):
         assert Path(b.ok("convert", "audio", paths=[w / "clip.mp3"], target=target)["select"]).stat().st_size > 1000
+    # Every picture of an animation, every sound and the subtitles of a film.
+    moving = w / "m.gif"
+    sh("magick", "-delay", "20", "-size", "64x64", "xc:red", "xc:green", "xc:blue", b.root / "m.gif")
+    os.rename(b.root / "m.gif", moving)
+
+    def frames(p):
+        return len(sh("magick", "identify", p).splitlines())
+    assert frames(b.ok("convert", "turn", paths=[moving], target="left")["select"]) == 3
+    assert frames(b.ok("convert", "image", paths=[moving], target="webp")["select"]) == 3
+    assert frames(b.ok("convert", "image", paths=[moving], target="png")["select"]) == 1
+    words = b.root / "s.srt"
+    words.write_text("1\n00:00:00,000 --> 00:00:01,000\nhola\n")
+    film = w / "film.mkv"
+    sh("ffmpeg", "-v", "error", "-i", f"file:{clip}", "-i", words, "-map", "0:v", "-map", "0:a", "-map", "0:a", "-map", "1",
+       "-c", "copy", film)
+    out = b.ok("convert", "video", paths=[film], target="mp4-720")["select"]
+    kinds = sh("ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", out).split()
+    assert sorted(kinds) == ["audio", "audio", "subtitle", "video"], kinds
     assert clip.exists() and pic.exists()
 
 
@@ -398,6 +445,10 @@ def checksums():
     has(b.ok("checksums", "check-list", paths=[listing])["message"], "1 file is as listed", "2 not here")
     listing.write_text(f"{'1' * 64}  b c.txt\nSHA256 (a.iso) = {want}\n")
     has(b.ok("checksums", "check-list", paths=[listing])["report"]["text"], "b c.txt")
+    listing.write_text(f"SHA384 (a.iso) = {hashlib.sha384(f.read_bytes()).hexdigest()}\n"
+                       f"{hashlib.sha224(g.read_bytes()).hexdigest()}  b c.txt\nSM3 (a.iso) = {'1' * 64}\n")
+    has(b.ok("checksums", "check-list", paths=[listing])["message"], "2 files are as listed")
+    assert b.fails("checksums", "show", paths=[b.work / "gone"]) == "gone: No such file or directory"
 
 
 @test("git")
@@ -433,6 +484,8 @@ def git():
     has(link["message"], "push")
     g("update-ref", "refs/remotes/origin/main", "HEAD")
     assert b.ok("git", "link", paths=[repo / "dir"])["copy"] == "https://github.com/me/thing/tree/main/dir"
+    g("remote", "set-url", "origin", "https://git.test:8443/me/thing.git")
+    has(b.ok("git", "link", paths=[repo / "dir"])["copy"], "https://git.test:8443/me/thing/")
     # Settings that run programs, in a folder that came from elsewhere.
     ran = b.root / "ran"
     trap = b.root / "trap.sh"
@@ -449,6 +502,44 @@ def git():
     assert b.ask("git", "emblems", folder=str(repo))["emblems"] == {}
     has(b.fails("git", "show", folder=str(repo)), "terminal")
     assert not ran.exists(), "a filter ran"
+    g("config", "--unset", "filter.evil.clean")
+    g("config", "filter.evil.clean", "git-lfs clean -- %f")  # the real one's words
+    assert b.ask("git", "emblems", folder=str(repo))["emblems"]
+    g("config", "filter.evil.clean", f"git-lfs clean -- %f; touch {ran}")
+    assert b.ask("git", "emblems", folder=str(repo))["emblems"] == {} and not ran.exists(), "not git-lfs"
+    g("config", "--unset", "filter.evil.clean")
+    g("config", "extensions.worktreeConfig", "true")
+    g("config", "--worktree", "filter.evil.clean", str(trap))
+    assert b.ask("git", "emblems", folder=str(repo))["emblems"] == {} and not ran.exists(), "a worktree's filter"
+    g("config", "--worktree", "--unset", "filter.evil.clean")
+    # A repository inside it, with a filter of its own.
+    sub = repo / "sub"
+    sub.mkdir()
+
+    def gs(*a):
+        return sh("git", "-C", sub, "-c", "user.name=T", "-c", "user.email=t@example.test", *a, env=b.env)
+    gs("init", "-q")
+    (sub / "in.txt").write_text("1")
+    gs("add", ".")
+    gs("commit", "-qm", "in")
+    g("add", "sub")
+    g("commit", "-qm", "sub")
+    gs("config", "filter.evil.clean", str(trap))
+    (sub / ".gitattributes").write_text("* filter=evil\n")
+    os.utime(sub / "in.txt", (1, 1))
+    b.ask("git", "emblems", folder=str(repo))
+    b.ok("git", "show", folder=str(repo))
+    assert not ran.exists(), "a submodule's filter ran"
+    # An object that isn't there, to be fetched with a program.
+    tree = g("rev-parse", "HEAD^{tree}").strip()
+    for k, v in (("core.repositoryformatversion", "1"), ("extensions.partialClone", "evil"),
+                 ("remote.evil.promisor", "true"), ("protocol.ext.allow", "always"),
+                 ("remote.evil.url", f"ext::touch {ran}")):
+        g("config", k, v)
+    (repo / ".git/objects" / tree[:2] / tree[2:]).rename(b.root / "tree")
+    b.ask("git", "emblems", folder=str(repo))
+    b.run("git", "show", folder=str(repo))
+    assert not ran.exists(), "it fetched"
 
 
 @test("magick", "qpdf", "gs")
@@ -475,6 +566,13 @@ def pdf():
     locked = b.work / "locked.pdf"
     sh("qpdf", "--encrypt", "u", "o", "256", "--", book, locked)
     has(b.fails("pdf", "split", paths=[locked]), "password")
+    has(b.fails("pdf", "shrink", paths=[locked]), "password")
+    sheets = b.work / "fax.tiff"
+    sh("magick", pics[0], pics[1], pics[2], sheets)
+    assert pages(b.ok("pdf", "from-images", paths=[sheets])["select"]) == 3
+    shutil.copy(pics[0], b.work / "z.png")
+    shutil.copy(pics[1], b.work / "z 2.png")
+    assert b.ok("pdf", "from-images", paths=[b.work / "z 2.png", b.work / "z.png"])["select"].endswith("/z.pdf")
 
 
 @test("magick", "ffmpeg", "ffprobe", "qpdf")
@@ -487,7 +585,7 @@ def privacy():
         struct.pack("<HHII", 0x10F, 2, 8, 38) + b"\0\0\0\0" + b"SECRETS\0"
     exif = b"Exif\0\0" + tiff
     jpg.write_bytes(data[:2] + b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif + b"\xff\xfe\0\x08SECRET"
-                    + data[2:] + b"SECRET")
+                    + data[2:] + b"ftypSECRET\xff\xd9\xff\xd8SECRET\xff\xd9")  # as a phone's motion photo
     out = Path(b.ok("privacy", "clean", paths=[jpg])["select"])
 
     def look(p, what):
@@ -511,10 +609,19 @@ def privacy():
        "location=-33-70/", clip)
     out = Path(b.ok("privacy", "clean", paths=[clip])["select"])
     assert b"SECRET" not in out.read_bytes() and b"-33-70" not in out.read_bytes()
+    film = b.work / "f.mkv"
+    sh("ffmpeg", "-v", "error", "-i", clip, "-f", "lavfi", "-i", "sine=d=1", "-map", "0", "-map", "1", "-metadata:s:a:0",
+       "language=spa", "-metadata:s:a:0", "title=SECRET", film)
+    out = b.ok("privacy", "clean", paths=[film])["select"]
+    has(sh("ffprobe", "-v", "error", "-show_entries", "stream_tags", out), "spa")
+    assert b"SECRET" not in Path(out).read_bytes()
     doc = b.work / "d.pdf"
     sh("magick", jpg, "-define", "pdf:author=SECRET", doc)
     out = b.ok("privacy", "clean", paths=[doc])["select"]
     assert "SECRET" not in sh("qpdf", "--json", out)
+    locked = b.work / "locked.pdf"
+    sh("qpdf", "--encrypt", "u", "o", "256", "--", doc, locked)
+    has(b.fails("privacy", "clean", paths=[locked]), "password")
     bad = b.work / "bad.jpg"
     bad.write_bytes(b"\xff\xd8\xff")
     has(b.fails("privacy", "clean", paths=[bad]), "damaged")
@@ -619,6 +726,23 @@ def vault():
         assert b.ask("vault", "status")["items"] == []
         r = b.ask("vault", "action", "open-existing", folder=str(folder), password=word)
         assert r["ok"], r
+        # rclone killed in the middle of an edit: it can be locked, and what
+        # wasn't encrypted is kept and named, not lost nor in the way.
+        fd = os.open(Path(r["open_path"]) / "diary.txt", os.O_RDWR)
+        os.write(fd, b"HALFWAY")
+        time.sleep(0.5)
+        subprocess.run(["pkill", "-9", "-f", f" {r['open_path']} "], check=True)
+        time.sleep(0.3)
+        try:
+            os.close(fd)
+        except OSError:  # nobody is there to answer
+            pass
+        assert b.ask("vault", "action", "lock", vault="Private")["ok"]
+        r = b.ask("vault", "action", "unlock", vault="Private", password=word)
+        assert (Path(r["open_path"]) / "diary.txt").read_text() == "SECRET words", r
+        has(r["message"], "1 file from last time was not encrypted", " not sent 1/vfs")
+        kept = Path(r["message"].split("copy it from ")[1].split("/vfs before")[0])
+        assert any(p.is_file() and p.read_bytes().startswith(b"HALFWAY") for p in (kept / "vfs").rglob("*")), kept
         assert b.ask("vault", "cleanup")["ok"]
     finally:
         for path in opened:

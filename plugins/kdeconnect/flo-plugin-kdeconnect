@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Flo plugin: KDE Connect (or GSConnect's daemon), files to paired phones."""
+"""Flo plugin: KDE Connect, files to paired phones."""
 
 from __future__ import annotations
 
@@ -14,6 +14,8 @@ from floplug import Problem  # noqa: E402
 
 def devices(which: str = "--list-available") -> list[dict]:
     r = floplug.run([floplug.need("kdeconnect-cli", "kdeconnect"), which, "--id-name-only"], timeout=10)
+    if r.returncode != 0:
+        raise Problem(floplug.last_line(r.stderr) or "KDE Connect isn't running.")
     out = []
     for line in r.stdout.splitlines():
         ident, _, name = line.strip().partition(" ")
@@ -43,7 +45,10 @@ def status(_mounts_only: bool) -> dict:
     if not floplug.which("kdeconnect-cli"):
         return {"summary": "Not installed", "dependency_missing": "Needs KDE Connect here and its app on the phone. "
                 + floplug.install_hint("kdeconnect")}
-    near = devices()
+    try:
+        near = devices()
+    except Problem as e:
+        return {"summary": "Not ready", "dependency_missing": str(e)}
     return {"summary": f"{floplug.count(len(near), 'device')} near" if near else "No paired device is near",
             "items": [{"title": d["label"], "detail": "Connected", "icon": "smartphone"} for d in near],
             "actions": [{"id": "pair", "label": "Pair a device in KDE Connect"}] if floplug.which("kdeconnect-app")

@@ -19,6 +19,7 @@ import floplug  # noqa: E402
 from floplug import Problem  # noqa: E402
 
 HOST = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+PLACE = re.compile(HOST.pattern + r"(:\d{1,5})?")
 
 
 def state_file() -> Path:
@@ -26,7 +27,7 @@ def state_file() -> Path:
 
 
 def shown() -> list[str]:
-    return [h for h in floplug.load_json(state_file(), {}).get("sidebar", []) if HOST.fullmatch(str(h))]
+    return [h for h in floplug.load_json(state_file(), {}).get("sidebar", []) if PLACE.fullmatch(str(h))]
 
 
 def configured(path: Path | None = None, depth: int = 0) -> dict[str, str]:
@@ -75,7 +76,7 @@ def announced() -> dict[str, str]:
             for line in r.stdout.splitlines():
                 f = line.split(";")
                 if f[0] == "=" and len(f) > 8 and HOST.fullmatch(f[6]):
-                    out.setdefault(f[6], f[7])
+                    out.setdefault(f[6] if f[8] == "22" else f"{f[6]}:{f[8]}", f[7])
     except Problem:
         pass
     return out
@@ -100,7 +101,7 @@ def status(mounts_only: bool) -> dict:
 def show(on: bool):
     def act(payload: dict) -> dict:
         host = str(payload.get("host", ""))
-        if not HOST.fullmatch(host):
+        if not PLACE.fullmatch(host):
             raise Problem("That host is no longer there.")
         hosts = [h for h in shown() if h != host] + ([host] if on else [])
         floplug.private_dir(state_file().parent)

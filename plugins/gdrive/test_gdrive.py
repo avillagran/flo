@@ -135,9 +135,13 @@ print("rclone v1.76.0")
     assert add(both, "bisync")["ok"]
     both_id = rule_id()
     (both / "a.txt").write_text("a")
+    (both / "new.txt").write_text("an older one")
+    os.utime(both / "new.txt", (1, 1))
     assert action("sync_now", {"sync_id": both_id})["ok"]
     if real:
-        assert (drive / "a.txt").exists() and (both / "new.txt").exists()
+        assert (drive / "a.txt").exists() and (both / "new.txt").read_text() == (drive / "new.txt").read_text() == "new"
+        # The one that was replaced here is kept beside the folder.
+        assert "an older one" in [p.read_text() for p in home.rglob("new.txt") if both not in p.parents]
         both.rename(home / "BothAway")
         assert not action("sync_now", {"sync_id": both_id})["ok"]
         both.mkdir()
@@ -155,8 +159,10 @@ print("rclone v1.76.0")
     _, out, _ = run_plugin(["status"], env)
     out_action = next(a for a in json.loads(out)["actions"] if a["id"] == "sign_out")
     assert "not uploaded" in out_action["message"] and out_action["payload"] == {"leave_pending": True}
-    assert action("sign_out", {"leave_pending": True})["ok"]
-    assert not conf.exists()
+    out = action("sign_out", {"leave_pending": True})
+    assert out["ok"] and "~/.cache/rclone/vfs/not-sent-1" in out["message"], out
+    assert not conf.exists() and not meta.exists()
+    assert (home / ".cache/rclone/vfsMeta/not-sent-1/flo-gdrive/folder/big.iso").exists()
     print("sync safety PASSED" + ("" if real else " (without rclone: flags only)"))
 
 
@@ -190,6 +196,8 @@ elif "mount" in args or "nfsmount" in args:
     mp = Path(args[args.index(sub) + 2])
     mp.mkdir(parents=True, exist_ok=True)
     (mp / ".flo-fake-mounted").write_text("ok")
+elif args == ["version"]:
+    print("rclone v1.76.0")
 sys.exit(0)
 """)
         fake_rclone.chmod(0o755)

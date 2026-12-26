@@ -980,9 +980,9 @@ struct SharedFile {
     uint64_t size = 0;
 };
 
+bool g_left_out = false; // files that were not opened, for the user to know
+
 void walk_dir_nofollow(int dirfd, const std::string &prefix, std::vector<SharedFile> &out) {
-    if (int(out.size()) >= kMaxSharedFiles)
-        return;
     int dupfd = ::dup(dirfd);
     if (dupfd < 0)
         return;
@@ -992,9 +992,13 @@ void walk_dir_nofollow(int dirfd, const std::string &prefix, std::vector<SharedF
         return;
     }
     struct dirent *ent = nullptr;
-    while ((ent = ::readdir(d)) != nullptr && int(out.size()) < kMaxSharedFiles) {
+    while ((ent = ::readdir(d)) != nullptr) {
         if (std::strcmp(ent->d_name, ".") == 0 || std::strcmp(ent->d_name, "..") == 0)
             continue;
+        if (int(out.size()) >= kMaxSharedFiles) {
+            g_left_out = true;
+            break;
+        }
         std::string name = ent->d_name;
         struct stat st = {};
         if (::fstatat(dirfd, ent->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0)
@@ -1013,12 +1017,16 @@ void walk_dir_nofollow(int dirfd, const std::string &prefix, std::vector<SharedF
                 } else {
                     ::close(ffd);
                 }
+            } else {
+                g_left_out = true;
             }
         } else if (S_ISDIR(st.st_mode)) {
             int sub = ::openat(dirfd, ent->d_name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
             if (sub >= 0) {
                 walk_dir_nofollow(sub, prefix + "/" + name, out);
                 ::close(sub);
+            } else {
+                g_left_out = true;
             }
         }
     }
@@ -1605,7 +1613,12 @@ void handle_headers(ServerState &st, ClientConn &c, size_t hdr_end) {
             queue_response(c, 411, "Length Required", "text/plain", "Content-Length required");
             return;
         }
-        uint64_t cl = std::strtoull(cl_it->second.c_str(), nullptr, 10);
+        char *endp = nullptr;
+        uint64_t cl = std::strtoull(cl_it->second.c_str(), &endp, 10);
+        if (cl_it->second.empty() || (endp && *endp != '\0')) {
+            queue_response(c, 400, "Bad Request", "text/plain", "Invalid Content-Length");
+            return;
+        }
         if (cl > kMaxTextBytes) {
             queue_response(c, 413, "Payload Too Large", "text/plain", "Text exceeds 256 KB limit");
             return;
@@ -1921,6 +1934,9 @@ void emit_ready_qr(const ServerState &st) {
     }
     j += "]}";
     emit_line(j);
+    if (g_left_out)
+        emit_notice("warn", "Only " + std::to_string(st.files.size()) + " files are shared: the others can't be read, "
+                            "or are too many at a time. Compress them to send them all.");
     if (fw == Firewall::Blocked)
         emit_notice("warn", "The firewall (ufw) does not allow port " + port + ", so the phone cannot connect. "
                             "Run this in a terminal:", allow);
@@ -1930,12 +1946,17 @@ int run_session() {
     ::signal(SIGPIPE, SIG_IGN);
     struct rlimit rl = {0, 0};
     (void)::setrlimit(RLIMIT_CORE, &rl);
+    // Every shared file is open at once, and the usual limit is 1024.
+    if (::getrlimit(RLIMIT_NOFILE, &rl) == 0 && rl.rlim_cur < 4096 && rl.rlim_max > rl.rlim_cur) {
+        rl.rlim_cur = std::min<rlim_t>(4096, rl.rlim_max);
+        (void)::setrlimit(RLIMIT_NOFILE, &rl);
+    }
 
-    // Read single init JSON line from stdin (up to 64 KiB).
+    // Read single init JSON line from stdin (up to 4 MiB: a long selection).
     std::string init_line;
     {
         char ch = 0;
-        while (init_line.size() < 65536) {
+        while (init_line.size() < (4u << 20)) {
             ssize_t n = ::read(STDIN_FILENO, &ch, 1);
             if (n < 0) {
                 if (errno == EINTR)
@@ -1987,15 +2008,21 @@ int run_session() {
     // Pre-open shared files & folders (before Landlock)
     if (const JVal *paths = init.get("paths"); paths && paths->type == JVal::Type::Arr) {
         for (const auto &pv : paths->arr) {
-            if (pv.type != JVal::Type::Str || pv.s.empty() || int(st.files.size()) >= kMaxSharedFiles)
+            if (pv.type != JVal::Type::Str || pv.s.empty())
                 continue;
+            if (int(st.files.size()) >= kMaxSharedFiles) {
+                g_left_out = true;
+                break;
+            }
             struct stat lst = {};
             if (::lstat(pv.s.c_str(), &lst) != 0)
                 continue;
             if (S_ISREG(lst.st_mode)) {
                 int ffd = ::open(pv.s.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
-                if (ffd < 0)
+                if (ffd < 0) {
+                    g_left_out = true;
                     continue;
+                }
                 struct stat fst = {};
                 if (::fstat(ffd, &fst) != 0 || !S_ISREG(fst.st_mode)) {
                     ::close(ffd);
@@ -2277,8 +2304,10 @@ int run_session() {
         }
         const auto idle_s = std::chrono::duration_cast<std::chrono::seconds>(now - st.last_activity).count();
         const auto life_s = std::chrono::duration_cast<std::chrono::seconds>(now - st.start_time).count();
-        if ((!active_xfer && idle_s >= kIdleTimeoutSec) || life_s >= kMaxLifetimeSec) {
-            emit_closed(life_s >= kMaxLifetimeSec ? "Session time limit reached" : "Session timed out");
+        // Past the limit, a transfer that still moves is let finish.
+        const bool over = life_s >= kMaxLifetimeSec && (!active_xfer || idle_s >= kIdleTimeoutSec);
+        if ((!active_xfer && idle_s >= kIdleTimeoutSec) || over) {
+            emit_closed(over ? "Session time limit reached" : "Session timed out");
             running = false;
         }
     }

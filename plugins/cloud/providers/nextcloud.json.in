@@ -3,6 +3,7 @@
   "name": "Nextcloud",
   "description": "Your Nextcloud as a folder, signed in through its own page.",
   "version": "@PROJECT_VERSION@",
+  "tested": "0.0.9",
   "entry": "flo-cloud",
   "icon": "cloud",
   "group": "cloud",

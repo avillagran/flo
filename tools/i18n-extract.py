@@ -35,6 +35,7 @@ DYNAMIC = [
     "New", "Improved", "Fixed",
     # Said by plugins before the command that installs what they need.
     "Needs KDE Connect here and its app on the phone.", "Needs Syncthing, started once.",
+    "Needs fuse3.", "Needs rclone, a free program that talks to the clouds. Download it below.",
     # Folder errors from flo-core's lister, shown as they come.
     "This folder no longer exists.", "You don't have permission to open this folder.", "This is not a folder.",
     # Saved folder views (core/folder_views.cpp), shown as they come.
@@ -154,12 +155,21 @@ def python_strings(path):
             for key, x in zip(node.keys, node.values):
                 if isinstance(key, ast.Constant) and key.value in SAYS:
                     yield from whole(x)
-        elif isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") in ("summary", "detail"):
+        elif isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") in ("summary", "detail", "message"):
             yield from whole(node.value)
-        elif isinstance(node, ast.Call) and node.args:
+        elif isinstance(node, ast.Call) and (node.args or node.keywords):
+            for k in node.keywords:
+                if k.arg in SAYS:
+                    yield from whole(k.value)
+            if not node.args:
+                continue
             name = getattr(node.func, "attr", getattr(node.func, "id", ""))
             if name in ("Problem", "done", "progress"):
                 yield from whole(node.args[0])
+            elif name == "why" and len(node.args) == 2:  # what the program said, or else this
+                yield from whole(node.args[1])
+            elif name == "choose":  # flo-cloud's question with numbered answers
+                yield from whole(node.args[2])
 
 
 def add(s):

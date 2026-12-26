@@ -146,6 +146,8 @@ def save_state(state: dict) -> None:
 
 def find_rclone() -> str:
     found = shutil.which("rclone")
+    if found and os.access(rclonekit.own_path(), os.X_OK) and not rclone_at_least(found, 1, 66):
+        return str(rclonekit.own_path())  # the system's is too old for two-way sync
     if found:
         return found
     # macOS GUI apps launched from Finder/Dock do not inherit Homebrew's PATH.
@@ -472,6 +474,22 @@ def pending_uploads() -> int:
     return count
 
 
+def set_uploads_aside() -> Path:
+    """After signing out, what never reached Drive must neither go to the next
+    account nor count as waiting for ever: it stays, under another name."""
+    base = floplug.cache_home() / "rclone"
+    n = 1
+    while (base / "vfs" / f"not-sent-{n}").exists() or (base / "vfsMeta" / f"not-sent-{n}").exists():
+        n += 1
+    for part in ("vfs", "vfsMeta"):
+        for d in list((base / part).glob(f"{REMOTE_NAME}*")):
+            if d.is_dir() and not d.is_symlink():
+                kept = base / part / f"not-sent-{n}"
+                kept.mkdir(exist_ok=True)
+                d.rename(kept / d.name)
+    return base / "vfs" / f"not-sent-{n}"
+
+
 def files_text(n: int) -> str:
     return "1 file" if n == 1 else f"{n} files"
 
@@ -681,7 +699,8 @@ def do_mount(rclone_bin: str) -> tuple[bool, str, str]:
     last_err = "rclone mount failed"
     for sub in subcommands:
         cmd = [rclone_bin, "--config", str(rclone_conf()), sub, f"{REMOTE_NAME}:", str(mp)] + common_flags
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        # In a session of its own: Flo ends the plugin's when it takes too long.
+        r = subprocess.run(cmd, capture_output=True, text=True, start_new_session=True)
         if r.returncode == 0:
             for _ in range(30):
                 if is_mounted(mp):
@@ -1336,11 +1355,15 @@ def run_sync_locked(rclone_bin: str, rule: dict, by_user: bool) -> tuple[bool, s
     elif mode == "download":
         cmd = base + ["sync", remote, local_path, "--backup-dir", removed_dir(local_path)]
     else:
-        cmd = base + ["bisync", local_path, remote, "--create-empty-src-dirs"]
-        if rclone_at_least(rclone_bin, 1, 66):
-            cmd += ["--resilient", "--recover", "--max-lock", "2m"]
+        if not rclone_at_least(rclone_bin, 1, 66):
+            return fail("bisync needs rclone 1.66 or newer: use Download rclone")
+        cmd = base + ["bisync", local_path, remote, "--create-empty-src-dirs", "--resilient", "--recover",
+                      "--max-lock", "2m"]
         if not rule.get("initialized"):
-            cmd.append("--resync")
+            # The first time, a file that differs: the newer one stays. Drive
+            # keeps the older version of its own, and here it goes beside the
+            # folder, as with downloads. rclone alone would keep the local one.
+            cmd += ["--resync", "--resync-mode", "newer", "--backup-dir1", removed_dir(local_path)]
 
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode == 0:
@@ -1468,7 +1491,8 @@ def cmd_status(mounts_only: bool = False) -> int:
             "primary": mounted,
             "title": "Configure folder sync",
             "message": "bisync keeps both sides the same. upload makes Drive a copy of the folder, deleting the rest there. "
-                       "download makes the folder a copy of Drive; what it replaces is kept beside it.",
+                       "download makes the folder a copy of Drive; what it replaces is kept beside it. "
+                       "The first time, where a file differs, the newer one stays.",
             "submit": "Add sync",
             "timeout_ms": 30000,
             "fields": [
@@ -1510,6 +1534,8 @@ def cmd_status(mounts_only: bool = False) -> int:
 
     if not rclone_bin:
         actions = [rclonekit.DOWNLOAD_ACTION]
+    elif not rclone_at_least(rclone_bin, 1, 66):
+        actions.append({**rclonekit.DOWNLOAD_ACTION, "primary": False})
     print(json.dumps({
         "summary": summary,
         "dependency_missing": dep_missing,
@@ -1705,7 +1731,10 @@ def cmd_action(act: str, payload: dict) -> int:
         state.pop("account", None)
         save_state(state)
         rclone_conf().unlink(missing_ok=True)
-        print(json.dumps({"ok": True, "message": "Signed out of Google Drive"}))
+        message = "Signed out of Google Drive"
+        if waiting:
+            message += f". The files that weren't uploaded are in {floplug.tilde(set_uploads_aside())}"
+        print(json.dumps({"ok": True, "message": message}))
         return 0
 
     print(json.dumps({"ok": False, "error": f"Unknown action: {act}"}))
@@ -1722,7 +1751,7 @@ def cmd_cleanup() -> int:
 
 def cmd_disable() -> int:
     """Switched off in Flo: nothing of this plugin keeps running."""
-    waiting = pending_uploads()
+    waiting = pending_uploads() if is_signed_in() else 0
     if waiting:
         print(json.dumps({"ok": False, "error": f"{files_text(waiting)} still uploading to Google Drive. "
                           "Wait until they finish."}))

@@ -89,7 +89,10 @@ def status(mounts_only: bool) -> dict:
         if f.get("paused"):
             detail, actions = "Paused", [{"id": "resume-folder", "label": "Resume", "payload": payload}]
         else:
-            st = api("/rest/db/status?folder=" + urllib.parse.quote(f["id"])) or {}
+            try:
+                st = api("/rest/db/status?folder=" + urllib.parse.quote(f["id"], safe="")) or {}
+            except Problem:  # still starting, or busy with a very large folder
+                st = {"state": "Busy"}
             detail = STATES.get(st.get("state", ""), st.get("state", ""))
             need = st.get("needBytes") or 0
             busy += bool(need)
@@ -101,7 +104,10 @@ def status(mounts_only: bool) -> dict:
                        {"id": "pause-folder", "label": "Pause", "payload": payload}]
         items.append({"title": name, "detail": detail, "icon": "refresh", "open_path": folder_path(f),
                       "actions": actions})
-    links = (api("/rest/system/connections") or {}).get("connections") or {}
+    try:
+        links = (api("/rest/system/connections") or {}).get("connections") or {}
+    except Problem:
+        links = {}
     near = sum(1 for c in links.values() if c.get("connected"))
     return {"summary": ("Syncing" if busy else "Up to date") + f" \u00b7 {floplug.count(near, 'device')} connected",
             "mounts": [], "items": items, "actions": [{"id": "open", "label": "Open Syncthing in the browser"}]}

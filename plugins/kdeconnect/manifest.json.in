@@ -3,6 +3,7 @@
   "name": "KDE Connect",
   "description": "Send to phones paired with KDE Connect.",
   "version": "@PROJECT_VERSION@",
+  "tested": "0.0.9",
   "entry": "flo-plugin-kdeconnect",
   "icon": "smartphone",
   "group": "share",

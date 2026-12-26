@@ -3,6 +3,7 @@
   "name": "Desktop background",
   "description": "Make a picture or video the Omarchy background.",
   "version": "@PROJECT_VERSION@",
+  "tested": "0.0.9",
   "entry": "flo-plugin-wallpaper",
   "icon": "pictures",
   "group": "tool",

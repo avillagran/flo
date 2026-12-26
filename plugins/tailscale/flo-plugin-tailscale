@@ -4,8 +4,11 @@
 from __future__ import annotations
 
 import json
+import os
+import pty
 import re
 import subprocess
+import threading
 import time
 import zipfile
 import sys
@@ -65,17 +68,38 @@ def targets(_job: dict) -> dict:
 
 def follow(argv: list, to: str, what: str, feed=None) -> None:
     """Runs one `tailscale file cp`, passing its percentages on."""
-    p = floplug.popen(argv, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL,
+    screen, its = pty.openpty()  # it tells how far it is only to a terminal
+    p = floplug.popen(argv, stderr=its, stdout=subprocess.DEVNULL,
                       stdin=subprocess.PIPE if feed else subprocess.DEVNULL)
-    if feed:
+    os.close(its)
+    trouble: list[OSError] = []
+
+    def give() -> None:
         try:
             feed(p.stdin)
-            p.stdin.close()
         except BrokenPipeError:
             pass
+        except OSError as e:  # a file that can't be read: half a zip must not pass for whole
+            trouble.append(e)
+            p.terminate()
+        finally:
+            try:
+                p.stdin.close()
+            except OSError:
+                pass
+
+    feeder = threading.Thread(target=give, daemon=True) if feed else None
+    if feeder:
+        feeder.start()
     last, buf, shown = "", b"", 0.0
-    while chunk := p.stderr.read1(4096):
-        buf += chunk
+
+    def told() -> bytes:
+        try:
+            return os.read(screen, 4096)
+        except OSError:  # how a terminal says that nobody writes to it any more
+            return b""
+    while chunk := told():
+        buf += re.sub(rb"\x1b\[[0-9;?]*[A-Za-z]", b"\r", chunk)
         *whole, buf = re.split(rb"[\r\n]+", buf)
         for raw in whole:
             line = raw.decode("utf-8", "replace").strip()
@@ -83,9 +107,15 @@ def follow(argv: list, to: str, what: str, feed=None) -> None:
             if m and time.monotonic() - shown > 0.2:
                 shown = time.monotonic()
                 floplug.progress(f"Sending {what} to {to}\u2026", float(m[1]) / 100)
-            elif line and not m:
+            elif line and not m and not line.startswith("# warning"):
                 last = line
-    if p.wait() != 0:
+    os.close(screen)
+    p.wait()
+    if feeder:
+        feeder.join(5)
+    if trouble:
+        raise trouble[0]
+    if p.returncode != 0:
         raise Problem(last or buf.decode("utf-8", "replace").strip() or f"{what} could not be sent to {to}.")
     floplug.finished(p)
 
@@ -101,19 +131,22 @@ def zipped(folder: Path):
 
 
 def send(job: dict) -> None:
-    host, paths = str(job.get("target", "")), [Path(p) for p in job.get("paths", [])]
+    host, paths = str(job.get("target", "")).rstrip("."), [Path(p) for p in job.get("paths", [])]
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", host) or not paths:
         raise Problem("Choose a machine to send to.")
     tailscale, to = floplug.need("tailscale"), host.split(".")[0]
+    # As Tailscale itself writes it, with the dot: it is found among its
+    # machines, also where the computer doesn't use Tailscale's DNS.
+    where = f"{host}.:"
     files, folders = [p for p in paths if not p.is_dir()], [p for p in paths if p.is_dir()]
     floplug.progress(f"Sending to {to}\u2026")
     if files:
-        follow([tailscale, "file", "cp", "--update-interval=500ms", "--", *files, f"{host}:"], to,
+        follow([tailscale, "file", "cp", "--update-interval=500ms", "--", *files, where], to,
                files[0].name if len(files) == 1 else floplug.count(len(files), "file"))
     for folder in folders:
         name = f"{folder.name}.zip"
         floplug.progress(f"Sending {name} to {to}\u2026")
-        follow([tailscale, "file", "cp", "--update-interval=500ms", f"--name={name}", "-", f"{host}:"], to, name,
+        follow([tailscale, "file", "cp", "--update-interval=500ms", f"--name={name}", "-", where], to, name,
                zipped(folder))
     floplug.done(f"Sent to {to}")
 

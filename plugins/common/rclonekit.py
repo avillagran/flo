@@ -22,20 +22,20 @@ SHA256 = {
     ("osx", "x86_64"): "4f5835733d52b818340f97b1fc0348a70461534d123363a183ca2b660219595a",
     ("osx", "aarch64"): "e72dc90b70f4947a7b72b61bde4a4fbba5777b2874fb448951ffdde67ebd0ab7",
 }
-OLDEST = (1, 70)  # Dropbox, iCloud and MEGA sign-ins need a recent one
+OLDEST = (1, 75, 2)  # older ones fail to sign in to iCloud, MEGA, OneDrive or Proton, or less safely to pCloud
 
 
 def own_path() -> Path:
     return floplug.tools_dir() / f"rclone-{VERSION}" / "rclone"
 
 
-def version_of(path: str) -> tuple[int, int]:
+def version_of(path: str) -> tuple[int, int, int]:
     try:
         out = subprocess.run([path, "version"], capture_output=True, text=True, timeout=10).stdout
     except (OSError, subprocess.TimeoutExpired):
-        return 0, 0
-    m = re.search(r"v(\d+)\.(\d+)", out)
-    return (int(m[1]), int(m[2])) if m else (0, 0)
+        return 0, 0, 0
+    m = re.search(r"v(\d+)\.(\d+)(?:\.(\d+))?", out)
+    return (int(m[1]), int(m[2]), int(m[3] or 0)) if m else (0, 0, 0)
 
 
 def find() -> str:
@@ -94,15 +94,12 @@ def mounted(folder: Path) -> bool:
         out = subprocess.run(["mount"], capture_output=True, text=True).stdout
         return any(f" on {folder} (" in line for line in out.splitlines())
     try:
-        table = Path("/proc/self/mountinfo").read_text(encoding="utf-8", errors="surrogateescape")
+        table = Path("/proc/self/mountinfo").read_bytes()
     except OSError:
         return False
-    for line in table.splitlines():
-        at = line.split(" ")[4]
-        if re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), at).encode(
-                "latin-1", "replace") == os.fsencode(folder) or at == str(folder):
-            return True
-    return False
+    # Bytes: a name has its spaces as \040 and everything else as it is.
+    return any(re.sub(rb"\\([0-7]{3})", lambda m: bytes([int(m[1], 8) & 255]), line.split(b" ")[4]) == os.fsencode(folder)
+               for line in table.split(b"\n") if line.count(b" ") > 4)
 
 
 def answers(folder: Path) -> bool:
@@ -121,6 +118,37 @@ def pending(cache: Path) -> int:
         for name in names:
             n += bool(floplug.load_json(Path(at) / name, {}).get("Dirty"))
     return n
+
+
+def forget_cache(cache: Path) -> None:
+    """Drops rclone's copies of files that are safe in the cloud. Only what is
+    inside `cache`, on its own disk; links are dropped, never followed."""
+    if pending(cache) or cache.is_symlink():
+        return
+    for part in ("vfs", "vfsMeta"):
+        top = cache / part
+        if not top.is_dir() or top.is_symlink():
+            continue
+        device = top.stat().st_dev
+        for _, folders, names, at in os.fwalk(top, topdown=False, follow_symlinks=False):
+            if os.fstat(at).st_dev != device:
+                return
+            for name in names:
+                os.unlink(name, dir_fd=at)
+            for name in folders:
+                if stat.S_ISDIR(os.stat(name, dir_fd=at, follow_symlinks=False).st_mode):
+                    os.rmdir(name, dir_fd=at)
+                else:
+                    os.unlink(name, dir_fd=at)
+
+
+def set_aside(cache: Path) -> Path:
+    """Keeps what never reached the cloud, out of the way of the next account."""
+    n = 1
+    while (kept := cache.with_name(f"{cache.name} not sent {n}")).exists():
+        n += 1
+    cache.rename(kept)
+    return kept
 
 
 def let_go(folder: Path) -> str:
@@ -154,7 +182,8 @@ def mount(remote: str, folder: Path, options: list[str], env: dict | None = None
                             "--dir-cache-time", "15m", "--poll-interval", "1m", "--attr-timeout", "5s",
                             "--contimeout", "10s", "--timeout", "60s", "--low-level-retries", "3", *options],
                            capture_output=True, text=True, stdin=subprocess.DEVNULL,
-                           env={**os.environ, **(env or {})})
+                           # Of its own: Flo ends the plugin's group when it takes too long, not this.
+                           start_new_session=True, env={**os.environ, **(env or {})})
         if r.returncode == 0:
             for _ in range(40):
                 if mounted(folder):

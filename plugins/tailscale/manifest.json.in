@@ -3,6 +3,7 @@
   "name": "Tailscale",
   "description": "Send with Taildrop to your machines and phones, whole folders too.",
   "version": "@PROJECT_VERSION@",
+  "tested": "0.0.9",
   "entry": "flo-plugin-tailscale",
   "icon": "tailnet",
   "group": "share",

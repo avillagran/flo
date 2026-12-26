@@ -4,6 +4,8 @@ ImageMagick and ffmpeg. Always into a new file beside the original."""
 
 from __future__ import annotations
 
+import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -14,16 +16,32 @@ import floplug  # noqa: E402
 from floplug import Problem  # noqa: E402
 
 PICTURE = {"jpg": ["-background", "white", "-flatten", "-quality", "90"], "png": [], "webp": ["-quality", "85"],
-           "avif": ["-quality", "60"]}
+           "avif": ["-quality", "60"], "gif": ["-layers", "optimize"]}
+ANIMATED = (".gif", ".webp")  # both ways: all the pictures are kept
 TURN = {"left": "-90", "right": "90", "half": "180"}
 
 
+def readable(suffix: str) -> None:
+    """HEIC and AVIF come through a library ImageMagick works without, and
+    then it says nothing and writes something else."""
+    if suffix not in (".heic", ".heif", ".avif"):
+        return
+    r = floplug.run([floplug.need("magick", "imagemagick"), "-list", "format"], timeout=20)
+    if not re.search(rf"^\s*{suffix[1:]}\*?\s", r.stdout, re.M | re.I):
+        raise Problem(f"ImageMagick needs libheif for {suffix[1:].upper()}. " + floplug.install_hint("libheif"))
+
+
 def picture(source: Path, suffix: str, options: list[str], stem: str) -> Path:
+    readable(source.suffix.lower())
+    readable(suffix)
+    frames = [floplug.first_frame(source)]
+    if source.suffix.lower() in ANIMATED and suffix in ANIMATED:
+        frames = [source, "-coalesce"]  # a name alone is taken as it is, whatever it has
     tmp = floplug.temp_beside(source.parent, suffix)
     # Written through stdout: magick gives "%d" in a folder's name a meaning.
     with open(tmp, "wb") as out:
-        r = floplug.run([floplug.need("magick", "imagemagick"), floplug.first_frame(source), "-auto-orient", *options,
-                         f"{suffix[1:]}:-"], stdout=out)
+        r = floplug.run([floplug.need("magick", "imagemagick"), *frames, "-auto-orient", *options,
+                         f"{suffix[1:]}:-"], stdout=out, cwd="/")
     if r.returncode != 0 or tmp.stat().st_size == 0:
         floplug.drop(tmp)
         raise Problem(f"{source.name}: {floplug.last_line(r.stderr) or 'it could not be converted.'}")
@@ -41,7 +59,7 @@ def each(job: dict, doing: str, work) -> None:
 
 def image(job: dict) -> None:
     kind = job.get("target")
-    if kind not in PICTURE:
+    if kind not in PICTURE or kind == "gif":
         raise Problem("Choose a format.")
     each(job, "Converting", lambda p: picture(p, f".{kind}", PICTURE[kind], p.stem))
 
@@ -98,17 +116,27 @@ def media(job: dict) -> None:
     ffmpeg, ffprobe = floplug.need("ffmpeg"), floplug.which("ffprobe")
 
     def work(source: Path) -> Path:
-        length = 0.0
+        length, tracks = 0.0, []
         if ffprobe:
-            r = floplug.run([ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
-                             f"file:{source}"], timeout=20)
+            r = floplug.run([ffprobe, "-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name",
+                             "-of", "json", f"file:{source}"], timeout=20)
             try:
-                length = float(r.stdout.strip())
-            except ValueError:
+                about = json.loads(r.stdout)
+                length = float(about["format"]["duration"])
+                tracks = about.get("streams", [])
+            except (ValueError, KeyError, TypeError):
                 pass
+        more = []
+        if suffix == ".mp4" and tracks:  # every language, and the subtitles that are text
+            more = ["-map", "0:V:0", "-map", "0:a?"]
+            subtitles = [t.get("codec_name") for t in tracks if t.get("codec_type") == "subtitle"]
+            for n, codec in enumerate(subtitles):
+                if codec in ("subrip", "ass", "ssa", "mov_text", "webvtt", "text"):
+                    more += ["-map", f"0:s:{n}"]
+            more += ["-c:s", "mov_text"]
         tmp = floplug.temp_beside(source.parent, suffix)
         p = floplug.popen([ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-y",
-                           "-i", f"file:{source}", *options, f"file:{tmp}"], stdout=subprocess.PIPE,
+                           "-i", f"file:{source}", *more, *options, f"file:{tmp}"], stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True, errors="replace")
         last = ""
         for line in p.stdout:

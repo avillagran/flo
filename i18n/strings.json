@@ -320,10 +320,6 @@
   "plural": false
  },
  {
-  "source": "Apple didn't accept the sign-in.",
-  "plural": false
- },
- {
   "source": "Apple has no sign-in for other apps: this needs your Apple Account password, not an app-specific one. It is kept on this computer, readable only by you. Apple asks again about every 30 days, and Advanced Data Protection must be off.",
   "plural": false
  },
@@ -388,7 +384,7 @@
   "plural": false
  },
  {
-  "source": "bisync keeps both sides the same. upload makes Drive a copy of the folder, deleting the rest there. download makes the folder a copy of Drive; what it replaces is kept beside it.",
+  "source": "bisync keeps both sides the same. upload makes Drive a copy of the folder, deleting the rest there. download makes the folder a copy of Drive; what it replaces is kept beside it. The first time, where a file differs, the newer one stays.",
   "plural": false
  },
  {
@@ -1588,6 +1584,10 @@
   "plural": false
  },
  {
+  "source": "KDE Connect isn't running.",
+  "plural": false
+ },
+ {
   "source": "Keep Both",
   "plural": false
  },
@@ -1880,6 +1880,10 @@
   "plural": false
  },
  {
+  "source": "Needs fuse3.",
+  "plural": false
+ },
+ {
   "source": "Needs KDE Connect here and its app on the phone.",
   "plural": false
  },
@@ -1893,6 +1897,10 @@
  },
  {
   "source": "Needs Omdrop and a Wi-Fi card it can drive (some Apple Silicon Macs and a few PC cards).",
+  "plural": false
+ },
+ {
+  "source": "Needs rclone, a free program that talks to the clouds. Download it below.",
   "plural": false
  },
  {
@@ -2108,6 +2116,10 @@
   "plural": false
  },
  {
+  "source": "Not visible",
+  "plural": false
+ },
+ {
   "source": "Nothing to paste",
   "plural": false
  },
@@ -2161,6 +2173,10 @@
  },
  {
   "source": "Omdrop didn't answer.",
+  "plural": false
+ },
+ {
+  "source": "Omdrop only looks for devices while Receive files is on.",
   "plural": false
  },
  {
@@ -3080,6 +3096,10 @@
   "plural": false
  },
  {
+  "source": "Sign out anyway",
+  "plural": false
+ },
+ {
   "source": "Sign out of Google Drive?",
   "plural": false
  },
@@ -3588,6 +3608,10 @@
   "plural": false
  },
  {
+  "source": "This needs qpdf 11.10 or newer.",
+  "plural": false
+ },
+ {
   "source": "This repository has no remote.",
   "plural": false
  },
@@ -3601,6 +3625,10 @@
  },
  {
   "source": "thumbnails off",
+  "plural": false
+ },
+ {
+  "source": "To send them, cancel and let them finish. If you sign out now, they stay only on this computer.",
   "plural": false
  },
  {
@@ -3688,6 +3716,14 @@
   "plural": false
  },
  {
+  "source": "Type the code Apple sent to your phone.",
+  "plural": false
+ },
+ {
+  "source": "Type the code.",
+  "plural": false
+ },
+ {
   "source": "Type the folder's whole path, such as ~/Private",
   "plural": false
  },
@@ -3704,7 +3740,7 @@
   "plural": false
  },
  {
-  "source": "Type the six digits Apple shows on your other devices.",
+  "source": "Type the six digits Apple shows on your other devices. Type sms to get them on your phone.",
   "plural": false
  },
  {
@@ -3913,6 +3949,14 @@
  },
  {
   "source": "wheel scrolls",
+  "plural": false
+ },
+ {
+  "source": "Which OneDrive?",
+  "plural": false
+ },
+ {
+  "source": "Which phone gets the code?",
   "plural": false
  },
  {
