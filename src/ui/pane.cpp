@@ -35,6 +35,7 @@
 #include "fltk-omarchy/process.h"
 #include "fltk-omarchy/shell.h"
 #include "fltk-omarchy/text.h"
+#include "fltk-omarchy/wheel.h"
 #include "fltk-omarchy/widgets.h"
 
 #include <FL/Fl.H>
@@ -2834,7 +2835,10 @@ double Pane::scroll_tools(double delta) {
     const double to = std::clamp(from + delta, 0.0, double(ContextBar::kHeight));
     if (to == from)
         return delta;
-    tools_off_.set(to, fo::anim::ms::SCROLL); // the listing's own glide
+    if (fo::wheel::pixels())
+        tools_off_.jump(to); // under the fingers, as the listing
+    else
+        tools_off_.set(to, fo::anim::ms::SCROLL); // the listing's own glide
     redraw();
     return delta - (to - from);
 }

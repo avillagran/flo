@@ -203,7 +203,8 @@ public:
             return 1;
         case FL_MOUSEWHEEL:
             if (Fl::event_state() & FL_CTRL) {
-                zoom_by(Fl::event_dy() < 0 ? 1.25 : 0.8);
+                if (Fl::event_dy() != 0)
+                    zoom_by(Fl::event_dy() < 0 ? 1.25 : 0.8);
                 return 1;
             }
             return 0;

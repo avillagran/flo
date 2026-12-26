@@ -301,7 +301,8 @@ int FavoritesHub::handle(int event) {
     }
     case FL_MOUSEWHEEL:
         list_focus_ = true;
-        move(hi_ + (Fl::event_dy() > 0 ? 1 : -1));
+        if (Fl::event_dy() != 0) // 0: a touchpad on its way to the next row
+            move(hi_ + (Fl::event_dy() > 0 ? 1 : -1));
         return 1;
     }
     int r = fo::Layer::handle(event);

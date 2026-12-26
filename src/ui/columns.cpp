@@ -10,6 +10,7 @@
 #include "fltk-omarchy/i18n.h"
 #include "fltk-omarchy/paint.h"
 #include "fltk-omarchy/text.h"
+#include "fltk-omarchy/wheel.h"
 
 #include <FL/Fl.H>
 #include <FL/fl_draw.H>
@@ -280,7 +281,7 @@ int ColumnsView::handle(int event) {
     if (event == FL_MOUSEWHEEL && (Fl::event_state() & FL_SHIFT)) {
         int n = int(trail_.size()) + 1 + (inside_ ? 1 : 0);
         int max = std::max(0, n * (kColumn + 4) - w());
-        scroll_x_ = std::max(0, std::min(max, scroll_x_ + (Fl::event_dy() + Fl::event_dx()) * 40));
+        scroll_x_ = std::max(0, std::min(max, scroll_x_ + fo::wheel::whole_dy(40) + fo::wheel::whole_dx(40)));
         int cx = x() - scroll_x_;
         int vy = y() + kHead, vh = std::max(10, h() - kHead - kFoot);
         for (auto &c : trail_) {

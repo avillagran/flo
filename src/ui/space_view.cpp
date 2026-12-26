@@ -448,7 +448,7 @@ int SpaceView::handle(int event) {
         return 1;
     case FL_MOUSEWHEEL:
         if (rows_.size() > size_t(kListRows) && Fl::event_y() >= list_y_) {
-            row_top_ = std::clamp(row_top_ + (Fl::event_dy() > 0 ? 1 : -1), 0, int(rows_.size()) - kListRows);
+            row_top_ = std::clamp(row_top_ + std::clamp(Fl::event_dy(), -1, 1), 0, int(rows_.size()) - kListRows);
             redraw();
             return 1;
         }

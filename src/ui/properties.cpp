@@ -11,6 +11,7 @@
 #include "fltk-omarchy/keys.h"
 #include "fltk-omarchy/paint.h"
 #include "fltk-omarchy/text.h"
+#include "fltk-omarchy/wheel.h"
 
 #include <FL/Fl.H>
 #include <FL/fl_draw.H>
@@ -420,7 +421,7 @@ int PropertiesDialog::handle(int event) {
         return 1;
     }
     case FL_MOUSEWHEEL:
-        scroll_by(Fl::event_dy() * 36);
+        scroll_by(fo::wheel::whole_dy(36));
         redraw();
         return 1;
     case FL_RELEASE:

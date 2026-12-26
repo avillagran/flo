@@ -8,6 +8,7 @@
 #include "fltk-omarchy/paint.h"
 #include "fltk-omarchy/text.h"
 #include "fltk-omarchy/theme.h"
+#include "fltk-omarchy/wheel.h"
 #include "fltk-omarchy/widgets.h"
 
 #include <FL/Fl.H>
@@ -706,7 +707,7 @@ int SettingsSheet::handle(int event) {
     case FL_KEYDOWN: key(Fl::event_key()); return 1;
     case FL_MOUSEWHEEL:
         if (rows_shown()) {
-            scroller_.wheel(Fl::event_dy() * 48, max);
+            scroller_.wheel(fo::wheel::dy(48), max);
             bar_.poke(this);
             redraw();
         }

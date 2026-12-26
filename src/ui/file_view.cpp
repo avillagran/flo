@@ -15,6 +15,7 @@
 #include "fltk-omarchy/paint.h"
 #include "fltk-omarchy/shell.h"
 #include "fltk-omarchy/text.h"
+#include "fltk-omarchy/wheel.h"
 
 #include <FL/Fl.H>
 #include <FL/fl_draw.H>
@@ -245,8 +246,8 @@ void FileView::zoom(double z) {
 }
 
 int FileView::handle(int event) {
-    if (event == FL_MOUSEWHEEL && mode_ == Mode::Grid && (Fl::event_state() & FL_CTRL) && Fl::event_dy() != 0) {
-        if (zoom_cb_)
+    if (event == FL_MOUSEWHEEL && mode_ == Mode::Grid && (Fl::event_state() & FL_CTRL) && fo::wheel::dy(1) != 0) {
+        if (zoom_cb_ && Fl::event_dy() != 0) // a touchpad zooms by whole steps too
             zoom_cb_(Fl::event_dy() < 0 ? 1.1 : 1.0 / 1.1);
         return 1;
     }
