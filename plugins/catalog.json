@@ -1,6 +1,6 @@
 {
  "format": 1,
- "flo": "0.0.8",
+ "flo": "0.0.9",
  "plugins": [
   {
    "id": "gdrive",
@@ -9,7 +9,7 @@
    "icon": "cloud",
    "group": "cloud",
    "arch": "any",
-   "tested": "0.0.7"
+   "tested": "0.0.9"
   },
   {
    "id": "dropbox",
@@ -41,7 +41,8 @@
    "description": "Your Nextcloud as a folder, signed in through its own page.",
    "icon": "cloud",
    "group": "cloud",
-   "arch": "any"
+   "arch": "any",
+   "tested": "0.0.9"
   },
   {
    "id": "box",
@@ -100,7 +101,8 @@
    "icon": "lock",
    "group": "cloud",
    "arch": "any",
-   "tested": "0.0.8"
+   "os": "linux",
+   "tested": "0.0.9"
   },
   {
    "id": "phone",
@@ -109,6 +111,7 @@
    "icon": "smartphone",
    "group": "share",
    "arch": "native",
+   "os": "linux",
    "tested": "0.0.7"
   },
   {
@@ -126,7 +129,8 @@
    "description": "Send with Taildrop to your machines and phones, whole folders too.",
    "icon": "tailnet",
    "group": "share",
-   "arch": "any"
+   "arch": "any",
+   "tested": "0.0.9"
   },
   {
    "id": "airdrop",
@@ -144,7 +148,8 @@
    "icon": "smartphone",
    "group": "share",
    "arch": "any",
-   "os": "linux"
+   "os": "linux",
+   "tested": "0.0.9"
   },
   {
    "id": "kdeconnect",
@@ -153,7 +158,8 @@
    "icon": "smartphone",
    "group": "share",
    "arch": "any",
-   "os": "linux"
+   "os": "linux",
+   "tested": "0.0.9"
   },
   {
    "id": "syncthing",
@@ -208,7 +214,7 @@
    "icon": "lock",
    "group": "tool",
    "arch": "any",
-   "tested": "0.0.8"
+   "tested": "0.0.9"
   },
   {
    "id": "checksums",
@@ -226,7 +232,7 @@
    "icon": "code",
    "group": "tool",
    "arch": "any",
-   "tested": "0.0.8"
+   "tested": "0.0.9"
   },
   {
    "id": "duplicates",
@@ -253,7 +259,8 @@
    "icon": "pictures",
    "group": "tool",
    "arch": "any",
-   "os": "linux"
+   "os": "linux",
+   "tested": "0.0.9"
   }
  ]
 }

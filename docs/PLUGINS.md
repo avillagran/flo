@@ -9,7 +9,7 @@ menus read manifests, never start a program.
 
 | Plugin | What it does | Needs |
 |---|---|---|
-| Google Drive, Dropbox, OneDrive, Box, pCloud | the account as a folder, signed in through the browser; copy a public link | rclone 1.70 or newer (downloaded when missing), FUSE 3 |
+| Google Drive, Dropbox, OneDrive, Box, pCloud | the account as a folder, signed in through the browser; copy a public link | rclone 1.75.2 or newer (downloaded when missing), FUSE 3 |
 | Nextcloud | the same, through the server's own sign-in page or an app password | rclone, FUSE 3 |
 | iCloud Drive *(experimental)* | the drive as a folder; Apple asks for the code again about every 30 days, and Advanced Data Protection must be off | rclone, FUSE 3 |
 | MEGA *(experimental)* | the drive as a folder | rclone, FUSE 3 |
@@ -25,7 +25,7 @@ menus read manifests, never start a program.
 | KDE Connect | send to paired phones | KDE Connect |
 | Syncthing | its folders in the sidebar, their state, their conflicts | Syncthing |
 | SSH servers | the hosts of `~/.ssh/config` and of the network, as SFTP folders | GVfs |
-| Apple Time Capsule | old SMB1 disks as folders | FUSE 3 |
+| Apple Time Capsule | old SMB1 disks as folders | FUSE 3, libsmbclient |
 | Convert | pictures, video and sound to other formats; resize, rotate | ImageMagick, ffmpeg |
 | PDF tools | join, split, extract, shrink, make from pictures | qpdf, Ghostscript, ImageMagick |
 | Clean metadata | copies without place, camera, author or dates; pictures keep every pixel | ffmpeg for video, qpdf for PDFs |
@@ -41,7 +41,9 @@ had; the plugin takes that place once installed.
 
 Tools that make a file always make a new one beside the original and never
 replace anything. Passwords are kept only where a service leaves no other
-way, in files only the user can read, and never travel in a command line.
+way, in files only the user can read, and never travel in a command line
+(Google Drive's optional OAuth client, which is not a password, does while
+rclone signs in).
 
 ### Tested, and beta
 
@@ -72,20 +74,38 @@ after changing Flo's version.
 
 ### Checked, and not checked
 
-`ctest` runs every plugin: the file tools with the real programs, the cloud
-engine with the real rclone and real FUSE mounts against servers of its own,
-the others against stand-ins that answer like the real programs.
+`ctest` runs every plugin but Time Capsule: the file tools with the real
+programs, the cloud engine with the real rclone and real FUSE mounts against
+servers of its own, the others against stand-ins that answer like the real
+programs.
 
 By hand, in the 0.0.8 release on an Asahi MacBook (2026-12-26): every file
 tool; encrypted folders; S3, WebDAV and SFTP against local rclone servers; SSH
 servers through GVfs; Syncthing 2.2 between two instances; LocalSend to two
-other computers, accepted, declined and cancelled. LocalSend and Other clouds
-and servers are tested since 0.0.9, which corrects their error messages.
+other computers, accepted, declined and cancelled; Desktop background with
+pictures on two Omarchy computers.
 
-Not tried from here: real accounts of the other clouds, Nextcloud, a real
-iPhone, Flux, KDE Connect, Tailscale, and the new plugins on macOS. Desktop
-background hands the file to Omarchy, but still pictures didn't show on the
-two computers tried, with or without Flo, so it stays a beta.
+With the 0.0.9 code, against the real programs on an x86-64 computer:
+
+- Nextcloud 35.0.4: sign-in through the browser and with a password, odd
+  names, equal bytes on the server, public links, off and on, sign-out.
+- KDE Connect 26.12, two paired computers.
+- Tailscale 1.106 with a headscale of its own: files, a 300 MB one, a folder.
+  Without Tailscale's DNS every send failed before 0.0.9.
+- Flux, two paired `fluxd`: files, a folder, and one that was offline and
+  got them on its return.
+- The first use of a computer without rclone, which downloads it.
+
+Some plugins that were tested before count as tested since 0.0.9 because of
+what that version corrects: Google Drive (the first two-way sync kept the
+older of two different files), Git (a repository from elsewhere could still
+run its programs), Clean metadata (the video inside a phone's motion photo
+kept its place and date), Encrypted folders (readable copies stayed in the
+cache after locking), LocalSend and Other clouds and servers.
+
+Not tried from here, so still betas: real accounts of Dropbox, OneDrive,
+iCloud, Box, pCloud, MEGA and Proton Drive, and AirDrop with a real iPhone.
+The new plugins haven't been tried on macOS.
 
 Memory (PSS in a private X session, idle in the home folder, 2026-12-26):
 9.6 MiB with no plugins and 11.7 MiB with the 27 Python ones installed. Plugins only
@@ -100,7 +120,11 @@ run while they do something.
   shortly after it starts; their setup is kept. Otherwise, and always in
   distribution packages, the plugin's page has an Update button.
 - What was connected when the computer was turned off is connected again
-  when Flo starts (`resume`).
+  when Flo starts (`resume`); Time Capsule disks are connected by hand.
+- Installing a plugin again after removing it brings back the timers and
+  mounts of the setup it kept.
+- Signing out of a cloud drops the copies kept for speed. Files that never
+  reached it are kept on this computer, and Flo tells where.
 - Turning a plugin off, or removing it, disconnects it first. If files are
   still uploading it says so and stays on.
 

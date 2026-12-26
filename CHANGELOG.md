@@ -5,6 +5,28 @@ Changelog shows this file, and the release notes on GitHub are its latest
 section, so entries are plain sentences: no commits, no file names. Every
 version has a date and lists under `New`, `Improved` and `Fixed`.
 
+## 0.0.9 - 2026-12-26
+
+### New
+- Nextcloud, KDE Connect, Tailscale, Flux and Desktop background are no longer betas.
+- OneDrive asks which drive to use when the account has several, and iCloud can send its code to your phone.
+- Animated pictures stay animated when converted or resized, and videos keep every language and their subtitles.
+
+### Improved
+- Plugins say what is wrong and what to do: a missing library, a declined transfer, a protected PDF.
+- Phone transfer accepts very long selections, says when some files are left out, and no longer ends in the middle of a long transfer.
+- Turning a plugin off closes what it had open, and installing it again brings back its connections.
+- Signing out of a cloud offers a way out when some files never reached it, and keeps them.
+
+### Fixed
+- Google Drive's first two-way sync keeps the newer version of a file that differs, and a copy of the other one. Before, the local one always won.
+- Clean metadata removes the video hidden in phones' motion photos, which kept its place and date.
+- Git marks never run programs of a repository that came from elsewhere, also in its submodules.
+- An encrypted folder leaves no readable copies behind when it is locked.
+- Tailscale sends also on computers that don't use its DNS.
+- Closing a window during a phone transfer could close Flo.
+- Cancel in a plugin's message, during a copy, stopped the copy instead of the plugin's work.
+
 ## 0.0.8 - 2026-12-26
 
 ### New
