@@ -116,6 +116,8 @@ struct PluginInfo {
     bool installed = false;
     bool enabled = true; // not in switched_off()
     bool official = false;
+    bool beta = false;   // official, and not marked as tested yet (core/plugin_catalog.h)
+    bool offered = true; // shown and installable: distribution packages leave out the betas
     bool arch_specific = true;
     bool has_mounts = true;
     std::string group;            // "cloud", "share", "device" or "tool"

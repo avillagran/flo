@@ -43,6 +43,33 @@ Tools that make a file always make a new one beside the original and never
 replace anything. Passwords are kept only where a service leaves no other
 way, in files only the user can read, and never travel in a command line.
 
+### Tested, and beta
+
+A plugin is a beta until its author's own accounts or devices have used it.
+Flo's own builds (from git, and the GitHub releases) offer the betas with a
+**Beta** tag. Distribution packages offer only the tested ones: they build
+with `-DFLO_SELF_UPDATE=OFF`, which also sets `-DFLO_BETA_PLUGINS=OFF`. A beta
+installed before stays, with its tag.
+
+Which ones are tested comes from `plugins/catalog.json` on the `main` branch.
+Flo reads it when **Preferences → Plugins** opens and on `flo plugin list` and
+`install`, at most once an hour, never in the background; without a network
+the last copy (`~/.cache/flo/plugins.json`) or the built-in list serves. So
+taking a plugin out of beta needs a commit, not a release:
+
+```sh
+tools/plugin-catalog.py tested dropbox         # since this version
+tools/plugin-catalog.py tested dropbox 0.0.9   # since the version that fixed it
+tools/plugin-catalog.py beta dropbox           # back to beta
+git commit -am "Dropbox plugin: tested" && git push
+```
+
+`"tested"` in the manifest is the first version of Flo it counts for; older
+ones keep it as a beta. A plugin taken out of the catalog is withdrawn, and
+one added to it shows in Flos built before it. `ctest` checks that
+`catalog.json` matches the manifests; run the script after changing one, or
+after changing Flo's version.
+
 ### Checked, and not checked
 
 `ctest` runs every plugin: the file tools with the real programs, the cloud
@@ -61,15 +88,15 @@ run while they do something.
   installed only if their SHA-256 matches and they hold no links or paths
   that leave their folder.
 - With automatic updates on, installed plugins are brought to Flo's version
-  shortly after it starts; their setup is kept. The plugin's page has an
-  Update button otherwise.
+  shortly after it starts; their setup is kept. Otherwise, and always in
+  distribution packages, the plugin's page has an Update button.
 - What was connected when the computer was turned off is connected again
   when Flo starts (`resume`).
 - Turning a plugin off, or removing it, disconnects it first. If files are
   still uploading it says so and stays on.
 
 `FLO_PLUGIN_BASE_URL` (also `file://`) and `FLO_PLUGIN_REPO` point to another
-source, for tests and mirrors.
+source, for tests and mirrors; `FLO_PLUGIN_CATALOG_URL` to another catalog.
 
 ## Writing one
 

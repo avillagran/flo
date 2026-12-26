@@ -31,6 +31,9 @@ public:
     // Asks one installed plugin, or all of them, for their state.
     void query(const std::string &id);
     void query_all();
+    // Reads which plugins there are, and which are tested, from Flo's
+    // repository (at most once an hour) and shows the change.
+    void refresh();
     // On: downloads and installs it when it isn't here, then switches it on.
     // Off: disconnects what it holds; it stays installed.
     void set_on(MainWindow *win, const std::string &id, bool on);

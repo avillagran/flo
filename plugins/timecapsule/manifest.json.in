@@ -3,6 +3,7 @@
   "name": "Apple Time Capsule",
   "description": "Apple Time Capsule and other old SMB1 disks as folders.",
   "version": "@PROJECT_VERSION@",
+  "tested": "0.0.7",
   "entry": "flo-plugin-timecapsule",
   "icon": "server",
   "group": "device",

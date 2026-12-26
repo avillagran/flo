@@ -39,6 +39,7 @@ struct SettingRow {
     std::string id;    // stays the same while label and state change
     std::string group; // printed above the first row that has it
     std::string label, detail;
+    std::string tag;   // a word in a frame after the label ("Beta")
     std::string value; // plain text at the end of the row
     std::string keys;  // its shortcut
     std::string icon;

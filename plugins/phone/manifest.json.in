@@ -3,6 +3,7 @@
   "name": "Phone transfer",
   "description": "Send and receive files with any phone by scanning a QR code. The phone needs no app.",
   "version": "@PROJECT_VERSION@",
+  "tested": "0.0.7",
   "entry": "flo-plugin-phone",
   "icon": "smartphone",
   "mounts": false,

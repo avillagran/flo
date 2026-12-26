@@ -80,8 +80,10 @@ void MainWindow::open_settings(const std::string &page) {
         return;
     auto shown = [](const std::string &id) {
         PluginCenter &pc = App::get().plugins();
-        if (id == "plugins")
+        if (id == "plugins") {
             pc.query_all();
+            pc.refresh();
+        }
         else if (id.compare(0, 7, kPluginPage) == 0)
             pc.query(id.substr(7));
     };
@@ -342,6 +344,8 @@ void MainWindow::add_plugin_pages(std::vector<SettingPage> &pages) {
         for (const Uses &u : uses)
             if (!info.installed && id == u.id && !xdg::find_program(u.program).empty())
                 own_way = &u;
+        if (!info.offered && !own_way)
+            continue;
         const bool on = own_way ? s.plugin_on(id) : info.installed && info.enabled;
         const std::string about = words(info.description), name = words(info.name);
         SettingRow r = switch_row(("plugin-" + id).c_str(), section(known), name,
@@ -353,6 +357,8 @@ void MainWindow::add_plugin_pages(std::vector<SettingPage> &pages) {
                                   });
         r.icon = info.icon.empty() ? "layers" : info.icon;
         r.words = "plugin " + id;
+        if (info.beta && !own_way)
+            r.tag = fo::tr("Beta");
         r.switch_only = !info.installed && !own_way;
         if (!busy.empty()) {
             r.busy = true;
@@ -370,7 +376,7 @@ void MainWindow::add_plugin_pages(std::vector<SettingPage> &pages) {
             r.detail = words(st->summary);
         }
 
-        if (info.installed || own_way) {
+        if (info.installed || (own_way && info.offered)) {
             SettingPage p{kPluginPage + id, name, r.icon, "plugins", {}};
             SettingRow head = r;
             head.id = "on";
@@ -431,6 +437,8 @@ void MainWindow::add_plugin_pages(std::vector<SettingPage> &pages) {
             } else {
                 SettingRow get = row("install", fo::tr("Plugin"), fo::i18n::arg(fo::tr("Download the %1 plugin"), name), about);
                 get.enabled = idle;
+                if (info.beta)
+                    get.tag = fo::tr("Beta");
                 get.act = [this, id] { App::get().plugins().install(this, id); };
                 p.rows.push_back(get);
             }

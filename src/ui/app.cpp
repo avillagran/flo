@@ -666,12 +666,14 @@ int App::run(const std::string &folder, const std::string &select, bool restore)
 
     // Plugins follow this Flo's version, then what was connected when the
     // computer was turned off is connected again. Never in a test session.
+    // Distribution packages download nothing on their own: there the
+    // plugin's page offers the update.
     if (!std::getenv("FLO_TEST_RUN"))
         Fl::add_timeout(3.0, [](void *d) {
             auto *app = static_cast<App *>(d);
             if (!plugins::has_installed_plugins())
                 return;
-            const bool update = app->settings_.auto_updates && !std::getenv("FLO_NO_UPDATE_CHECK");
+            const bool update = updater::self_update_enabled() && app->settings_.auto_updates && !std::getenv("FLO_NO_UPDATE_CHECK");
             auto poster = app->queue().poster();
             std::thread([app, poster, update] {
                 plugins::resume_plugins();

@@ -36,6 +36,11 @@ option(FLO_SELF_UPDATE "Enable GitHub release update checks and in-app self-upda
 if(NOT FLO_SELF_UPDATE)
   add_compile_definitions(FLO_DISABLE_SELF_UPDATE=1)
 endif()
+# Distribution packages offer only the plugins marked as tested.
+option(FLO_BETA_PLUGINS "Offer the plugins that are still in beta" ${FLO_SELF_UPDATE})
+if(NOT FLO_BETA_PLUGINS)
+  add_compile_definitions(FLO_NO_BETA_PLUGINS=1)
+endif()
 
 # Code-size and link hygiene for all product targets (tests keep exceptions
 # enabled for tests/harness.cpp).
@@ -120,6 +125,7 @@ add_library(flo-core STATIC
   src/core/path_completion.cpp
   src/core/network.cpp
   src/core/places.cpp
+  src/core/plugin_catalog.cpp
   src/core/plugin_session.cpp
   src/core/plugin_tools.cpp
   src/core/plugins.cpp

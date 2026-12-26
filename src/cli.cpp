@@ -6,12 +6,14 @@
 #include "core/fsutil.h"
 #include "core/json.h"
 #include "core/lister.h"
+#include "core/plugin_catalog.h"
 #include "core/plugins.h"
 #include "core/settings.h"
 #include "core/thumbnail_service.h"
 #include "core/trash.h"
 #include "core/uri.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -287,7 +289,9 @@ int cmd_plugin(const Args &a) {
     const std::string sub = a.paths.empty() ? std::string("list") : a.paths[0];
     if (sub == "list") {
         plugins::set_switched_off(Settings::load().plugins_off);
-        const auto list = plugins::list_plugins();
+        plugins::refresh_catalog();
+        auto list = plugins::list_plugins();
+        list.erase(std::remove_if(list.begin(), list.end(), [](const auto &p) { return !p.offered; }), list.end());
         if (a.json) {
             std::string out = "[";
             for (std::size_t i = 0; i < list.size(); ++i) {
@@ -299,6 +303,7 @@ int cmd_plugin(const Args &a) {
                        ",\"installed\":" + (pl.installed ? "true" : "false") +
                        ",\"enabled\":" + (pl.installed && pl.enabled ? "true" : "false") +
                        ",\"official\":" + (pl.official ? "true" : "false") +
+                       ",\"beta\":" + (pl.beta ? "true" : "false") +
                        ",\"version\":" + json::quote(pl.version) + "}";
             }
             out += "]\n";
@@ -308,7 +313,7 @@ int cmd_plugin(const Args &a) {
                 std::printf("%-14s %-12s %s\n", pl.id.c_str(),
                             pl.installed ? (pl.version.empty() ? "installed" : ("v" + pl.version).c_str())
                                          : "available",
-                            (pl.name + (pl.installed && !pl.enabled ? " (off)" : "")).c_str());
+                            (pl.name + (pl.beta ? " (beta)" : "") + (pl.installed && !pl.enabled ? " (off)" : "")).c_str());
             }
         }
         return 0;
@@ -317,6 +322,7 @@ int cmd_plugin(const Args &a) {
         if (a.paths.size() < 2)
             return fail("plugin install needs a plugin id or .tar.gz path");
         std::string err, id;
+        plugins::refresh_catalog();
         if (!plugins::install_plugin(a.paths[1], a.version, err, &id))
             return fail(err);
         if (a.json)

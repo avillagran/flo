@@ -3,6 +3,7 @@
 #include "harness.h"
 
 #include "core/fsutil.h"
+#include "core/plugin_catalog.h"
 #include "core/plugin_tools.h"
 #include "core/process.h"
 #include "core/xdg.h"
@@ -199,7 +200,8 @@ TEST(packaged_plugins_install_update_and_resume) {
         return;
     const std::string root = private_dir("plugin-mirror"), mirror = path_join(root, "mirror");
     Env data("XDG_DATA_HOME", path_join(root, "data")), url("FLO_PLUGIN_BASE_URL", "file://" + mirror),
-        mark("MARK_FILE", path_join(root, "mark")), nopyc("PYTHONDONTWRITEBYTECODE", "1");
+        mark("MARK_FILE", path_join(root, "mark")), nopyc("PYTHONDONTWRITEBYTECODE", "1"),
+        betas("FLO_TEST_BETA_PLUGINS", "1");
     RunOptions o;
     o.timeout_ms = 60000;
     const auto packed = run_process({"python3", std::string(FLO_SOURCE_DIR) + "/tools/package-plugins.py",
@@ -261,4 +263,57 @@ TEST(packaged_plugins_install_update_and_resume) {
     ::chmod(write_file(path_join(dir, "run.sh"), kScript).c_str(), 0755);
     plugins::resume_plugins();
     CHECK(exists_nofollow(path_join(root, "mark.resumed")));
+}
+
+TEST(plugin_catalog_marks_betas_and_follows_the_repository) {
+    if (xdg::find_program("curl").empty())
+        return;
+    const std::string root = private_dir("plugin-catalog"), served = path_join(root, "catalog.json"),
+                      cache = path_join(root, "cache/flo/plugins.json");
+    Env data("XDG_DATA_HOME", path_join(root, "data")), cached("XDG_CACHE_HOME", path_join(root, "cache")),
+        url("FLO_PLUGIN_CATALOG_URL", "file://" + served);
+    const auto get = [](const char *id) {
+        plugins::PluginInfo p;
+        plugins::find_plugin(id, p);
+        return p;
+    };
+    std::string err;
+
+    // Built in: a package leaves the betas out and says why.
+    {
+        Env betas("FLO_TEST_BETA_PLUGINS", "0");
+        CHECK(get("phone").offered && !get("phone").beta);
+        CHECK(!get("dropbox").offered && get("dropbox").beta);
+        CHECK(!plugins::install_plugin("dropbox", FLO_VERSION, err));
+        CHECK(err.find("beta") != std::string::npos);
+    }
+    Env betas("FLO_TEST_BETA_PLUGINS", "1");
+    CHECK(get("dropbox").offered && get("dropbox").beta);
+
+    // What the repository says now: tested, tested with a later Flo only,
+    // new ones, and the ones withdrawn.
+    const auto serve = [&](const std::string &flo) {
+        atomic_write_file(served, "{\"format\":1,\"flo\":\"" + flo + "\",\"plugins\":[{\"id\":\"dropbox\",\"tested\":\"" FLO_VERSION
+                           "\"},{\"id\":\"phone\"},{\"id\":\"git\",\"tested\":\"999.0\"},"
+                           "{\"id\":\"fresh\",\"name\":\"Fresh\",\"group\":\"tool\",\"arch\":\"any\",\"icon\":\"zap\"},"
+                           "{\"id\":\"later\",\"name\":\"Later\",\"min_flo\":\"999.0\"},{\"id\":\"../bad\",\"name\":\"Bad\"}]}", 0644);
+    };
+    serve(FLO_VERSION);
+    CHECK(plugins::refresh_catalog(0));
+    CHECK(!get("dropbox").beta && get("dropbox").name == "Dropbox" && !get("dropbox").description.empty());
+    CHECK(get("phone").beta && get("git").beta);
+    CHECK(get("fresh").official && get("fresh").beta && get("fresh").name == "Fresh");
+    CHECK(get("later").id.empty() && get("gdrive").id.empty());
+    CHECK_EQ(plugins::list_plugins().size(), std::size_t(4));
+    CHECK(!plugins::refresh_catalog(0)); // nothing new
+
+    // Broken or older than this Flo: the last good one, or the built-in list.
+    const std::string good = read_file(cache);
+    atomic_write_file(served, "<html>", 0644);
+    CHECK(!plugins::refresh_catalog(0));
+    CHECK_EQ(read_file(cache), good);
+    serve("0.0.1");
+    CHECK(!plugins::refresh_catalog(0));
+    CHECK(atomic_write_file(cache, read_file(served), 0644));
+    CHECK(!get("phone").beta && get("gdrive").official);
 }

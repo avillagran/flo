@@ -1,5 +1,6 @@
 # The catalog of official plugins, made from their manifests so that the
 # list in Flo and what is downloaded never disagree. In the order shown.
+# tools/plugin-catalog.py reads this list too, for plugins/catalog.json.
 set(FLO_PLUGIN_MANIFESTS
   plugins/gdrive/manifest.json.in
   plugins/cloud/providers/dropbox.json.in
@@ -41,6 +42,11 @@ foreach(manifest IN LISTS FLO_PLUGIN_MANIFESTS)
     string(REPLACE "\"" "\\\"" ${key} "${${key}}")
   endforeach()
   string(JSON os ERROR_VARIABLE none GET "${text}" os)
+  # Where it stopped being a beta, if it did.
+  string(JSON tested ERROR_VARIABLE none GET "${text}" tested)
+  if(NOT none STREQUAL "NOTFOUND")
+    set(tested "")
+  endif()
   if(arch STREQUAL "native")
     set(native true)
   else()
@@ -52,7 +58,7 @@ foreach(manifest IN LISTS FLO_PLUGIN_MANIFESTS)
     set(linux_only false)
   endif()
   string(APPEND catalog
-    "    {\"${id}\", \"${name}\", \"${description}\", \"${icon}\", \"${group}\", ${native}, ${linux_only}},\n")
+    "    {\"${id}\", \"${name}\", \"${description}\", \"${icon}\", \"${group}\", ${native}, ${linux_only}, \"${tested}\"},\n")
 endforeach()
 file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/plugin_catalog.inc
   CONTENT "const CatalogEntry kCatalog[] = {\n@catalog@};\n" @ONLY)

@@ -353,7 +353,9 @@ demand from GitHub Releases (with SHA-256 verification) by turning them on in
 
 Turning one off disconnects it and stops its timer; its setup stays. What
 each one needs, which are experimental and how to write one:
-[docs/PLUGINS.md](docs/PLUGINS.md).
+[docs/PLUGINS.md](docs/PLUGINS.md). The ones tagged **Beta** have not been
+tried with real accounts or devices yet; distribution packages leave them out
+until they have.
 
 ```sh
 flo plugin list
@@ -369,7 +371,8 @@ a build-time dependency only: the `flo` binary links `libfltk.a` statically
 by default, so the fltk package isn't needed at runtime
 (`-DFLO_SHARED_FLTK=ON` links the shared library instead). Distribution
 packages pass `-DFLO_SELF_UPDATE=OFF` to compile out automatic GitHub
-update checks and in-app self-update when the package manager owns updates.
+update checks and in-app self-update when the package manager owns updates,
+and to offer only the plugins that are out of beta (`-DFLO_BETA_PLUGINS`).
 
 ```sh
 git submodule update --init

@@ -28,6 +28,8 @@ const int kGap = 8;
 
 SettingsSheet *g_open = nullptr;
 
+int tag_width(const std::string &tag) { return int(fo::text::width(tag, fo::text::REGULAR, 10)) + 12; }
+
 int pill_width(const std::string &label) {
     return std::max(48, int(fo::text::width(label, fo::text::REGULAR, 11)) + 20);
 }
@@ -331,8 +333,9 @@ void SettingsSheet::place_rows() {
             right -= std::min(inner / 2, int(fo::text::width(v, fo::text::REGULAR, 12)) + 4) + kGap;
         }
         pl.text_w = std::max(60, right - left);
+        const int tag_w = r.tag.empty() ? 0 : tag_width(r.tag) + 8;
         pl.label = r.label.empty() ? std::vector<std::string>()
-                                   : fo::text::wrap(r.label, pl.text_w,
+                                   : fo::text::wrap(r.label, std::max(40, pl.text_w - tag_w),
                                                     fo::text::fltk_measure(fo::text::MEDIUM, 13), 3);
         pl.detail = r.detail.empty() ? std::vector<std::string>()
                                      : fo::text::wrap(r.detail, pl.text_w,
@@ -907,6 +910,12 @@ void SettingsSheet::draw_rows() {
         for (const auto &line : p.label) {
             fo::text::draw(line, mx(rx_ + left, p.text_w), y, p.text_w, kLabelLine,
                            plain ? t.bright_foreground() : t.muted(), fo::text::MEDIUM, 13, start);
+            if (!s.tag.empty() && &line == &p.label.front()) {
+                const int w = tag_width(s.tag), x = left + int(fo::text::width(line, fo::text::MEDIUM, 13)) + 8;
+                fo::paint::round_frame(mx(rx_ + x, w), y + 1, w, kLabelLine - 3, t.radius() > 0 ? 4 : 0, 1, t.accent(), 0.7);
+                fo::text::draw(s.tag, mx(rx_ + x, w), y + 1, w, kLabelLine - 3, t.accent(), fo::text::REGULAR, 10,
+                               FL_ALIGN_CENTER);
+            }
             y += kLabelLine;
         }
         for (const auto &line : p.detail) {

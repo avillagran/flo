@@ -2,6 +2,7 @@
 
 #include "core/fsutil.h"
 #include "core/json.h"
+#include "core/plugin_catalog.h"
 #include "core/process.h"
 #include "core/trash.h"
 #include "core/updater.h"
@@ -22,19 +23,6 @@
 namespace flo::plugins {
 
 namespace {
-
-struct CatalogEntry {
-    const char *id;
-    const char *name;
-    const char *description;
-    const char *icon;
-    const char *group;
-    bool arch_specific;
-    bool linux_only;
-};
-
-// Generated from the plugins' manifests (cmake/plugin_catalog.cmake).
-#include "plugin_catalog.inc"
 
 std::string trim(const std::string &s) {
     std::size_t a = 0, b = s.size();
@@ -441,11 +429,7 @@ bool has_installed_plugins() {
 
 std::vector<PluginInfo> list_plugins() {
     std::vector<PluginInfo> out;
-    for (const auto &c : kCatalog) {
-#if defined(__APPLE__)
-        if (c.linux_only)
-            continue;
-#endif
+    for (const auto &c : catalog()) {
         PluginInfo p;
         p.id = c.id;
         p.name = c.name;
@@ -454,14 +438,13 @@ std::vector<PluginInfo> list_plugins() {
         p.group = c.group;
         p.official = true;
         p.arch_specific = c.arch_specific;
+        p.beta = c.beta();
         out.push_back(std::move(p));
     }
 
     const std::string base = plugins_dir();
     DIR *d = ::opendir(base.c_str());
-    if (!d)
-        return out;
-    while (dirent *de = ::readdir(d)) {
+    while (dirent *de = d ? ::readdir(d) : nullptr) {
         if (de->d_name[0] == '.')
             continue;
         const std::string dir = path_join(base, de->d_name);
@@ -495,9 +478,13 @@ std::vector<PluginInfo> list_plugins() {
         if (!merged)
             out.push_back(std::move(inst));
     }
-    ::closedir(d);
-    for (auto &p : out)
+    if (d)
+        ::closedir(d);
+    const bool betas = beta_offered();
+    for (auto &p : out) {
         p.enabled = !switched_off(p.id);
+        p.offered = p.installed || !p.beta || betas;
+    }
     return out;
 }
 
@@ -554,6 +541,10 @@ bool install_plugin(const std::string &id_or_archive, const std::string &version
         PluginInfo info;
         if (!find_plugin(id_or_archive, info) || !info.official) {
             error = "Unknown plugin: " + id_or_archive;
+            return false;
+        }
+        if (!info.offered) {
+            error = info.name + " is still in beta: this package of Flo offers only tested plugins";
             return false;
         }
         if (xdg::find_program("curl").empty()) {

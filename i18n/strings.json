@@ -384,6 +384,10 @@
   "plural": false
  },
  {
+  "source": "Beta",
+  "plural": false
+ },
+ {
   "source": "bisync keeps both sides the same. upload makes Drive a copy of the folder, deleting the rest there. download makes the folder a copy of Drive; what it replaces is kept beside it.",
   "plural": false
  },

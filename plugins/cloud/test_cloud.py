@@ -225,6 +225,14 @@ def settle(provider):
 
 
 def test_oauth():
+    # rclone's sign-in has one port: two runs of this suite take turns.
+    turn = socket.socket(socket.AF_UNIX)
+    for _ in range(600):
+        try:
+            turn.bind("\0flo-test-cloud-oauth")
+            break
+        except OSError:
+            time.sleep(0.1)
     st = plugin("dropbox", "status")
     assert st["summary"] == "Not signed in" and [a["id"] for a in st["actions"]] == ["add"], st
     (ROOT / "refuse").touch()

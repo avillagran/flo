@@ -23,6 +23,7 @@ endforeach()
 # has no program for is skipped and said so.
 find_program(FLO_PYTHON3 python3)
 if(FLO_PYTHON3)
+  add_test(NAME flo-plugin-catalog COMMAND ${FLO_PYTHON3} ${PROJECT_SOURCE_DIR}/tools/plugin-catalog.py --check)
   foreach(suite tools:plugins/test_tools.py cloud:plugins/cloud/test_cloud.py gdrive:plugins/gdrive/test_gdrive.py)
     string(REPLACE ":" ";" suite ${suite})
     list(GET suite 0 name)

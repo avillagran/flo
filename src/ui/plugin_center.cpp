@@ -5,11 +5,14 @@
 #include "ui/pane.h"
 #include "ui/settings_sheet.h"
 
+#include "core/plugin_catalog.h"
+
 #include "fltk-omarchy/dialog.h"
 #include "fltk-omarchy/i18n.h"
 #include "fltk-omarchy/process.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <memory>
 #include <thread>
 
@@ -95,6 +98,19 @@ void PluginCenter::query(const std::string &id) {
 void PluginCenter::query_all() {
     for (const auto &p : list_)
         query(p.id);
+}
+
+void PluginCenter::refresh() {
+    if (!App::get().settings().auto_updates || std::getenv("FLO_NO_UPDATE_CHECK"))
+        return;
+    auto changed = std::make_shared<bool>(false);
+    fo::tasks::run([changed] { *changed = plugins::refresh_catalog(); },
+                   [this, changed] {
+                       if (!*changed)
+                           return;
+                       reload();
+                       SettingsSheet::refresh_open();
+                   });
 }
 
 void PluginCenter::set_on(MainWindow *win, const std::string &id, bool on) {

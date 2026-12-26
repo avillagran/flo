@@ -1,0 +1,246 @@
+{
+ "format": 1,
+ "flo": "0.0.7",
+ "plugins": [
+  {
+   "id": "gdrive",
+   "name": "Google Drive",
+   "description": "Your Google Drive as a folder, and folders synced on a schedule.",
+   "icon": "cloud",
+   "group": "cloud",
+   "arch": "any",
+   "tested": "0.0.7"
+  },
+  {
+   "id": "dropbox",
+   "name": "Dropbox",
+   "description": "Your Dropbox as a folder, without Dropbox's own app.",
+   "icon": "cloud",
+   "group": "cloud",
+   "arch": "any"
+  },
+  {
+   "id": "onedrive",
+   "name": "OneDrive",
+   "description": "Your OneDrive as a folder.",
+   "icon": "cloud",
+   "group": "cloud",
+   "arch": "any"
+  },
+  {
+   "id": "icloud",
+   "name": "iCloud Drive",
+   "description": "Your iCloud Drive as a folder. Experimental: Apple asks again every month.",
+   "icon": "cloud",
+   "group": "cloud",
+   "arch": "any"
+  },
+  {
+   "id": "nextcloud",
+   "name": "Nextcloud",
+   "description": "Your Nextcloud as a folder, signed in through its own page.",
+   "icon": "cloud",
+   "group": "cloud",
+   "arch": "any"
+  },
+  {
+   "id": "box",
+   "name": "Box",
+   "description": "Your Box as a folder.",
+   "icon": "cloud",
+   "group": "cloud",
+   "arch": "any"
+  },
+  {
+   "id": "pcloud",
+   "name": "pCloud",
+   "description": "Your pCloud as a folder.",
+   "icon": "cloud",
+   "group": "cloud",
+   "arch": "any"
+  },
+  {
+   "id": "mega",
+   "name": "MEGA",
+   "description": "Your MEGA as a folder. Experimental.",
+   "icon": "cloud",
+   "group": "cloud",
+   "arch": "any"
+  },
+  {
+   "id": "proton",
+   "name": "Proton Drive",
+   "description": "Your Proton Drive as a folder, to read. Experimental.",
+   "icon": "cloud",
+   "group": "cloud",
+   "arch": "any"
+  },
+  {
+   "id": "s3",
+   "name": "S3 & Backblaze B2",
+   "description": "Buckets of Amazon S3, Backblaze B2, Cloudflare R2, MinIO and others as folders.",
+   "icon": "cloud",
+   "group": "cloud",
+   "arch": "any"
+  },
+  {
+   "id": "remotes",
+   "name": "Other clouds and servers",
+   "description": "WebDAV and SFTP servers, and every remote you set up in rclone, as folders.",
+   "icon": "cloud",
+   "group": "cloud",
+   "arch": "any"
+  },
+  {
+   "id": "vault",
+   "name": "Encrypted folders",
+   "description": "Folders whose files and names are encrypted, on a disk or in any cloud.",
+   "icon": "lock",
+   "group": "cloud",
+   "arch": "any"
+  },
+  {
+   "id": "phone",
+   "name": "Phone transfer",
+   "description": "Send and receive files with any phone by scanning a QR code. The phone needs no app.",
+   "icon": "smartphone",
+   "group": "share",
+   "arch": "native",
+   "tested": "0.0.7"
+  },
+  {
+   "id": "localsend",
+   "name": "LocalSend",
+   "description": "Send to phones and computers nearby: choose the device, see it go, cancel it.",
+   "icon": "smartphone",
+   "group": "share",
+   "arch": "any"
+  },
+  {
+   "id": "tailscale",
+   "name": "Tailscale",
+   "description": "Send with Taildrop to your machines and phones, whole folders too.",
+   "icon": "tailnet",
+   "group": "share",
+   "arch": "any"
+  },
+  {
+   "id": "airdrop",
+   "name": "AirDrop",
+   "description": "Send to iPhones and Macs with AirDrop, through Omdrop. Experimental: needs a Wi-Fi card that allows it.",
+   "icon": "smartphone",
+   "group": "share",
+   "arch": "any",
+   "os": "linux"
+  },
+  {
+   "id": "flux",
+   "name": "Flux",
+   "description": "Send to phones paired with Flux.",
+   "icon": "smartphone",
+   "group": "share",
+   "arch": "any",
+   "os": "linux"
+  },
+  {
+   "id": "kdeconnect",
+   "name": "KDE Connect",
+   "description": "Send to phones paired with KDE Connect.",
+   "icon": "smartphone",
+   "group": "share",
+   "arch": "any",
+   "os": "linux"
+  },
+  {
+   "id": "syncthing",
+   "name": "Syncthing",
+   "description": "Your Syncthing folders in the sidebar, with their state and their conflicts.",
+   "icon": "refresh",
+   "group": "device",
+   "arch": "any"
+  },
+  {
+   "id": "sshhosts",
+   "name": "SSH servers",
+   "description": "The hosts of your SSH configuration and of this network, opened as folders.",
+   "icon": "terminal",
+   "group": "device",
+   "arch": "any"
+  },
+  {
+   "id": "timecapsule",
+   "name": "Apple Time Capsule",
+   "description": "Apple Time Capsule and other old SMB1 disks as folders.",
+   "icon": "server",
+   "group": "device",
+   "arch": "native",
+   "os": "linux",
+   "tested": "0.0.7"
+  },
+  {
+   "id": "convert",
+   "name": "Convert",
+   "description": "Convert, resize and rotate pictures; convert video and sound.",
+   "icon": "refresh",
+   "group": "tool",
+   "arch": "any"
+  },
+  {
+   "id": "pdf",
+   "name": "PDF tools",
+   "description": "Join, split, extract and shrink PDFs, and make them from pictures.",
+   "icon": "pdf",
+   "group": "tool",
+   "arch": "any"
+  },
+  {
+   "id": "privacy",
+   "name": "Clean metadata",
+   "description": "Copies of photos, videos and PDFs without place, camera, author or dates.",
+   "icon": "lock",
+   "group": "tool",
+   "arch": "any"
+  },
+  {
+   "id": "checksums",
+   "name": "Checksums",
+   "description": "SHA-256 and others of any file, and checking them against the ones you were given.",
+   "icon": "code",
+   "group": "tool",
+   "arch": "any"
+  },
+  {
+   "id": "git",
+   "name": "Git",
+   "description": "Marks what changed in repositories, tells their state and copies web links.",
+   "icon": "code",
+   "group": "tool",
+   "arch": "any"
+  },
+  {
+   "id": "duplicates",
+   "name": "Find duplicates",
+   "description": "Files with the same contents in a folder. It only tells; it deletes nothing.",
+   "icon": "copy",
+   "group": "tool",
+   "arch": "any"
+  },
+  {
+   "id": "torrent",
+   "name": "Torrent preview",
+   "description": "See what a .torrent holds before opening it.",
+   "icon": "archive",
+   "group": "tool",
+   "arch": "any"
+  },
+  {
+   "id": "wallpaper",
+   "name": "Desktop background",
+   "description": "Make a picture or video the Omarchy background.",
+   "icon": "pictures",
+   "group": "tool",
+   "arch": "any",
+   "os": "linux"
+  }
+ ]
+}
