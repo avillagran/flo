@@ -193,6 +193,23 @@ void Settings::read_from(const Ini &ini) {
     if (c == "omarchy" || c == "square" || c == "rounded")
         corners = c;
     local_theme = ini.get("view", "theme") == "tokyo-night";
+    const std::string motion = ini.get("view", "animations");
+    animations = motion == "on" ? 1 : motion == "off" ? 0 : -1;
+    parse_bool(ini.get("session", "restore"), restore_session);
+    parse_bool(ini.get("updates", "check"), auto_updates);
+    plugins_off.clear();
+    {
+        std::string cur;
+        for (char c : ini.get("plugins", "off") + " ") {
+            if (c != ' ')
+                cur += c;
+            else if (!cur.empty()) {
+                if (plugins_off.size() < 64)
+                    set_plugin_on(cur, false);
+                cur.clear();
+            }
+        }
+    }
     previous_file_manager = ini.get("defaults", "previous-file-manager");
     previous_file_chooser = ini.get("defaults", "previous-file-chooser");
     recent_servers.clear();
@@ -280,6 +297,16 @@ void Settings::set_net_look(const std::string &uri, const std::string &icon, con
         net_looks.push_back({uri, icon, color});
 }
 
+bool Settings::plugin_on(const std::string &id) const {
+    return std::find(plugins_off.begin(), plugins_off.end(), id) == plugins_off.end();
+}
+
+void Settings::set_plugin_on(const std::string &id, bool on) {
+    plugins_off.erase(std::remove(plugins_off.begin(), plugins_off.end(), id), plugins_off.end());
+    if (!on && !id.empty() && id.find_first_of(" \n") == std::string::npos)
+        plugins_off.push_back(id);
+}
+
 void Settings::write_to(Ini &ini) const {
     ini.set("view", "mode", view_mode_name(view));
     ini.set("view", "sort", sort_mode_name(sort));
@@ -296,6 +323,15 @@ void Settings::write_to(Ini &ini) const {
     ini.set("window", "maximized", window_maximized ? "true" : "false");
     ini.set("view", "corners", corners);
     ini.set("view", "theme", local_theme ? "tokyo-night" : "system");
+    ini.set("view", "animations", animations < 0 ? "system" : animations ? "on" : "off");
+    ini.set("session", "restore", restore_session ? "true" : "false");
+    ini.set("updates", "check", auto_updates ? "true" : "false");
+    if (!plugins_off.empty() || ini.has("plugins", "off")) {
+        std::string all;
+        for (const auto &id : plugins_off)
+            all += (all.empty() ? "" : " ") + id;
+        ini.set("plugins", "off", all);
+    }
     if (!recent_servers.empty() || ini.has("network", "recent")) {
         std::string all;
         for (const auto &u : recent_servers)

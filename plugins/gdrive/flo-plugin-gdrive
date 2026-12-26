@@ -1688,15 +1688,54 @@ def cmd_cleanup() -> int:
     return 0
 
 
+def cmd_disable() -> int:
+    """Switched off in Flo: nothing of this plugin keeps running."""
+    waiting = pending_uploads()
+    if waiting:
+        print(json.dumps({"ok": False, "error": f"{files_text(waiting)} still uploading to Google Drive. "
+                          "Wait until they finish."}))
+        return 1
+    mounted = is_mounted(mount_path())
+    ok, err = do_unmount(mount_path())
+    if not ok:
+        print(json.dumps({"ok": False, "error": err}))
+        return 1
+    state = load_state()
+    state["mount_when_enabled"] = mounted
+    save_state(state)
+    for s in state["syncs"]:
+        remove_timer(s.get("id", ""))
+    print(json.dumps({"ok": True}))
+    return 0
+
+
+def cmd_enable() -> int:
+    """Switched on again: the timers and the mount it had come back."""
+    state = load_state()
+    if not is_signed_in():
+        return 0
+    for s in state["syncs"]:
+        install_timer(s)
+    rclone_bin = find_rclone()
+    if state.pop("mount_when_enabled", False) and rclone_bin:
+        save_state(state)
+        do_mount(rclone_bin)
+    return 0
+
+
 def main() -> int:
     if len(sys.argv) < 2:
-        sys.stderr.write("usage: flo-plugin-gdrive status|action <id>|run-sync <id>|cleanup\n")
+        sys.stderr.write("usage: flo-plugin-gdrive status|action <id>|run-sync <id>|enable|disable|cleanup\n")
         return 2
     cmd = sys.argv[1]
     if cmd == "status":
         return cmd_status(mounts_only=("--mounts-only" in sys.argv[2:]))
     if cmd == "cleanup":
         return cmd_cleanup()
+    if cmd == "disable":
+        return cmd_disable()
+    if cmd == "enable":
+        return cmd_enable()
     if cmd == "run-sync" and len(sys.argv) >= 3:
         ok, msg = run_sync_rule(sys.argv[2])
         if not ok:

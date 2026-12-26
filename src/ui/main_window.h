@@ -42,6 +42,8 @@ namespace flo::ui {
 
 class Pane;
 class DetailsPane;
+struct Command;
+struct SettingPage;
 struct PickerSession;
 class PickerBar;
 class UpdateBar;
@@ -94,9 +96,8 @@ public:
     // Files' "Change view": the views from the keyboard (the header's
     // overflow column when they are folded into it).
     void change_view();
-    // Preferences > Default applications (core/default_apps.h): confirmed,
+    // Settings > System > Default applications (core/default_apps.h): confirmed,
     // remembered and reversible.
-    std::vector<fo::MenuItem> defaults_items();
     void use_flo_as_file_manager();
     void restore_file_manager();
     void use_flo_as_file_chooser();
@@ -143,21 +144,26 @@ public:
     // Files' "Connect to server…": the location field with "smb://", ready
     // for a server; Enter connects through GVfs.
     void connect_server();
+    // The settings panel (ui/settings_sheet.h), at one of its pages.
+    void open_settings(const std::string &page = {});
+    // Its Plugins page, or one plugin's own.
     void open_plugins(const std::string &select_id = {});
-    void open_about();
+    std::vector<SettingPage> settings_pages();
+    // Every window goes home from `root`, which is about to disconnect.
+    static void leave_folder(const std::string &root);
     void begin_filter(const std::string &text = {});
     void begin_search();
     void end_field(bool refocus = true);
     Field field() const { return field_mode_; }
     bool typing() const;
 
-    // Menus: Actions (F10), Preferences (Ctrl+,) and the commands palette
-    // (Ctrl+Shift+P).
+    // Menus: Actions (F10) and the commands palette (Ctrl+Shift+P).
     void actions_menu();
-    void preferences_menu();
     void commands();
     std::vector<fo::MenuItem> actions_items();
-    std::vector<fo::MenuItem> preferences_items();
+    void add_settings_commands(std::vector<Command> &out);
+    void add_plugin_pages(std::vector<SettingPage> &pages);
+    void add_system_page(std::vector<SettingPage> &pages);
 
     // The header, rail, tabs, status bar and inspector follow the panes.
     void pane_moved(Pane *p);    // folder changed

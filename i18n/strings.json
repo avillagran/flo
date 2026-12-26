@@ -48,6 +48,10 @@
   "plural": false
  },
  {
+  "source": "%1 is not installed.",
+  "plural": false
+ },
+ {
   "source": "%1 measures the listed folders and %2 the focused one; %3 reloads the folder.",
   "plural": false
  },
@@ -256,6 +260,10 @@
   "plural": false
  },
  {
+  "source": "Animations",
+  "plural": false
+ },
+ {
   "source": "Apparent total %1",
   "plural": false
  },
@@ -277,6 +285,10 @@
  },
  {
   "source": "Apply to all",
+  "plural": false
+ },
+ {
+  "source": "Apps on this computer",
   "plural": false
  },
  {
@@ -312,15 +324,7 @@
   "plural": false
  },
  {
-  "source": "Borders: Omarchy",
-  "plural": false
- },
- {
-  "source": "Borders: Rounded",
-  "plural": false
- },
- {
-  "source": "Borders: Square",
+  "source": "Borders",
   "plural": false
  },
  {
@@ -388,11 +392,11 @@
   "plural": false
  },
  {
-  "source": "Checking plugins…",
+  "source": "Checking…",
   "plural": false
  },
  {
-  "source": "Checking…",
+  "source": "Clear",
   "plural": false
  },
  {
@@ -496,6 +500,10 @@
   "plural": false
  },
  {
+  "source": "Connected",
+  "plural": false
+ },
+ {
   "source": "Connected to %1",
   "plural": false
  },
@@ -545,6 +553,10 @@
  },
  {
   "source": "Copy / move (to the other pane)",
+  "plural": false
+ },
+ {
+  "source": "Copy a Dropbox link from the Share menu.",
   "plural": false
  },
  {
@@ -720,6 +732,10 @@
   "plural": false
  },
  {
+  "source": "Details and actions of what is selected, on the side.",
+  "plural": false
+ },
+ {
   "source": "Developed by",
   "plural": false
  },
@@ -760,7 +776,15 @@
   "plural": false
  },
  {
+  "source": "Downloaded when you turn them on",
+  "plural": false
+ },
+ {
   "source": "Downloads",
+  "plural": false
+ },
+ {
+  "source": "Drag places and drives to arrange them.",
   "plural": false
  },
  {
@@ -856,6 +880,10 @@
   "plural": false
  },
  {
+  "source": "Every key of the chosen profile.",
+  "plural": false
+ },
+ {
   "source": "Executable",
   "plural": false
  },
@@ -917,6 +945,10 @@
  },
  {
   "source": "File · apparent %1",
+  "plural": false
+ },
+ {
+  "source": "Files and folders",
   "plural": false
  },
  {
@@ -1008,11 +1040,23 @@
   "plural": false
  },
  {
+  "source": "Folders that keep their own view, sort and zoom (Actions → View).",
+  "plural": false
+ },
+ {
   "source": "Folders will open with %1 again, as before Flo was chosen.",
   "plural": false
  },
  {
   "source": "Font",
+  "plural": false
+ },
+ {
+  "source": "Forget all",
+  "plural": false
+ },
+ {
+  "source": "Forget every saved folder view?",
   "plural": false
  },
  {
@@ -1136,10 +1180,6 @@
   "plural": false
  },
  {
-  "source": "Install",
-  "plural": false
- },
- {
   "source": "Installed",
   "plural": false
  },
@@ -1156,11 +1196,19 @@
   "plural": false
  },
  {
+  "source": "Its tabs come back when Flo opens without a folder.",
+  "plural": false
+ },
+ {
   "source": "Keep Both",
   "plural": false
  },
  {
   "source": "Keep the sidebar open",
+  "plural": false
+ },
+ {
+  "source": "Keeps this window's tabs as the session.",
   "plural": false
  },
  {
@@ -1232,6 +1280,10 @@
   "plural": false
  },
  {
+  "source": "Look for updates automatically",
+  "plural": false
+ },
+ {
   "source": "Looking for servers on this network…",
   "plural": false
  },
@@ -1265,6 +1317,14 @@
  },
  {
   "source": "MC operation bar",
+  "plural": false
+ },
+ {
+  "source": "Measures the folders on screen in the background.",
+  "plural": false
+ },
+ {
+  "source": "Memory in use",
   "plural": false
  },
  {
@@ -1344,6 +1404,10 @@
   "plural": false
  },
  {
+  "source": "Nautilus uses the keys of GNOME's file manager.",
+  "plural": false
+ },
+ {
   "source": "Network",
   "plural": false
  },
@@ -1404,6 +1468,10 @@
   "plural": false
  },
  {
+  "source": "No preference matches",
+  "plural": false
+ },
+ {
   "source": "No preview for this kind of file. ⏎ opens it.",
   "plural": false
  },
@@ -1456,14 +1524,6 @@
   "plural": false
  },
  {
-  "source": "Not installed",
-  "plural": false
- },
- {
-  "source": "Not installed yet. Click Install to download it from GitHub Releases.",
-  "plural": false
- },
- {
   "source": "Nothing to paste",
   "plural": false
  },
@@ -1496,11 +1556,19 @@
   "plural": false
  },
  {
+  "source": "Off",
+  "plural": false
+ },
+ {
   "source": "OK",
   "plural": false
  },
  {
   "source": "Oldest",
+  "plural": false
+ },
+ {
+  "source": "On",
   "plural": false
  },
  {
@@ -1548,6 +1616,10 @@
   "plural": false
  },
  {
+  "source": "Open folders, pick files for other apps and answer Super+Shift+F.",
+  "plural": false
+ },
+ {
   "source": "Open here from now on",
   "plural": false
  },
@@ -1569,10 +1641,6 @@
  },
  {
   "source": "Opens in",
-  "plural": false
- },
- {
-  "source": "Optional extensions downloaded from GitHub Releases",
   "plural": false
  },
  {
@@ -1692,6 +1760,10 @@
   "plural": false
  },
  {
+  "source": "Preferences: %1",
+  "plural": false
+ },
+ {
   "source": "Preview",
   "plural": false
  },
@@ -1744,10 +1816,6 @@
   "plural": false
  },
  {
-  "source": "Ready. Use the actions below to connect or configure.",
-  "plural": false
- },
- {
   "source": "Recalculate",
   "plural": false
  },
@@ -1773,10 +1841,6 @@
  },
  {
   "source": "Redo %1",
-  "plural": false
- },
- {
-  "source": "Refresh",
   "plural": false
  },
  {
@@ -1872,6 +1936,10 @@
   "plural": false
  },
  {
+  "source": "Reset",
+  "plural": false
+ },
+ {
   "source": "Reset Grid zoom",
   "plural": false
  },
@@ -1896,19 +1964,15 @@
   "plural": false
  },
  {
+  "source": "Restore the last session when Flo starts",
+  "plural": false
+ },
+ {
   "source": "Restore the previous file chooser",
   "plural": false
  },
  {
-  "source": "Restore the previous file chooser (%1)",
-  "plural": false
- },
- {
   "source": "Restore the previous file manager",
-  "plural": false
- },
- {
-  "source": "Restore the previous file manager (%1)",
   "plural": false
  },
  {
@@ -1925,6 +1989,10 @@
  },
  {
   "source": "Retry",
+  "plural": false
+ },
+ {
+  "source": "Rounded",
   "plural": false
  },
  {
@@ -1953,6 +2021,10 @@
  },
  {
   "source": "Save this folder's view",
+  "plural": false
+ },
+ {
+  "source": "Saved folder views",
   "plural": false
  },
  {
@@ -1997,6 +2069,10 @@
  },
  {
   "source": "Search in subfolders",
+  "plural": false
+ },
+ {
+  "source": "Search preferences…",
   "plural": false
  },
  {
@@ -2072,7 +2148,7 @@
   "plural": false
  },
  {
-  "source": "Session and help",
+  "source": "Session",
   "plural": false
  },
  {
@@ -2084,7 +2160,15 @@
   "plural": false
  },
  {
+  "source": "Set up",
+  "plural": false
+ },
+ {
   "source": "Share",
+  "plural": false
+ },
+ {
+  "source": "Share with nearby devices from the Share menu.",
   "plural": false
  },
  {
@@ -2093,6 +2177,10 @@
  },
  {
   "source": "Shortcut help",
+  "plural": false
+ },
+ {
+  "source": "Shortcuts",
   "plural": false
  },
  {
@@ -2121,6 +2209,10 @@
  },
  {
   "source": "Show thumbnails of pictures and videos",
+  "plural": false
+ },
+ {
+  "source": "Sidebar order",
   "plural": false
  },
  {
@@ -2165,6 +2257,10 @@
  },
  {
   "source": "Special object · apparent %1",
+  "plural": false
+ },
+ {
+  "source": "Square",
   "plural": false
  },
  {
@@ -2225,6 +2321,18 @@
  },
  {
   "source": "Symbolic link (not followed)",
+  "plural": false
+ },
+ {
+  "source": "System",
+  "plural": false
+ },
+ {
+  "source": "System follows Hyprland's own setting.",
+  "plural": false
+ },
+ {
+  "source": "System follows Omarchy's theme live; Tokyo Night changes Flo only.",
   "plural": false
  },
  {
@@ -2332,11 +2440,23 @@
   "plural": false
  },
  {
+  "source": "The folders themselves are untouched.",
+  "plural": false
+ },
+ {
+  "source": "The function keys F1 to F10 along the bottom.",
+  "plural": false
+ },
+ {
   "source": "The location is still in use: close the files open in it",
   "plural": false
  },
  {
   "source": "The object changed since it was read; reload before applying.",
+  "plural": false
+ },
+ {
+  "source": "The ones the Connect dialog offers.",
   "plural": false
  },
  {
@@ -2364,15 +2484,11 @@
   "plural": false
  },
  {
+  "source": "Theme",
+  "plural": false
+ },
+ {
   "source": "Theme text",
-  "plural": false
- },
- {
-  "source": "Theme: System (live)",
-  "plural": false
- },
- {
-  "source": "Theme: Tokyo Night (local view)",
   "plural": false
  },
  {
@@ -2437,6 +2553,14 @@
  },
  {
   "source": "Try again",
+  "plural": false
+ },
+ {
+  "source": "Turning off %1…",
+  "plural": false
+ },
+ {
+  "source": "Turning on %1…",
   "plural": false
  },
  {
@@ -2512,6 +2636,10 @@
   "plural": false
  },
  {
+  "source": "Updates",
+  "plural": false
+ },
+ {
   "source": "Updating to Flo %1…",
   "plural": false
  },
@@ -2521,6 +2649,10 @@
  },
  {
   "source": "URL copied.",
+  "plural": false
+ },
+ {
+  "source": "Use %1",
   "plural": false
  },
  {
@@ -2596,6 +2728,10 @@
   "plural": false
  },
  {
+  "source": "Window parts",
+  "plural": false
+ },
+ {
   "source": "Window: Fullscreen",
   "plural": false
  },
@@ -2621,6 +2757,10 @@
  },
  {
   "source": "You don't have permission to open this folder.",
+  "plural": false
+ },
+ {
+  "source": "Your tailnet's machines in the sidebar, and Taildrop in the Share menu.",
   "plural": false
  },
  {

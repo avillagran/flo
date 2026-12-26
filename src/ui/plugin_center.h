@@ -1,0 +1,52 @@
+// What the settings panel knows and does about plugins: the list, each
+// installed plugin's state (asked separately, off the UI thread), the
+// installs, removals and actions running, and the switches. It outlives the
+// panel, so closing it never loses an install that is under way.
+#pragma once
+
+#include "core/plugins.h"
+
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace flo::ui {
+
+class MainWindow;
+
+class PluginCenter {
+public:
+    // Official and installed plugins, read again from their manifests.
+    void reload();
+    const std::vector<plugins::PluginInfo> &list() const { return list_; }
+    const plugins::PluginInfo *find(const std::string &id) const;
+    // The last state each plugin told (null until it answers).
+    const plugins::PluginStatus *status(const std::string &id) const;
+    // What is running for it ("" for nothing) and what went wrong last.
+    std::string busy(const std::string &id) const;
+    std::string error(const std::string &id) const;
+
+    // Asks one installed plugin, or all of them, for their state.
+    void query(const std::string &id);
+    void query_all();
+    // On: downloads and installs it when it isn't here, then switches it on.
+    // Off: disconnects what it holds; it stays installed.
+    void set_on(MainWindow *win, const std::string &id, bool on);
+    void remove(MainWindow *win, const std::string &id);
+    // Runs an action, after its form or its question when it has one.
+    void run(MainWindow *win, const std::string &id, const plugins::PluginAction &action);
+
+private:
+    void install(MainWindow *win, const std::string &id);
+    void exec(MainWindow *win, const std::string &id, const plugins::PluginAction &action,
+              const std::string &payload);
+    void start(const std::string &id, const std::string &what);
+    void done(const std::string &id, const std::string &error = {});
+    std::vector<plugins::PluginInfo> list_;
+    std::map<std::string, plugins::PluginStatus> status_;
+    std::map<std::string, std::string> busy_, error_;
+    std::map<std::string, unsigned> asked_; // the newest question answers
+};
+
+} // namespace flo::ui

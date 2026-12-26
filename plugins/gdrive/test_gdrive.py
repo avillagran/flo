@@ -272,6 +272,18 @@ sys.exit(0)
         assert "--resync" in bisync_logs[0]
         assert "--resync" not in bisync_logs[1]
 
+        # 5b. Switched off: unmounted and no timers, the rules stay; on again: all back
+        rc, out, _ = run_plugin(["disable"], env)
+        assert rc == 0 and json.loads(out)["ok"] is True
+        assert not timer_file.exists()
+        rc, out, _ = run_plugin(["status"], env)
+        st = json.loads(out)
+        assert st["mounts"] == [] and len(st["items"]) == 2
+        rc, out, _ = run_plugin(["enable"], env)
+        assert rc == 0 and timer_file.exists()
+        rc, out, _ = run_plugin(["status", "--mounts-only"], env)
+        assert len(json.loads(out)["mounts"]) == 1
+
         # 6. Remove sync -> removes timer
         rc, out, _ = run_plugin(["action", "remove_sync"], env, {"sync_id": sync_id})
         assert rc == 0 and json.loads(out)["ok"] is True

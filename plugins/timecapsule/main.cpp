@@ -930,6 +930,19 @@ int cmd_disconnect(const std::string &payload) {
     return 0;
 }
 
+// Switched off in Flo: disconnects everything, or says what is in use.
+int cmd_disable() {
+    for (const auto &m : list_active_mounts()) {
+        std::string err;
+        if (!unmount_record(m, err)) {
+            std::printf("{\"ok\":false,\"error\":%s}\n", json_quote(err.empty() ? "Could not disconnect" : err).c_str());
+            return 1;
+        }
+    }
+    std::printf("{\"ok\":true}\n");
+    return 0;
+}
+
 int cmd_cleanup() {
     for (const auto &m : list_active_mounts()) {
         std::string err;
@@ -942,7 +955,7 @@ int cmd_cleanup() {
 
 int main(int argc, char **argv) {
     if (argc < 2) {
-        std::fprintf(stderr, "usage: flo-plugin-timecapsule status|action <id>|cleanup\n");
+        std::fprintf(stderr, "usage: flo-plugin-timecapsule status|action <id>|enable|disable|cleanup\n");
         return 2;
     }
     const std::string cmd = argv[1];
@@ -952,6 +965,10 @@ int main(int argc, char **argv) {
     }
     if (cmd == "cleanup")
         return cmd_cleanup();
+    if (cmd == "disable")
+        return cmd_disable();
+    if (cmd == "enable")
+        return 0; // nothing connects on its own
     if (cmd == "action" && argc >= 3) {
         const std::string act = argv[2];
         const std::string payload = read_stdin_all();

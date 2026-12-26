@@ -14,11 +14,11 @@
 #include "core/settings.h"
 #include "core/tree_size.h"
 #include "core/xdg.h"
-#include "ui/about_dialog.h"
 #include "ui/app.h"
 #include "ui/commands.h"
 #include "ui/connect_dialog.h"
-#include "ui/plugins_dialog.h"
+#include "ui/plugin_center.h"
+#include "ui/settings_sheet.h"
 #include "ui/plugin_session_dialog.h"
 #include "ui/location_dialog.h"
 #include "ui/details.h"
@@ -740,8 +740,6 @@ void MainWindow::update_banner_changed() {
 int MainWindow::opbar_height() const { return App::get().settings().operation_bar ? OperationBar::kHeight : 0; }
 
 void MainWindow::toggle_operation_bar() {
-    if (modal_open())
-        return;
     Settings &s = App::get().settings();
     s.operation_bar = !s.operation_bar;
     App::get().save_settings();
@@ -875,7 +873,7 @@ void MainWindow::update_header() {
     add({"panel-right", fo::tr("Inspector"), key(Cmd::Inspector), details_on_ || dual_, true, [this] { toggle_details(); }},
         50);
     add({"actions", fo::tr("Actions"), key(Cmd::Actions), false, true, [this] { actions_menu(); }}, 90);
-    add({"settings", fo::tr("Preferences"), key(Cmd::Settings), false, true, [this] { preferences_menu(); }}, 95);
+    add({"settings", fo::tr("Preferences"), key(Cmd::Settings), false, true, [this] { open_settings(); }}, 95);
     tools_->items(items);
     std::vector<fo::Breadcrumbs::Segment> segs;
     for (const auto &c : p->crumbs())
@@ -1005,19 +1003,6 @@ void MainWindow::connect_server() {
     if (field_mode_ != Field::None)
         end_field(false);
     ConnectDialog::open(this, [this](const std::string &uri) { active_pane()->go_typed(uri); });
-}
-
-void MainWindow::open_plugins(const std::string &select_id) {
-    if (field_mode_ != Field::None)
-        end_field(false);
-    PluginsDialog::open(
-        this, [this](const std::string &path) { active_pane()->navigate(path); }, select_id);
-}
-
-void MainWindow::open_about() {
-    if (field_mode_ != Field::None)
-        end_field(false);
-    AboutDialog::open(this);
 }
 
 // --- Files' Tab completion in the location field (path_edit.rs) -------------------
@@ -1172,11 +1157,10 @@ void MainWindow::run_omnibar(const std::string &text) {
                         cmds.push_back({it.label, it.shortcut, it.icon, it.action, it.enabled});
                 }
             };
-            std::vector<fo::MenuItem> actions = actions_items(), prefs = preferences_items();
+            std::vector<fo::MenuItem> actions = actions_items();
             remap_menu_keys(actions);
-            remap_menu_keys(prefs);
             add(actions, add);
-            add(prefs, add);
+            add_settings_commands(cmds);
             return cmds;
         };
         CommandPalette::open(this, fo::tr("Commands"), fo::tr("Search command or shortcut\xE2\x80\xA6"), build(), q,
@@ -1305,66 +1289,23 @@ std::vector<fo::MenuItem> MainWindow::actions_items() {
                                       [pane](const std::string &) { pane->reload(true); });
         }).with_icon(decl.icon));
     }
-    std::vector<MenuItem> history = {
-        MenuItem(fo::tr("Undo"), "Ctrl+Z", [P] { P()->undo(); }).with_icon("undo"),
-        MenuItem(fo::tr("Redo"), "Ctrl+Shift+Z", [P] { P()->redo(); }).with_icon("redo"),
-    };
-    return {
-        MenuItem(fo::tr("Create and organize"), "", nullptr, create).with_icon("folder-plus"),
-        MenuItem(fo::tr("Clipboard"), "", nullptr, clip).with_icon("paste"),
-        MenuItem(fo::tr("Selection"), "", nullptr, sel).with_icon("select"),
-        MenuItem(fo::tr("Search and open"), "", nullptr, find).with_icon("search"),
-        MenuItem(fo::tr("Space and sizes"), "", nullptr, sizes).with_icon("database"),
-        MenuItem(fo::tr("Tools"), "", nullptr, tools).with_icon("terminal"),
-        MenuItem(fo::tr("History and results"), "", nullptr, history).with_icon("history"),
-    };
-}
-
-std::vector<fo::MenuItem> MainWindow::preferences_items() {
-    using fo::MenuItem;
-    Settings &s = App::get().settings();
-    Pane *p = active_pane();
-    auto toggle = [this](bool Settings::*field) {
-        return [this, field] {
-            Settings &st = App::get().settings();
-            st.*field = !(st.*field);
-            App::get().save_settings();
-            if (field == &Settings::auto_sizes && st.auto_sizes)
-                active_pane()->measure_listed();
-            redraw();
-        };
-    };
-    std::vector<MenuItem> folder = {
-        MenuItem(fo::tr("Reload"), "Ctrl+R", [this] { active_pane()->reload(true); }).with_icon("refresh"),
-        MenuItem(fo::tr("Sort by\xE2\x80\xA6"), "Ctrl+Shift+S", [this] { active_pane()->sort_menu(); }).with_icon("sort"),
-        MenuItem(fo::tr("Save this folder's view"), "", [this] { active_pane()->save_folder_view(); })
+    // Files' Preferences > Folder, View and Window: what changes this folder
+    // or this window only. The settings themselves are in the panel.
+    std::vector<MenuItem> view = {
+        MenuItem(fo::tr("Change view"), "", [this] { change_view(); }).with_icon("groups"),
+        MenuItem(fo::tr("Sort by\xE2\x80\xA6"), "Ctrl+Shift+S", [P] { P()->sort_menu(); }).with_icon("sort"),
+        MenuItem(fo::tr("Dual pane"), "F9", [this] { toggle_dual(); }).with_icon("columns").check(dual_ != nullptr),
+        MenuItem::separator(),
+        MenuItem(fo::tr("Save this folder's view"), "", [P] { P()->save_folder_view(); })
             .with_icon("save")
             .disabled(p->in_recents()),
-        MenuItem(fo::tr("Forget this folder's view"), "", [this] { active_pane()->forget_folder_view(); })
+        MenuItem(fo::tr("Forget this folder's view"), "", [P] { P()->forget_folder_view(); })
             .with_icon("x")
             .disabled(!p->has_folder_view()),
-    };
-    std::vector<MenuItem> view = {
-        MenuItem(fo::tr("Show hidden files"), "Ctrl+H", [this] { active_pane()->toggle_hidden(); })
-            .with_icon("eye")
-            .check(p->show_hidden()),
-        MenuItem(fo::tr("Change view"), "", [this] { change_view(); }).with_icon("groups"),
-        MenuItem(fo::tr("Dual pane"), "F9", [this] { toggle_dual(); }).with_icon("columns").check(dual_ != nullptr),
-        MenuItem(fo::tr("Zoom in Grid"), "Ctrl++", [this] { active_pane()->zoom_step(1); }).with_icon("plus"),
-        MenuItem(fo::tr("Zoom out Grid"), "Ctrl+-", [this] { active_pane()->zoom_step(-1); }).with_icon("minus"),
-        MenuItem(fo::tr("Reset Grid zoom"), "Ctrl+0", [this] { active_pane()->zoom_step(0); }),
-        MenuItem(fo::tr("Inspector"), "Ctrl+Alt+I", [this] { toggle_details(); }).with_icon("info").check(details_on_),
-        MenuItem(fo::tr("Show thumbnails of pictures and videos"), "", toggle(&Settings::thumbnails))
-            .check(s.thumbnails),
-        MenuItem(fo::tr("Calculate sizes automatically"), "", toggle(&Settings::auto_sizes)).check(s.auto_sizes),
-        MenuItem(fo::tr("MC operation bar"), "Ctrl+Alt+B", [this] { toggle_operation_bar(); })
-            .with_icon("keyboard")
-            .check(s.operation_bar),
-        MenuItem(fo::tr("Keep the sidebar open"), "", [this] {
-            rail_->pinned(!rail_->pinned());
-            App::get().settings().rail_pinned = rail_->pinned();
-            App::get().save_settings();
-        }).check(rail_->pinned()),
+        MenuItem::separator(),
+        MenuItem(fo::tr("Zoom in Grid"), "Ctrl++", [P] { P()->zoom_step(1); }).with_icon("plus"),
+        MenuItem(fo::tr("Zoom out Grid"), "Ctrl+-", [P] { P()->zoom_step(-1); }).with_icon("minus"),
+        MenuItem(fo::tr("Reset Grid zoom"), "Ctrl+0", [P] { P()->zoom_step(0); }),
     };
     std::vector<MenuItem> window = {
         MenuItem(fo::tr("Window: Normal"), "", [this] {
@@ -1375,60 +1316,24 @@ std::vector<fo::MenuItem> MainWindow::preferences_items() {
             if (!fullscreen_active())
                 fullscreen();
         }).check(fullscreen_active()),
-        MenuItem(fo::tr("New window"), "", [this] {
-            App::get().open_window(active_pane()->in_recents() ? xdg::home() : active_pane()->folder(), {});
+        MenuItem(fo::tr("New window"), "", [P] {
+            App::get().open_window(P()->in_recents() ? xdg::home() : P()->folder(), {});
         }).with_icon("external-link"),
     };
-    // Files' "Bordes de la interfaz" and "Tema" (view.rs preferences).
-    auto look_set = [](std::string corners, int local) {
-        return [corners, local] {
-            Settings &st = App::get().settings();
-            if (!corners.empty())
-                st.corners = corners;
-            if (local >= 0)
-                st.local_theme = local == 1;
-            App::get().save_settings();
-            apply_look(st);
-        };
-    };
-    std::vector<MenuItem> look = {
-        MenuItem(fo::tr("Borders: Omarchy"), "", look_set("omarchy", -1)).check(s.corners == "omarchy"),
-        MenuItem(fo::tr("Borders: Square"), "", look_set("square", -1)).check(s.corners == "square"),
-        MenuItem(fo::tr("Borders: Rounded"), "", look_set("rounded", -1)).check(s.corners == "rounded"),
-        MenuItem::separator(),
-        MenuItem(fo::tr("Theme: System (live)"), "", look_set("", 0)).check(!s.local_theme),
-        MenuItem(fo::tr("Theme: Tokyo Night (local view)"), "", look_set("", 1)).check(s.local_theme),
-    };
-    std::vector<MenuItem> help = {
-        MenuItem(dual_ ? fo::tr("Save only this group") : fo::tr("Save session"), "",
-                 [this] { App::get().save_session(this); })
-            .with_icon("save"),
-        // Files: the two shortcut profiles, applied live to every window.
-        MenuItem(fo::tr("Shortcuts: Files"), "", [this] { set_shortcut_profile(ShortcutProfile::Files); })
-            .with_icon("keyboard")
-            .check(s.shortcuts == ShortcutProfile::Files),
-        MenuItem(fo::tr("Shortcuts: Nautilus"), "", [this] { set_shortcut_profile(ShortcutProfile::Nautilus); })
-            .with_icon("keyboard")
-            .check(s.shortcuts == ShortcutProfile::Nautilus),
-        MenuItem(fo::tr("Shortcut help"), "F1", [this] { show_help(); }).with_icon("help"),
-        MenuItem(fo::tr("Commands"), "Ctrl+Shift+P", [this] { commands(); }).with_icon("terminal"),
+    std::vector<MenuItem> history = {
+        MenuItem(fo::tr("Undo"), "Ctrl+Z", [P] { P()->undo(); }).with_icon("undo"),
+        MenuItem(fo::tr("Redo"), "Ctrl+Shift+Z", [P] { P()->redo(); }).with_icon("redo"),
     };
     return {
-        MenuItem(fo::tr("Folder"), "", nullptr, folder).with_icon("folder"),
+        MenuItem(fo::tr("Create and organize"), "", nullptr, create).with_icon("folder-plus"),
+        MenuItem(fo::tr("Clipboard"), "", nullptr, clip).with_icon("paste"),
+        MenuItem(fo::tr("Selection"), "", nullptr, sel).with_icon("select"),
+        MenuItem(fo::tr("Search and open"), "", nullptr, find).with_icon("search"),
         MenuItem(fo::tr("View"), "", nullptr, view).with_icon("eye"),
         MenuItem(fo::tr("Window"), "", nullptr, window).with_icon("monitor"),
-        MenuItem(fo::tr("Appearance"), "", nullptr, look).with_icon("tag"),
-        MenuItem(fo::tr("Session and help"), "", nullptr, help).with_icon("save"),
-#if !defined(__APPLE__)
-        MenuItem(fo::tr("Default applications"), "", nullptr, defaults_items()).with_icon("external-link"),
-#endif
-        MenuItem::separator(),
-        MenuItem(fo::tr("Plugins\xE2\x80\xA6"), "", [this] { open_plugins(); }).with_icon("server"),
-#if !defined(FLO_DISABLE_SELF_UPDATE)
-        MenuItem(fo::tr("Check for updates\xE2\x80\xA6"), "", [this] { App::get().check_for_updates(true, this); })
-            .with_icon("download"),
-#endif
-        MenuItem(fo::tr("About Flo"), "", [this] { open_about(); }).with_icon("info"),
+        MenuItem(fo::tr("Space and sizes"), "", nullptr, sizes).with_icon("database"),
+        MenuItem(fo::tr("Tools"), "", nullptr, tools).with_icon("terminal"),
+        MenuItem(fo::tr("History and results"), "", nullptr, history).with_icon("history"),
     };
 }
 
@@ -1601,311 +1506,9 @@ void MainWindow::picker_finish(const std::vector<std::string> &uris) {
     hide();
 }
 
-// --- Preferences > Default applications -------------------------------------------
-//
-// Flo as the desktop's file manager (inode/directory in mimeapps.list) and
-// file chooser (xdg-desktop-portal's FileChooser). Each shows its state;
-// each change is confirmed first, remembers what it replaced and can put
-// it back. Nothing here runs unless the user picks it.
-
-namespace {
-
-std::string file_manager_id() {
-    std::string id = default_apps::user_default(default_apps::mimeapps_path(), default_apps::kDirectoryMime);
-    return id.empty() ? default_app_id(default_apps::kDirectoryMime) : id;
-}
-
-std::string app_label(const std::string &id) {
-    if (id.empty())
-        return fo::tr("none");
-    std::string name = app_display_name(id);
-    return name.empty() ? id : name;
-}
-
-std::string backend_label(const std::string &backend) {
-    if (backend.empty())
-        return fo::tr("none");
-    if (backend == default_apps::kPortalName)
-        return "Flo";
-    if (backend == "gtk")
-        return "GTK";
-    if (backend == "gnome")
-        return "GNOME";
-    if (backend == "kde")
-        return "KDE";
-    std::string b = backend;
-    b[0] = char(std::toupper(static_cast<unsigned char>(b[0])));
-    return b;
-}
-
-std::string self_exe() { return executable_path(); }
-
-// What the shortcut runs: "flo" when that is on the PATH, else this binary.
-std::string flo_command() {
-    return xdg::find_program("flo").empty() ? self_exe() : std::string("flo");
-}
-
-std::string short_home(const std::string &file) {
-    const std::string home = xdg::home();
-    if (file.compare(0, home.size() + 1, home + "/") == 0)
-        return "~" + file.substr(home.size());
-    return file;
-}
-
-// Hyprland picks up the new bindings (it may already watch the file).
-void reload_hyprland() {
-    if (!std::getenv("HYPRLAND_INSTANCE_SIGNATURE"))
-        return;
-    const std::string hyprctl = xdg::find_program("hyprctl");
-    if (hyprctl.empty())
-        return;
-    RunOptions ro;
-    ro.timeout_ms = 3000;
-    run_process({hyprctl, "reload"}, ro);
-}
-
-} // namespace
-
-std::vector<fo::MenuItem> MainWindow::defaults_items() {
-    using fo::MenuItem;
-    const Settings &s = App::get().settings();
-    const std::string fm = file_manager_id();
-    const bool fm_flo = fm == default_apps::kFloDesktopId;
-    const auto prev_fm = default_apps::Previous::decode(s.previous_file_manager);
-    const auto desk = default_apps::current_desktops();
-    const std::string fc = default_apps::file_chooser_backend(desk);
-    const bool fc_flo = fc == default_apps::kPortalName;
-    const auto prev_fc = default_apps::Previous::decode(s.previous_file_chooser);
-    const bool omarchy = !default_apps::omarchy_bindings_path().empty();
-    const bool key_flo = omarchy && default_apps::omarchy_shortcut_is_flo();
-    std::vector<MenuItem> m;
-    m.push_back(MenuItem(fo::tr("Use Flo for everything"), "", [this] { use_flo_for_everything(); })
-                    .with_icon("layers")
-                    .check(fm_flo && fc_flo && (key_flo || !omarchy)));
-    m.push_back(MenuItem::separator());
-    m.push_back(MenuItem(fo::i18n::arg(fo::tr("Folders open with: %1"), app_label(fm))).disabled());
-    m.push_back(MenuItem(fo::tr("Use Flo as the default file manager"), "", [this] { use_flo_as_file_manager(); })
-                    .with_icon("folder")
-                    .check(fm_flo));
-    if (prev_fm.valid)
-        m.push_back(MenuItem(fo::i18n::arg(fo::tr("Restore the previous file manager (%1)"),
-                                           app_label(prev_fm.had ? prev_fm.value : std::string())),
-                             "", [this] { restore_file_manager(); })
-                        .with_icon("undo"));
-    m.push_back(MenuItem::separator());
-    m.push_back(MenuItem(fo::i18n::arg(fo::tr("File chooser: %1"), backend_label(fc))).disabled());
-    m.push_back(MenuItem(fo::tr("Use Flo as the file chooser"), "", [this] { use_flo_as_file_chooser(); })
-                    .with_icon("folder-open")
-                    .check(fc_flo));
-    if (prev_fc.valid)
-        m.push_back(MenuItem(fo::i18n::arg(fo::tr("Restore the previous file chooser (%1)"),
-                                           backend_label(prev_fc.had ? prev_fc.value : std::string())),
-                             "", [this] { restore_file_chooser(); })
-                        .with_icon("undo"));
-    if (omarchy) {
-        m.push_back(MenuItem::separator());
-        m.push_back(MenuItem(fo::tr("Open Flo with Super+Shift+F"), "", [this] { toggle_omarchy_shortcut(); })
-                        .with_icon("keyboard")
-                        .check(key_flo));
-    }
-    return m;
-}
-
-void MainWindow::use_flo_for_everything() {
-    fo::Dialog::confirm(
-        this, fo::tr("Use Flo for everything"),
-        fo::tr("Flo will open folders, pick files for apps and open with Super+Shift+F. Each part can be "
-               "restored from here. Restart xdg-desktop-portal or log in again for apps to pick files with Flo."),
-        fo::tr("Use Flo"), [this](bool ok) {
-            if (!ok)
-                return;
-            Settings &s = App::get().settings();
-            std::string err;
-            if (file_manager_id() != default_apps::kFloDesktopId) {
-                default_apps::Previous prev;
-                err = default_apps::set_default(default_apps::mimeapps_path(), default_apps::kDirectoryMime,
-                                                default_apps::kFloDesktopId, &prev);
-                if (err.empty())
-                    s.previous_file_manager = prev.encode();
-            }
-            const auto desk = default_apps::current_desktops();
-            if (err.empty() && default_apps::file_chooser_backend(desk) != default_apps::kPortalName) {
-                err = default_apps::install_portal_backend(self_exe());
-                default_apps::Previous prev;
-                if (err.empty())
-                    err = default_apps::set_file_chooser(desk, default_apps::kPortalName, &prev);
-                if (err.empty())
-                    s.previous_file_chooser = prev.encode();
-            }
-            if (err.empty() && !default_apps::omarchy_bindings_path().empty() &&
-                !default_apps::omarchy_shortcut_is_flo()) {
-                err = default_apps::set_omarchy_shortcut(flo_command());
-                if (err.empty())
-                    reload_hyprland();
-            }
-            App::get().save_settings();
-            if (!err.empty()) {
-                fo::Toast::show(this, fo::tr(err.c_str()), 4, fo::Toast::Error);
-                return;
-            }
-            fo::Toast::show(this, fo::tr("Flo is used for everything now \xC2\xB7 restart xdg-desktop-portal to apply"), 4);
-        });
-}
-
-void MainWindow::toggle_omarchy_shortcut() {
-    const std::string file = default_apps::omarchy_bindings_path();
-    if (file.empty())
-        return;
-    if (default_apps::omarchy_shortcut_is_flo()) {
-        fo::Dialog::confirm(
-            this, fo::tr("Open Flo with Super+Shift+F"),
-            fo::i18n::arg(fo::tr("Super+Shift+F will open the previous file manager again: the block Flo added "
-                                 "to %1 is removed."),
-                          short_home(file)),
-            fo::tr("Restore"), [this](bool ok) {
-                if (!ok)
-                    return;
-                std::string err = default_apps::remove_omarchy_shortcut();
-                if (!err.empty()) {
-                    fo::Toast::show(this, fo::tr(err.c_str()), 4, fo::Toast::Error);
-                    return;
-                }
-                reload_hyprland();
-                fo::Toast::show(this, fo::tr("Super+Shift+F opens the previous file manager again"), 3);
-            });
-        return;
-    }
-    fo::Dialog::confirm(
-        this, fo::tr("Open Flo with Super+Shift+F"),
-        fo::i18n::arg(fo::tr("Flo will add a marked block for Super+Shift+F at the end of %1; the rest stays. "
-                             "Unchecking removes it and the previous shortcut comes back."),
-                      short_home(file)),
-        fo::tr("Use Flo"), [this](bool ok) {
-            if (!ok)
-                return;
-            std::string err = default_apps::set_omarchy_shortcut(flo_command());
-            if (!err.empty()) {
-                fo::Toast::show(this, fo::tr(err.c_str()), 4, fo::Toast::Error);
-                return;
-            }
-            reload_hyprland();
-            fo::Toast::show(this, fo::tr("Super+Shift+F opens Flo now"), 3);
-        });
-}
-
-void MainWindow::use_flo_as_file_manager() {
-    const std::string fm = file_manager_id();
-    if (fm == default_apps::kFloDesktopId) {
-        fo::Toast::show(this, fo::tr("Flo already opens folders"), 2.5);
-        return;
-    }
-    const std::string msg = fo::i18n::arg(
-        fo::tr("Folders open with %1 now. Flo will open them instead: only the inode/directory entry of "
-               "~/.config/mimeapps.list changes. You can restore %1 from Preferences \xE2\x86\x92 Default applications."),
-        app_label(fm));
-    fo::Dialog::confirm(this, fo::tr("Use Flo as the default file manager"), msg, fo::tr("Use Flo"), [this](bool ok) {
-        if (!ok)
-            return;
-        default_apps::Previous prev;
-        std::string err = default_apps::set_default(default_apps::mimeapps_path(), default_apps::kDirectoryMime,
-                                                    default_apps::kFloDesktopId, &prev);
-        if (!err.empty()) {
-            fo::Toast::show(this, fo::tr(err.c_str()), 4, fo::Toast::Error);
-            return;
-        }
-        App::get().settings().previous_file_manager = prev.encode();
-        App::get().save_settings();
-        fo::Toast::show(this, fo::tr("Flo is now the default file manager"), 3);
-    });
-}
-
-void MainWindow::restore_file_manager() {
-    const auto prev = default_apps::Previous::decode(App::get().settings().previous_file_manager);
-    if (!prev.valid)
-        return;
-    const std::string name = app_label(prev.had ? prev.value : std::string());
-    fo::Dialog::confirm(this, fo::tr("Restore the previous file manager"),
-                        fo::i18n::arg(fo::tr("Folders will open with %1 again, as before Flo was chosen."), name),
-                        fo::tr("Restore"), [this, prev](bool ok) {
-                            if (!ok)
-                                return;
-                            std::string err = default_apps::restore_default(default_apps::mimeapps_path(),
-                                                                            default_apps::kDirectoryMime, prev);
-                            if (!err.empty()) {
-                                fo::Toast::show(this, fo::tr(err.c_str()), 4, fo::Toast::Error);
-                                return;
-                            }
-                            App::get().settings().previous_file_manager.clear();
-                            App::get().save_settings();
-                            fo::Toast::show(this, fo::tr("The previous file manager is back"), 3);
-                        });
-}
-
-void MainWindow::use_flo_as_file_chooser() {
-    const auto desk = default_apps::current_desktops();
-    const std::string fc = default_apps::file_chooser_backend(desk);
-    if (fc == default_apps::kPortalName) {
-        fo::Toast::show(this, fo::tr("Flo is already the file chooser"), 2.5);
-        return;
-    }
-    std::string file = default_apps::portal_config_path(desk);
-    const std::string home = xdg::home();
-    if (file.compare(0, home.size() + 1, home + "/") == 0)
-        file = "~" + file.substr(home.size());
-    const std::string msg = fo::i18n::arg(
-        fo::i18n::arg(fo::tr("Apps that ask the desktop portal for files use %1 now. Flo will be registered as a "
-                             "portal backend for your user and named as the file chooser in %2; the other lines "
-                             "stay. Restart xdg-desktop-portal (systemctl --user restart xdg-desktop-portal) or log "
-                             "in again for apps to use it. You can restore %1 from here."),
-                      backend_label(fc)),
-        file);
-    fo::Dialog::confirm(this, fo::tr("Use Flo as the file chooser"), msg, fo::tr("Use Flo"), [this, desk](bool ok) {
-        if (!ok)
-            return;
-        std::string err = default_apps::install_portal_backend(self_exe());
-        default_apps::Previous prev;
-        if (err.empty())
-            err = default_apps::set_file_chooser(desk, default_apps::kPortalName, &prev);
-        if (!err.empty()) {
-            fo::Toast::show(this, fo::tr(err.c_str()), 4, fo::Toast::Error);
-            return;
-        }
-        App::get().settings().previous_file_chooser = prev.encode();
-        App::get().save_settings();
-        fo::Toast::show(this, fo::tr("Flo is the file chooser now \xC2\xB7 restart xdg-desktop-portal to apply"), 4);
-    });
-}
-
-void MainWindow::restore_file_chooser() {
-    const auto prev = default_apps::Previous::decode(App::get().settings().previous_file_chooser);
-    if (!prev.valid)
-        return;
-    const std::string name = backend_label(prev.had ? prev.value : std::string());
-    fo::Dialog::confirm(
-        this, fo::tr("Restore the previous file chooser"),
-        fo::i18n::arg(fo::tr("Apps will pick files with %1 again after xdg-desktop-portal restarts."), name),
-        fo::tr("Restore"), [this, prev](bool ok) {
-            if (!ok)
-                return;
-            std::string err = default_apps::restore_file_chooser(default_apps::current_desktops(), prev);
-            if (!err.empty()) {
-                fo::Toast::show(this, fo::tr(err.c_str()), 4, fo::Toast::Error);
-                return;
-            }
-            App::get().settings().previous_file_chooser.clear();
-            App::get().save_settings();
-            fo::Toast::show(this, fo::tr("The previous file chooser is back \xC2\xB7 restart xdg-desktop-portal to apply"), 4);
-        });
-}
-
 void MainWindow::actions_menu() {
     int n = int(tools_->items().size());
     open_menu_under(n - 2, actions_items());
-}
-
-void MainWindow::preferences_menu() {
-    int n = int(tools_->items().size());
-    open_menu_under(n - 1, preferences_items());
 }
 
 void MainWindow::commands() { run_omnibar(">"); }
@@ -2279,18 +1882,22 @@ void MainWindow::disconnect_share(const std::string &path) {
     });
 }
 
+void MainWindow::leave_folder(const std::string &root) {
+    for (MainWindow *w : App::get().windows()) {
+        for (Pane *p : w->tabs_)
+            if (path_inside(p->folder(), root))
+                p->go_home();
+        if (w->dual_ && path_inside(w->dual_->folder(), root))
+            w->dual_->go_home();
+    }
+}
+
 void MainWindow::disconnect_plugin_mount(const plugins::PluginMount &m) {
     App &app = App::get();
     plugins::PluginInfo info;
     if (!plugins::find_plugin(m.plugin_id, info) || !info.installed)
         return;
-    for (MainWindow *w : app.windows()) {
-        for (Pane *p : w->tabs_)
-            if (path_inside(p->folder(), m.path))
-                p->go_home();
-        if (w->dual_ && path_inside(w->dual_->folder(), m.path))
-            w->dual_->go_home();
-    }
+    leave_folder(m.path);
     app.network_job(+1);
     auto res = std::make_shared<plugins::ActionResult>();
     const std::string label = m.label;
@@ -2694,7 +2301,7 @@ void MainWindow::build_shortcuts() {
     bind(Cmd::ContextMenu, [P] { P()->menu_from_keyboard(); });
     bind(Cmd::Inspector, [this] { toggle_details(); });
     bind(Cmd::Actions, [this] { actions_menu(); });
-    bind(Cmd::Settings, [this] { preferences_menu(); });
+    bind(Cmd::Settings, [this] { open_settings(); });
     // Files: F5 recalculates in the Space view, copies everywhere else.
     bind(Cmd::CopyFiles, [P, this] {
         if (P()->view() == Pane::View::Space && !split())

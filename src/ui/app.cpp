@@ -10,6 +10,8 @@
 #include "ui/main_window.h"
 #include "ui/pane.h"
 #include "ui/picker.h"
+#include "ui/plugin_center.h"
+#include "ui/settings_sheet.h"
 #include "ui/strings.h"
 #include "ui/text_previews.h"
 #include "ui/thumbs.h"
@@ -195,7 +197,47 @@ void App::shortcuts_changed() {
         w->shortcuts_changed();
 }
 
-void App::save_settings() { settings_.save(); }
+void App::save_settings() {
+    settings_.save();
+    SettingsSheet::refresh_open();
+}
+
+PluginCenter &App::plugins() {
+    if (!plugins_)
+        plugins_ = std::make_unique<PluginCenter>();
+    return *plugins_;
+}
+
+void App::set_plugin_on(const std::string &id, bool on) {
+    settings_.set_plugin_on(id, on);
+    plugins::set_switched_off(settings_.plugins_off);
+    save_settings();
+    refresh_plugin_mounts();
+    refresh_integrations();
+}
+
+// The tailnet's machines and Dropbox's state, for the ones switched on.
+void App::refresh_integrations() {
+    if (!settings_.plugin_on("tailscale")) {
+        if (!places_.peers.empty()) {
+            places_.peers.clear();
+            places_changed();
+        }
+    } else {
+        network_->refresh_tailnet([this](std::vector<TailnetPeer> peers) {
+            if (!settings_.plugin_on("tailscale"))
+                return; // switched off while it was asked
+            bool same = peers.size() == places_.peers.size() &&
+                        std::equal(peers.begin(), peers.end(), places_.peers.begin(),
+                                   [](const TailnetPeer &a, const TailnetPeer &b) { return a.host == b.host; });
+            places_.peers = std::move(peers);
+            if (!same)
+                places_changed();
+        });
+    }
+    if (settings_.plugin_on("dropbox"))
+        network_->refresh_dropbox([this](std::string status) { places_.dropbox = std::move(status); });
+}
 
 void App::trim_soon() {
     static auto trim = [](void *) { platform::trim_heap(); };
@@ -244,15 +286,7 @@ void App::network_tick(void *data) {
         app->polling_ = false;
         return;
     }
-    app->network_->refresh_tailnet([app](std::vector<TailnetPeer> peers) {
-        bool same = peers.size() == app->places_.peers.size() &&
-                    std::equal(peers.begin(), peers.end(), app->places_.peers.begin(),
-                               [](const TailnetPeer &a, const TailnetPeer &b) { return a.host == b.host; });
-        app->places_.peers = std::move(peers);
-        if (!same)
-            app->places_changed();
-    });
-    app->network_->refresh_dropbox([app](std::string status) { app->places_.dropbox = std::move(status); });
+    app->refresh_integrations();
     app->refresh_shares();
     app->refresh_plugin_mounts();
     if (app->network_ticks_++ % 4 == 0) // when a window opens, then every minute
@@ -462,6 +496,7 @@ void App::save_session(MainWindow *w, bool quiet) {
 void App::init_services() {
     tune_malloc();
     settings_ = Settings::load();
+    plugins::set_switched_off(settings_.plugins_off);
     register_catalogs();
     fo::InitOptions opts;
     opts.app_class = "flo";
@@ -541,6 +576,7 @@ int App::run_portal() {
     fo::i18n::on_change([this] {
         for (MainWindow *w : windows_)
             w->language_changed();
+        SettingsSheet::refresh_open();
     });
     const double idle_limit = std::getenv("FLO_PORTAL_IDLE") ? std::atof(std::getenv("FLO_PORTAL_IDLE")) : 60.0;
     auto last_busy = std::chrono::steady_clock::now();
@@ -574,13 +610,14 @@ int App::run(const std::string &folder, const std::string &select, bool restore)
         // this window keeps it saved when it closes.
         first->session_owner(true);
         Session s;
-        if (Session::load(s))
+        if (settings_.restore_session && Session::load(s))
             first->restore_session(s);
     }
     // Omarchy's language picked live: every window relabels (Folio does too).
     fo::i18n::on_change([this] {
         for (MainWindow *w : windows_)
             w->language_changed();
+        SettingsSheet::refresh_open();
     });
 
     // Drives: GIO's volume monitor, started once the window is up.
@@ -611,7 +648,8 @@ int App::run(const std::string &folder, const std::string &select, bool restore)
         const bool has_update_hook = !xdg::test_hook("FLO_UPDATE_TEST_TAG").empty();
         if (!std::getenv("FLO_NO_UPDATE_CHECK") && (!std::getenv("FLO_TEST_RUN") || has_update_hook)) {
             Fl::add_timeout(has_update_hook ? 0.2 : 3.5, [](void *d) {
-                static_cast<App *>(d)->check_for_updates(false);
+                if (static_cast<App *>(d)->settings_.auto_updates)
+                    static_cast<App *>(d)->check_for_updates(false);
             }, this);
         }
     }

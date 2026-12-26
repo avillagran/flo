@@ -19,6 +19,7 @@
 #include "core/thumbnail_service.h"
 #include "core/updater.h"
 #include "core/watcher.h"
+#include "ui/plugin_center.h"
 #include "ui/update_bar.h"
 
 #include <functional>
@@ -130,6 +131,11 @@ public:
     void network_job(int delta);
     bool network_busy() const { return network_jobs_ > 0; }
     void save_settings();
+    // The settings panel's plugins (made at the first use).
+    PluginCenter &plugins();
+    // Switches a plugin or a built-in integration (localsend, tailscale,
+    // dropbox) and brings the sidebar and the Share menu in line.
+    void set_plugin_on(const std::string &id, bool on);
     // The shortcut profile changed: every window rebinds its keys.
     void shortcuts_changed();
     // Gives freed memory back to the system once a burst of work (a folder
@@ -159,6 +165,7 @@ private:
     void places_changed();
     void start_network_poll();
     static void network_tick(void *);
+    void refresh_integrations();
     // Restarts gvfsd-fuse once it has grown (core/gvfs_fuse.h).
     void check_gvfs_fuse();
     std::unique_ptr<EventQueue> queue_;
@@ -172,6 +179,7 @@ private:
     std::unique_ptr<DBusService> dbus_;
     std::unique_ptr<PortalService> portal_;
     std::unique_ptr<ServerScan> server_scan_;
+    std::unique_ptr<PluginCenter> plugins_;
     std::vector<FoundServer> found_servers_;
     void init_services();
     Settings settings_;

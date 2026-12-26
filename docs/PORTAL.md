@@ -60,7 +60,8 @@ Two files register it:
   start `flo --portal`.
 
 The package installs them under `/usr/share/xdg-desktop-portal/portals/` and
-`/usr/share/dbus-1/services/`. Without the package, Preferences → Default
+`/usr/share/dbus-1/services/`. Without the package, Preferences →
+System → Default
 applications → "Use Flo as the file chooser" writes user-level copies under
 `$XDG_DATA_HOME` (`~/.local/share/xdg-desktop-portal/portals/flo.portal` and
 `~/.local/share/dbus-1/services/…service`, `Exec=` pointing at the running
@@ -90,7 +91,7 @@ has `~/.config/xdg-desktop-portal/hyprland-portals.conf`
 (`default=hyprland;gtk`, the Secret portal on gnome-keyring), so that is the
 file to edit.
 
-"Use Flo as the file chooser" (Preferences → Default applications) does
+"Use Flo as the file chooser" (Preferences → System) does
 exactly this, after a confirmation: registers the backend for the user when
 it is not installed system-wide, and adds
 

@@ -6,6 +6,7 @@
 #include "core/uri.h"
 #include "core/xdg.h"
 
+#include "fltk-omarchy/anim.h"
 #include "fltk-omarchy/i18n.h"
 #include "fltk-omarchy/icons.h"
 
@@ -103,6 +104,7 @@ void apply_look(const Settings &s) {
     // Hyprland's decoration:rounding.
     const int radius = s.corners == "square" ? 0 : s.corners == "rounded" ? 8 : -1;
     fo::theme_overrides(radius, s.local_theme);
+    fo::anim::set_enabled(s.animations);
 }
 
 std::string place_icon(const std::string &icon) {

@@ -139,8 +139,8 @@ next and what is left out of this phase.
   status bar with live PSS, type-to-filter (`*.pdf`, `ext:md`, `type:dir`,
   `!draft`), the omnibar (Ctrl+L: a path, `>command` or `:place`), the
   commands palette (Ctrl+Shift+P), recursive search (Ctrl+Shift+F), the dual
-  pane (F9, F5/F6 to the other pane), Actions (F10) and Preferences
-  (Ctrl+,) menus, the context menu, Insert / Ctrl+I / Ctrl+Shift+A
+  pane (F9, F5/F6 to the other pane), the Actions menu (F10), the
+  Preferences panel (Ctrl+,), the context menu, Insert / Ctrl+I / Ctrl+Shift+A
   selection tools, F2 rename, F7 new folder, Ctrl+N new file, drag and
   drop (files dragged out reach other apps as `text/uri-list`), the SFTP password prompt, file operations with progress, conflict
   prompts and undo, and F1 for every shortcut. The live Omarchy theme and
@@ -149,10 +149,14 @@ next and what is left out of this phase.
   and Arcade icon sets and writes them to `~/.config/omarchy/icons` at
   start (a template without its `flo-icon` line is yours and stays).
 - **Narrow windows**: the header's buttons fold by priority into one
-  button that drops the rest down as a column (hover, click or Preferences
+  button that drops the rest down as a column (hover, click or Actions
   → View → Change view), the path chips always show the current folder,
   and the status bar gives way by priority without overlapping
   ([screenshots](docs/screenshots/narrow/)).
+- **Preferences** (Ctrl+,): one panel with its pages on the left (View,
+  Appearance, Shortcuts, Plugins, System, About), a search over every
+  setting and switches that apply at once; the commands palette runs the
+  same settings. See [docs/SETTINGS.md](docs/SETTINGS.md).
 - **Connect to server** ("Connect…" in the rail): servers found on the
   network (GVfs, Avahi, smbclient, whichever are installed; no root),
   recent servers and an address field, mounted through GVfs.
@@ -160,10 +164,10 @@ next and what is left out of this phase.
   page in the thumbnail slot (List, Grid, inspector).
 - **File chooser for other programs**: `flo --portal` is an
   xdg-desktop-portal FileChooser backend (Open, Save, Save several), set up
-  at user level from Preferences → Default applications. A folder typed in
+  at user level from Preferences → System. A folder typed in
   the path that isn't there is offered to be created, and saved into; see
   [docs/PORTAL.md](docs/PORTAL.md).
-- **Default applications** (Preferences): use Flo as the default file
+- **Default applications** (Preferences → System): use Flo as the default file
   manager and as the file chooser, each confirmed and reversible.
 - **Preview** (Space) runs as its own process, `flo preview PATH`, so
   decoding a large picture never grows the main window.
@@ -305,15 +309,15 @@ GitHub build provenance when `gh` is logged in) and installs into
 Runtime libraries: GLib, cairo, pango, fontconfig, libdecor, Wayland,
 libxkbcommon, X11 (`Xinerama`, `Xcursor`, `Xfixes`), libpng, libjpeg-turbo
 and zlib; `bsdtar` for compress and extract. Then Preferences →
-Default applications → "Use Flo for everything" makes it the file manager,
+System → "Use Flo for everything" makes it the file manager,
 the file chooser and, on Omarchy, what Super+Shift+F opens.
 
 ### Uninstalling
 
 Before uninstalling Flo, revert any opt-in desktop defaults from
-**Preferences → Default applications** (*Restore the previous file manager*,
-*Restore the previous file chooser*, and uncheck *Open Flo with
-Super+Shift+F*).
+**Preferences → System** by switching off *Use Flo as the default file
+manager*, *Use Flo as the file chooser* and *Open Flo with Super+Shift+F*;
+each puts back what it replaced.
 
 - **Package install:** remove the package with `pacman -R flo`.
 - **Script install (`install.sh`):** remove `~/.local/bin/flo`,
@@ -333,7 +337,7 @@ Super+Shift+F*).
 
 ## Plugins
 
-Optional integrations live outside the `flo` binary and are downloaded on demand from GitHub Releases (with SHA-256 verification) via **Preferences → Plugins…** or the CLI:
+Optional integrations live outside the `flo` binary and are downloaded on demand from GitHub Releases (with SHA-256 verification) by turning them on in **Preferences → Plugins**, or with the CLI. Turning one off disconnects it and stops its timers but keeps it installed and set up:
 
 ```sh
 flo plugin list

@@ -53,6 +53,15 @@ struct Settings {
     // local view), [view] corners and theme.
     std::string corners = "omarchy";
     bool local_theme = false;
+    // -1 follows Hyprland's animations, 0 off, 1 on ([view] animations).
+    int animations = -1;
+    bool restore_session = true; // started without a folder, the last session comes back
+    bool auto_updates = true;    // look for new releases every few hours
+    // Plugins and built-in integrations switched off ([plugins] off, space
+    // separated ids). What is installed and not here is on.
+    std::vector<std::string> plugins_off;
+    bool plugin_on(const std::string &id) const;
+    void set_plugin_on(const std::string &id, bool on);
     // Files' rail_order: the places and devices dragged to a new place in
     // the rail ([rail] order, keys from core/rail_order.h).
     std::vector<std::string> rail_order;

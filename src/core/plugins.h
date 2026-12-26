@@ -8,6 +8,8 @@
 //   <entry> status              -> {"summary", "dependency_missing", "mounts", "items", "actions"}
 //   <entry> action <action_id>  -> {"ok", "message", "error", "open_path"}
 //   <entry> session <sess_id>   -> NDJSON events over stdout; commands/EOF on stdin
+//   <entry> disable             -> {"ok", "error"}: switched off; disconnect and stop timers, keep the setup
+//   <entry> enable              -> switched on again; bring them back
 //   <entry> cleanup             -> best-effort unmount / timer cleanup before removal
 #pragma once
 
@@ -91,6 +93,7 @@ struct PluginInfo {
     std::string install_dir;
     std::string entry_path;
     bool installed = false;
+    bool enabled = true; // not in switched_off()
     bool official = false;
     bool arch_specific = true;
     bool has_mounts = true;
@@ -117,6 +120,18 @@ std::string host_arch();
 
 // Validates a plugin id ([a-z0-9][a-z0-9_-]*, <= 64 chars).
 bool valid_plugin_id(const std::string &id);
+
+// The plugins switched off in the settings: installed, but nothing of theirs
+// shows or runs. Set by the app when it starts and on every change; any
+// thread may ask.
+void set_switched_off(std::vector<std::string> ids);
+bool switched_off(const std::string &id);
+
+// Tells a plugin it was switched on or off (`<entry> enable|disable`): off
+// disconnects its mounts and stops its timers, on brings them back. Plugins
+// that don't know "disable" get `cleanup`. False, with why, when the plugin
+// can't stop now (files in use or still uploading); it then stays on.
+bool switch_plugin(const PluginInfo &plugin, bool on, std::string &error);
 
 // Fast check: true if at least one plugin manifest exists on disk.
 bool has_installed_plugins();

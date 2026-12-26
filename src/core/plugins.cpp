@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
+#include <mutex>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -316,6 +317,51 @@ bool valid_plugin_id(const std::string &id) {
     return true;
 }
 
+namespace {
+std::mutex off_mutex;
+std::vector<std::string> off_ids;
+} // namespace
+
+void set_switched_off(std::vector<std::string> ids) {
+    std::lock_guard<std::mutex> lock(off_mutex);
+    off_ids = std::move(ids);
+}
+
+bool switched_off(const std::string &id) {
+    std::lock_guard<std::mutex> lock(off_mutex);
+    return std::find(off_ids.begin(), off_ids.end(), id) != off_ids.end();
+}
+
+bool switch_plugin(const PluginInfo &plugin, bool on, std::string &error) {
+    error.clear();
+    if (!plugin.installed || ::access(plugin.entry_path.c_str(), X_OK) != 0)
+        return true;
+    RunOptions opt;
+    opt.timeout_ms = 30000;
+    opt.cwd = plugin.install_dir;
+    opt.keep_group = true;
+    const ProcessResult r = run_process({plugin.entry_path, on ? "enable" : "disable"}, opt);
+    if (on)
+        return true;
+    // {"ok":true} or {"ok":false,"error":...}; anything else is a plugin
+    // that doesn't know the command.
+    json::Value root;
+    if (json::parse(r.out, root) && root.is_object()) {
+        if (!root["error"].str().empty()) {
+            error = root["error"].str();
+            return false;
+        }
+        if (r.ok() && root["ok"].truthy())
+            return true;
+    }
+    if (r.timed_out) {
+        error = "Plugin action timed out";
+        return false;
+    }
+    run_process({plugin.entry_path, "cleanup"}, opt);
+    return true;
+}
+
 bool has_installed_plugins() {
     const std::string base = plugins_dir();
     DIR *d = ::opendir(base.c_str());
@@ -382,6 +428,8 @@ std::vector<PluginInfo> list_plugins() {
             out.push_back(std::move(inst));
     }
     ::closedir(d);
+    for (auto &p : out)
+        p.enabled = !switched_off(p.id);
     return out;
 }
 
@@ -672,7 +720,7 @@ std::vector<InstalledSession> installed_sessions() {
     if (!has_installed_plugins())
         return out;
     for (const auto &p : list_plugins()) {
-        if (!p.installed)
+        if (!p.installed || !p.enabled)
             continue;
         for (const auto &s : p.sessions) {
             if (s.protocol != 1)
@@ -688,7 +736,7 @@ std::vector<PluginMount> query_all_mounts() {
     if (!has_installed_plugins())
         return out;
     for (const auto &p : list_plugins()) {
-        if (!p.installed || !p.has_mounts)
+        if (!p.installed || !p.enabled || !p.has_mounts)
             continue;
         PluginStatus st = query_status(p, 3000, true);
         for (auto &m : st.mounts)

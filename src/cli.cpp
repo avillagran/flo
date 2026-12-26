@@ -7,6 +7,7 @@
 #include "core/json.h"
 #include "core/lister.h"
 #include "core/plugins.h"
+#include "core/settings.h"
 #include "core/thumbnail_service.h"
 #include "core/trash.h"
 #include "core/uri.h"
@@ -285,6 +286,7 @@ int cmd_restore(const Args &a) {
 int cmd_plugin(const Args &a) {
     const std::string sub = a.paths.empty() ? std::string("list") : a.paths[0];
     if (sub == "list") {
+        plugins::set_switched_off(Settings::load().plugins_off);
         const auto list = plugins::list_plugins();
         if (a.json) {
             std::string out = "[";
@@ -295,6 +297,7 @@ int cmd_plugin(const Args &a) {
                 out += "{\"id\":" + json::quote(pl.id) + ",\"name\":" + json::quote(pl.name) +
                        ",\"description\":" + json::quote(pl.description) +
                        ",\"installed\":" + (pl.installed ? "true" : "false") +
+                       ",\"enabled\":" + (pl.installed && pl.enabled ? "true" : "false") +
                        ",\"official\":" + (pl.official ? "true" : "false") +
                        ",\"version\":" + json::quote(pl.version) + "}";
             }
@@ -305,7 +308,7 @@ int cmd_plugin(const Args &a) {
                 std::printf("%-14s %-12s %s\n", pl.id.c_str(),
                             pl.installed ? (pl.version.empty() ? "installed" : ("v" + pl.version).c_str())
                                          : "available",
-                            pl.name.c_str());
+                            (pl.name + (pl.installed && !pl.enabled ? " (off)" : "")).c_str());
             }
         }
         return 0;

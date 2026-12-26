@@ -100,6 +100,29 @@ TEST(plugins_catalog_install_status_action_remove) {
     CHECK(ar.message.find("topsecret") != std::string::npos);
     CHECK_EQ(ar.open_path, std::string("/tmp/demo-mnt"));
 
+    // Switched off: installed, listed, and nothing of it is asked or shown.
+    plugins::set_switched_off({"demo"});
+    CHECK(plugins::query_all_mounts().empty());
+    CHECK(plugins::find_plugin("demo", info));
+    CHECK(info.installed);
+    CHECK(!info.enabled);
+    plugins::set_switched_off({});
+    CHECK_EQ(plugins::query_all_mounts().size(), std::size_t(1));
+
+    // A plugin that doesn't know "disable" cleans up instead; one that says
+    // why it can't stop stays on.
+    CHECK(!exists_nofollow(marker));
+    CHECK(plugins::switch_plugin(info, false, err));
+    CHECK(exists_nofollow(marker));
+    plugins::PluginInfo busy = info;
+    busy.entry_path = path_join(sandbox, "busy.sh");
+    write_file(busy.entry_path, "#!/bin/sh\n[ \"$1\" = disable ] && { echo '{\"ok\":false,\"error\":\"in use\"}'; exit 1; }\n"
+                                "exit 0\n");
+    ::chmod(busy.entry_path.c_str(), 0755);
+    CHECK(!plugins::switch_plugin(busy, false, err));
+    CHECK_EQ(err, std::string("in use"));
+    CHECK(plugins::switch_plugin(busy, true, err));
+
     CHECK(plugins::remove_plugin("demo", err));
     CHECK(!plugins::has_installed_plugins());
     CHECK(exists_nofollow(marker));
@@ -108,6 +131,32 @@ TEST(plugins_catalog_install_status_action_remove) {
         ::setenv("XDG_DATA_HOME", old_xdg.c_str(), 1);
     else
         ::unsetenv("XDG_DATA_HOME");
+}
+
+TEST(plugin_switches_round_trip) {
+    Settings s;
+    CHECK(s.plugin_on("gdrive"));
+    s.set_plugin_on("gdrive", false);
+    s.set_plugin_on("gdrive", false);
+    s.set_plugin_on("localsend", false);
+    s.set_plugin_on("two words", false); // not an id: ignored
+    s.animations = 0;
+    s.restore_session = false;
+    s.auto_updates = false;
+    const std::string file = path_join(private_dir("switches"), "flo.conf");
+    CHECK(s.save(file));
+    Settings back = Settings::load(file);
+    CHECK_EQ(back.plugins_off.size(), std::size_t(2));
+    CHECK(!back.plugin_on("gdrive"));
+    CHECK(!back.plugin_on("localsend"));
+    CHECK(back.plugin_on("tailscale"));
+    CHECK_EQ(back.animations, 0);
+    CHECK(!back.restore_session);
+    CHECK(!back.auto_updates);
+    back.set_plugin_on("gdrive", true);
+    back.set_plugin_on("localsend", true);
+    CHECK(back.save(file));
+    CHECK(Settings::load(file).plugins_off.empty());
 }
 
 TEST(plugin_mount_look_and_name_round_trip) {

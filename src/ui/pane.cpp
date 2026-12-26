@@ -1586,11 +1586,12 @@ std::vector<fo::MenuItem> Pane::share_menu(const std::vector<std::string> &paths
         return share;
     const PlacesData &pd = App::get().places();
     const std::string dropbox = xdg::home() + "/Dropbox/";
-    if (target.compare(0, dropbox.size(), dropbox) == 0 && !pd.dropbox.empty() && pd.dropbox != "stopped")
+    const Settings &on = App::get().settings();
+    if (on.plugin_on("dropbox") && target.compare(0, dropbox.size(), dropbox) == 0 && !pd.dropbox.empty() && pd.dropbox != "stopped")
         share.push_back(MenuItem(fo::tr("Dropbox Link"), "", [this, target] { dropbox_link(target); }));
-    if (!xdg::find_program("localsend").empty())
+    if (on.plugin_on("localsend") && !xdg::find_program("localsend").empty())
         share.push_back(MenuItem(fo::tr("LocalSend\xE2\x80\xA6"), "", [this, paths] { share_localsend(paths); }));
-    if (!pd.peers.empty()) {
+    if (on.plugin_on("tailscale") && !pd.peers.empty()) {
         std::vector<MenuItem> sub;
         for (const auto &p : pd.peers) {
             std::string host = p.host.empty() ? p.name : p.host, name = p.name;
