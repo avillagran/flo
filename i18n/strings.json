@@ -48,10 +48,6 @@
   "plural": false
  },
  {
-  "source": "%1 is not installed.",
-  "plural": false
- },
- {
   "source": "%1 measures the listed folders and %2 the focused one; %3 reloads the folder.",
   "plural": false
  },
@@ -212,6 +208,10 @@
   "plural": false
  },
  {
+  "source": "A value has a line break in it.",
+  "plural": false
+ },
+ {
   "source": "About Flo",
   "plural": false
  },
@@ -240,6 +240,38 @@
   "plural": false
  },
  {
+  "source": "Add a WebDAV server…",
+  "plural": false
+ },
+ {
+  "source": "Add Amazon S3…",
+  "plural": false
+ },
+ {
+  "source": "Add an SFTP server…",
+  "plural": false
+ },
+ {
+  "source": "Add another S3 service…",
+  "plural": false
+ },
+ {
+  "source": "Add Backblaze B2…",
+  "plural": false
+ },
+ {
+  "source": "Add sync",
+  "plural": false
+ },
+ {
+  "source": "Add sync…",
+  "plural": false
+ },
+ {
+  "source": "Add to the sidebar",
+  "plural": false
+ },
+ {
   "source": "Address",
   "plural": false
  },
@@ -260,7 +292,23 @@
   "plural": false
  },
  {
+  "source": "Amazon S3",
+  "plural": false
+ },
+ {
   "source": "Animations",
+  "plural": false
+ },
+ {
+  "source": "Another S3 service",
+  "plural": false
+ },
+ {
+  "source": "Another sign-in is waiting in the browser. Finish or cancel it first.",
+  "plural": false
+ },
+ {
+  "source": "Anyone with the link will be able to open it.",
   "plural": false
  },
  {
@@ -272,7 +320,23 @@
   "plural": false
  },
  {
+  "source": "Apple didn't accept the sign-in.",
+  "plural": false
+ },
+ {
+  "source": "Apple has no sign-in for other apps: this needs your Apple Account password, not an app-specific one. It is kept on this computer, readable only by you. Apple asks again about every 30 days, and Advanced Data Protection must be off.",
+  "plural": false
+ },
+ {
   "source": "Apple Time Capsule and older SMB1 servers require the optional Apple Time Capsule plugin.",
+  "plural": false
+ },
+ {
+  "source": "Apple Time Capsule and other old SMB1 disks as folders.",
+  "plural": false
+ },
+ {
+  "source": "Apple's code",
   "plural": false
  },
  {
@@ -285,10 +349,6 @@
  },
  {
   "source": "Apply to all",
-  "plural": false
- },
- {
-  "source": "Apps on this computer",
   "plural": false
  },
  {
@@ -308,11 +368,23 @@
   "plural": false
  },
  {
+  "source": "Auto-sync (manual, 5m, 15m, 1h)",
+  "plural": false
+ },
+ {
   "source": "Back",
   "plural": false
  },
  {
   "source": "Back / forward",
+  "plural": false
+ },
+ {
+  "source": "Backblaze B2",
+  "plural": false
+ },
+ {
+  "source": "bisync keeps both sides the same. upload makes Drive a copy of the folder, deleting the rest there. download makes the folder a copy of Drive; what it replaces is kept beside it.",
   "plural": false
  },
  {
@@ -325,6 +397,10 @@
  },
  {
   "source": "Borders",
+  "plural": false
+ },
+ {
+  "source": "Buckets of Amazon S3, Backblaze B2, Cloudflare R2, MinIO and others as folders.",
   "plural": false
  },
  {
@@ -392,7 +468,55 @@
   "plural": false
  },
  {
+  "source": "Check the listed files",
+  "plural": false
+ },
+ {
+  "source": "Check this computer in a terminal",
+  "plural": false
+ },
+ {
   "source": "Checking…",
+  "plural": false
+ },
+ {
+  "source": "Checksum",
+  "plural": false
+ },
+ {
+  "source": "Checksums",
+  "plural": false
+ },
+ {
+  "source": "Choose a device to send to.",
+  "plural": false
+ },
+ {
+  "source": "Choose a folder made for this.",
+  "plural": false
+ },
+ {
+  "source": "Choose a format.",
+  "plural": false
+ },
+ {
+  "source": "Choose a machine to send to.",
+  "plural": false
+ },
+ {
+  "source": "Choose a size.",
+  "plural": false
+ },
+ {
+  "source": "Choose how to share…",
+  "plural": false
+ },
+ {
+  "source": "Choose which way.",
+  "plural": false
+ },
+ {
+  "source": "Clean metadata",
   "plural": false
  },
  {
@@ -448,6 +572,14 @@
   "plural": false
  },
  {
+  "source": "Cloud drives",
+  "plural": false
+ },
+ {
+  "source": "Cloudflare R2, Wasabi, MinIO, Hetzner and others.",
+  "plural": false
+ },
+ {
   "source": "Code",
   "plural": false
  },
@@ -472,6 +604,22 @@
   "plural": false
  },
  {
+  "source": "Compare",
+  "plural": false
+ },
+ {
+  "source": "Compare checksum",
+  "plural": false
+ },
+ {
+  "source": "Compare checksum…",
+  "plural": false
+ },
+ {
+  "source": "Comparing files…",
+  "plural": false
+ },
+ {
   "source": "Compress",
   "plural": false
  },
@@ -485,6 +633,10 @@
  },
  {
   "source": "Computer",
+  "plural": false
+ },
+ {
+  "source": "Configure folder sync",
   "plural": false
  },
  {
@@ -532,6 +684,30 @@
   "plural": false
  },
  {
+  "source": "Continue in the terminal",
+  "plural": false
+ },
+ {
+  "source": "Convert",
+  "plural": false
+ },
+ {
+  "source": "Convert picture",
+  "plural": false
+ },
+ {
+  "source": "Convert sound",
+  "plural": false
+ },
+ {
+  "source": "Convert video",
+  "plural": false
+ },
+ {
+  "source": "Convert, resize and rotate pictures; convert video and sound.",
+  "plural": false
+ },
+ {
   "source": "Copied %n items",
   "plural": true
  },
@@ -541,6 +717,10 @@
  },
  {
   "source": "Copied the path",
+  "plural": false
+ },
+ {
+  "source": "Copies of photos, videos and PDFs without place, camera, author or dates.",
   "plural": false
  },
  {
@@ -556,11 +736,43 @@
   "plural": false
  },
  {
-  "source": "Copy a Dropbox link from the Share menu.",
+  "source": "Copy a public link",
+  "plural": false
+ },
+ {
+  "source": "Copy Box link…",
+  "plural": false
+ },
+ {
+  "source": "Copy Dropbox link…",
+  "plural": false
+ },
+ {
+  "source": "Copy Google Drive link…",
+  "plural": false
+ },
+ {
+  "source": "Copy link",
+  "plural": false
+ },
+ {
+  "source": "Copy Nextcloud link…",
+  "plural": false
+ },
+ {
+  "source": "Copy OneDrive link…",
   "plural": false
  },
  {
   "source": "Copy path",
+  "plural": false
+ },
+ {
+  "source": "Copy pCloud link…",
+  "plural": false
+ },
+ {
+  "source": "Copy S3 link…",
   "plural": false
  },
  {
@@ -581,6 +793,14 @@
  },
  {
   "source": "Copy URL",
+  "plural": false
+ },
+ {
+  "source": "Copy web link",
+  "plural": false
+ },
+ {
+  "source": "Copy without metadata",
   "plural": false
  },
  {
@@ -728,6 +948,10 @@
   "plural": false
  },
  {
+  "source": "Desktop background",
+  "plural": false
+ },
+ {
   "source": "Details",
   "plural": false
  },
@@ -745,6 +969,10 @@
  },
  {
   "source": "Devices",
+  "plural": false
+ },
+ {
+  "source": "Devices and servers",
   "plural": false
  },
  {
@@ -776,7 +1004,15 @@
   "plural": false
  },
  {
-  "source": "Downloaded when you turn them on",
+  "source": "Download LocalSend (5 MB)",
+  "plural": false
+ },
+ {
+  "source": "Download rclone (30 MB)",
+  "plural": false
+ },
+ {
+  "source": "Download the %1 plugin",
   "plural": false
  },
  {
@@ -785,6 +1021,10 @@
  },
  {
   "source": "Drag places and drives to arrange them.",
+  "plural": false
+ },
+ {
+  "source": "Drive folder (empty = root)",
   "plural": false
  },
  {
@@ -813,6 +1053,10 @@
  },
  {
   "source": "Duplicating",
+  "plural": false
+ },
+ {
+  "source": "Earlier",
   "plural": false
  },
  {
@@ -860,6 +1104,10 @@
   "plural": false
  },
  {
+  "source": "Encrypted folders",
+  "plural": false
+ },
+ {
   "source": "Enter",
   "plural": false
  },
@@ -888,7 +1136,19 @@
   "plural": false
  },
  {
+  "source": "Extract",
+  "plural": false
+ },
+ {
   "source": "Extract here",
+  "plural": false
+ },
+ {
+  "source": "Extract pages",
+  "plural": false
+ },
+ {
+  "source": "Extract pages…",
   "plural": false
  },
  {
@@ -944,11 +1204,23 @@
   "plural": false
  },
  {
+  "source": "File tools",
+  "plural": false
+ },
+ {
   "source": "File · apparent %1",
   "plural": false
  },
  {
   "source": "Files and folders",
+  "plural": false
+ },
+ {
+  "source": "Files with the same contents in a folder. It only tells; it deletes nothing.",
+  "plural": false
+ },
+ {
+  "source": "Fill in every field.",
   "plural": false
  },
  {
@@ -969,6 +1241,10 @@
  },
  {
   "source": "Filter with *.rs or ext:pdf,md and press %1 to mark the matches. %2 clears the selection.",
+  "plural": false
+ },
+ {
+  "source": "Find duplicates",
   "plural": false
  },
  {
@@ -1020,11 +1296,31 @@
   "plural": false
  },
  {
+  "source": "Flux could not send the files.",
+  "plural": false
+ },
+ {
+  "source": "Flux didn't answer.",
+  "plural": false
+ },
+ {
+  "source": "Flux isn't running.",
+  "plural": false
+ },
+ {
   "source": "Focus an item first",
   "plural": false
  },
  {
   "source": "Folder",
+  "plural": false
+ },
+ {
+  "source": "Folder, such as ~/Private",
+  "plural": false
+ },
+ {
+  "source": "Folders",
   "plural": false
  },
  {
@@ -1041,6 +1337,10 @@
  },
  {
   "source": "Folders that keep their own view, sort and zoom (Actions → View).",
+  "plural": false
+ },
+ {
+  "source": "Folders whose files and names are encrypted, on a disk or in any cloud.",
   "plural": false
  },
  {
@@ -1080,6 +1380,10 @@
   "plural": false
  },
  {
+  "source": "Ghostscript failed.",
+  "plural": false
+ },
+ {
   "source": "gio didn't answer in time",
   "plural": false
  },
@@ -1089,6 +1393,10 @@
  },
  {
   "source": "gio isn't installed",
+  "plural": false
+ },
+ {
+  "source": "Git status",
   "plural": false
  },
  {
@@ -1105,6 +1413,18 @@
  },
  {
   "source": "Go to the parent folder",
+  "plural": false
+ },
+ {
+  "source": "Google Drive",
+  "plural": false
+ },
+ {
+  "source": "Google Drive disconnected",
+  "plural": false
+ },
+ {
+  "source": "Google gave no link.",
   "plural": false
  },
  {
@@ -1164,6 +1484,10 @@
   "plural": false
  },
  {
+  "source": "Import from rclone",
+  "plural": false
+ },
+ {
   "source": "incl. hidden",
   "plural": false
  },
@@ -1177,6 +1501,14 @@
  },
  {
   "source": "Inspector",
+  "plural": false
+ },
+ {
+  "source": "Install it with: %1",
+  "plural": false
+ },
+ {
+  "source": "Install Tailscale in a terminal",
   "plural": false
  },
  {
@@ -1196,7 +1528,43 @@
   "plural": false
  },
  {
+  "source": "It is protected with a password.",
+  "plural": false
+ },
+ {
+  "source": "It isn't a JPEG.",
+  "plural": false
+ },
+ {
+  "source": "It isn't a PNG.",
+  "plural": false
+ },
+ {
+  "source": "It isn't a WebP.",
+  "plural": false
+ },
+ {
+  "source": "Its folder goes from this computer; the files stay in the cloud.",
+  "plural": false
+ },
+ {
+  "source": "Its remote has no web address.",
+  "plural": false
+ },
+ {
   "source": "Its tabs come back when Flo opens without a folder.",
+  "plural": false
+ },
+ {
+  "source": "Join PDFs",
+  "plural": false
+ },
+ {
+  "source": "Join, split, extract and shrink PDFs, and make them from pictures.",
+  "plural": false
+ },
+ {
+  "source": "KDE Connect could not send the files.",
   "plural": false
  },
  {
@@ -1272,6 +1640,22 @@
   "plural": false
  },
  {
+  "source": "Local folder",
+  "plural": false
+ },
+ {
+  "source": "LocalSend has no download for this computer.",
+  "plural": false
+ },
+ {
+  "source": "LocalSend is ready",
+  "plural": false
+ },
+ {
+  "source": "LocalSend isn't here yet: download it in its settings.",
+  "plural": false
+ },
+ {
   "source": "LocalSend…",
   "plural": false
  },
@@ -1280,7 +1664,23 @@
   "plural": false
  },
  {
+  "source": "Locked",
+  "plural": false
+ },
+ {
+  "source": "Look again",
+  "plural": false
+ },
+ {
   "source": "Look for updates automatically",
+  "plural": false
+ },
+ {
+  "source": "Looking for Apple devices…",
+  "plural": false
+ },
+ {
+  "source": "Looking for devices…",
   "plural": false
  },
  {
@@ -1288,7 +1688,35 @@
   "plural": false
  },
  {
+  "source": "Looking for your machines…",
+  "plural": false
+ },
+ {
+  "source": "Looking for your phones…",
+  "plural": false
+ },
+ {
   "source": "Magenta",
+  "plural": false
+ },
+ {
+  "source": "Make a PDF",
+  "plural": false
+ },
+ {
+  "source": "Make a picture or video the Omarchy background.",
+  "plural": false
+ },
+ {
+  "source": "Make an application key in Backblaze, for one bucket if you can.",
+  "plural": false
+ },
+ {
+  "source": "Make one in Nextcloud, in Settings, Security.",
+  "plural": false
+ },
+ {
+  "source": "Make the PDF smaller",
   "plural": false
  },
  {
@@ -1316,11 +1744,19 @@
   "plural": false
  },
  {
+  "source": "Marks what changed in repositories, tells their state and copies web links.",
+  "plural": false
+ },
+ {
   "source": "MC operation bar",
   "plural": false
  },
  {
   "source": "Measures the folders on screen in the background.",
+  "plural": false
+ },
+ {
+  "source": "MEGA has no browser sign-in for other apps: the password is kept on this computer, readable only by you.",
   "plural": false
  },
  {
@@ -1336,7 +1772,15 @@
   "plural": false
  },
  {
+  "source": "Mode (bisync, upload, download)",
+  "plural": false
+ },
+ {
   "source": "Modified: %1",
+  "plural": false
+ },
+ {
+  "source": "Mount Drive",
   "plural": false
  },
  {
@@ -1396,6 +1840,10 @@
   "plural": false
  },
  {
+  "source": "MP3 (sound only)",
+  "plural": false
+ },
+ {
   "source": "Music",
   "plural": false
  },
@@ -1408,7 +1856,43 @@
   "plural": false
  },
  {
+  "source": "Needs Flux on this computer and its app on the phone.",
+  "plural": false
+ },
+ {
+  "source": "Needs KDE Connect here and its app on the phone.",
+  "plural": false
+ },
+ {
+  "source": "Needs LocalSend's command-line program. Download it below.",
+  "plural": false
+ },
+ {
+  "source": "Needs Omarchy.",
+  "plural": false
+ },
+ {
+  "source": "Needs Omdrop and a Wi-Fi card it can drive (some Apple Silicon Macs and a few PC cards).",
+  "plural": false
+ },
+ {
+  "source": "Needs Syncthing, started once.",
+  "plural": false
+ },
+ {
+  "source": "Needs Tailscale, a system service.",
+  "plural": false
+ },
+ {
   "source": "Network",
+  "plural": false
+ },
+ {
+  "source": "New encrypted folder",
+  "plural": false
+ },
+ {
+  "source": "New encrypted folder…",
   "plural": false
  },
  {
@@ -1448,6 +1932,10 @@
   "plural": false
  },
  {
+  "source": "Nextcloud with an app password",
+  "plural": false
+ },
+ {
   "source": "no area",
   "plural": false
  },
@@ -1460,11 +1948,43 @@
   "plural": false
  },
  {
+  "source": "No conflicts",
+  "plural": false
+ },
+ {
+  "source": "No conflicts so far; the folder is very large",
+  "plural": false
+ },
+ {
+  "source": "No device was found. On the iPhone, open AirDrop in Control Center and choose Everyone for 10 Minutes.",
+  "plural": false
+ },
+ {
+  "source": "No device was found. Open LocalSend on the other device, on the same network.",
+  "plural": false
+ },
+ {
   "source": "No folders inside; it opens here.",
   "plural": false
  },
  {
+  "source": "No hosts in ~/.ssh/config",
+  "plural": false
+ },
+ {
   "source": "No matches",
+  "plural": false
+ },
+ {
+  "source": "No paired device is near",
+  "plural": false
+ },
+ {
+  "source": "No paired device is near. Open KDE Connect on it, on the same network.",
+  "plural": false
+ },
+ {
+  "source": "No phone is paired. Open Flux and pair one.",
   "plural": false
  },
  {
@@ -1508,7 +2028,23 @@
   "plural": false
  },
  {
+  "source": "Nobody can recover a forgotten password, and the files with it.",
+  "plural": false
+ },
+ {
   "source": "none",
+  "plural": false
+ },
+ {
+  "source": "None of the listed files is here.",
+  "plural": false
+ },
+ {
+  "source": "None of your machines is online in Tailscale.",
+  "plural": false
+ },
+ {
+  "source": "None yet",
   "plural": false
  },
  {
@@ -1520,7 +2056,31 @@
   "plural": false
  },
  {
+  "source": "Not connected",
+  "plural": false
+ },
+ {
   "source": "Not connected: type the address, or connect first to pick the folder.",
+  "plural": false
+ },
+ {
+  "source": "Not installed",
+  "plural": false
+ },
+ {
+  "source": "Not ready",
+  "plural": false
+ },
+ {
+  "source": "Not running",
+  "plural": false
+ },
+ {
+  "source": "Not set up",
+  "plural": false
+ },
+ {
+  "source": "Not signed in",
   "plural": false
  },
  {
@@ -1533,6 +2093,10 @@
  },
  {
   "source": "Nothing to save",
+  "plural": false
+ },
+ {
+  "source": "Nothing to send.",
   "plural": false
  },
  {
@@ -1560,11 +2124,19 @@
   "plural": false
  },
  {
+  "source": "offline: gets them later",
+  "plural": false
+ },
+ {
   "source": "OK",
   "plural": false
  },
  {
   "source": "Oldest",
+  "plural": false
+ },
+ {
+  "source": "Omdrop didn't answer.",
   "plural": false
  },
  {
@@ -1577,6 +2149,10 @@
  },
  {
   "source": "Only folders can be pinned.",
+  "plural": false
+ },
+ {
+  "source": "Only https downloads are allowed.",
   "plural": false
  },
  {
@@ -1601,6 +2177,10 @@
  },
  {
   "source": "Open (⏎)",
+  "plural": false
+ },
+ {
+  "source": "Open an encrypted folder",
   "plural": false
  },
  {
@@ -1636,6 +2216,30 @@
   "plural": false
  },
  {
+  "source": "Open LocalSend to receive files",
+  "plural": false
+ },
+ {
+  "source": "Open Omdrop's guide",
+  "plural": false
+ },
+ {
+  "source": "Open one that exists…",
+  "plural": false
+ },
+ {
+  "source": "Open Proton Drive in a browser once first, so that its keys exist. The password is kept on this computer, readable only by you.",
+  "plural": false
+ },
+ {
+  "source": "Open Syncthing in the browser",
+  "plural": false
+ },
+ {
+  "source": "Open the install guide",
+  "plural": false
+ },
+ {
   "source": "Open with…",
   "plural": false
  },
@@ -1648,7 +2252,15 @@
   "plural": false
  },
  {
+  "source": "Other clouds and servers",
+  "plural": false
+ },
+ {
   "source": "Others",
+  "plural": false
+ },
+ {
+  "source": "ownCloud, Seafile, Koofr, a NAS and others.",
   "plural": false
  },
  {
@@ -1657,6 +2269,18 @@
  },
  {
   "source": "Owner: %1 · Group: %2",
+  "plural": false
+ },
+ {
+  "source": "Pages, such as 1-3,7",
+  "plural": false
+ },
+ {
+  "source": "Pair a device in KDE Connect",
+  "plural": false
+ },
+ {
+  "source": "Pair a phone in Flux",
   "plural": false
  },
  {
@@ -1680,7 +2304,15 @@
   "plural": false
  },
  {
+  "source": "Paste an MD5, SHA-1, SHA-256, SHA-512 or BLAKE2b checksum.",
+  "plural": false
+ },
+ {
   "source": "Paste into folder",
+  "plural": false
+ },
+ {
+  "source": "Paste the checksum the file should have.",
   "plural": false
  },
  {
@@ -1693,6 +2325,10 @@
  },
  {
   "source": "Paused",
+  "plural": false
+ },
+ {
+  "source": "PDF tools",
   "plural": false
  },
  {
@@ -1709,6 +2345,14 @@
  },
  {
   "source": "Permissions: %1 · octal mode %2",
+  "plural": false
+ },
+ {
+  "source": "Phone (QR code)…",
+  "plural": false
+ },
+ {
+  "source": "Phone transfer",
   "plural": false
  },
  {
@@ -1737,6 +2381,10 @@
  },
  {
   "source": "Places",
+  "plural": false
+ },
+ {
+  "source": "Plugin",
   "plural": false
  },
  {
@@ -1800,7 +2448,23 @@
   "plural": false
  },
  {
+  "source": "qpdf failed.",
+  "plural": false
+ },
+ {
   "source": "Raw target (not opened): %1",
+  "plural": false
+ },
+ {
+  "source": "rclone is needed first: use Download rclone.",
+  "plural": false
+ },
+ {
+  "source": "rclone is required",
+  "plural": false
+ },
+ {
+  "source": "rclone no longer has that remote.",
   "plural": false
  },
  {
@@ -1816,7 +2480,59 @@
   "plural": false
  },
  {
+  "source": "Reading…",
+  "plural": false
+ },
+ {
+  "source": "Ready",
+  "plural": false
+ },
+ {
+  "source": "Ready: marks changed files in repositories",
+  "plural": false
+ },
+ {
+  "source": "Ready: Share, LocalSend",
+  "plural": false
+ },
+ {
+  "source": "Ready: Space previews .torrent files",
+  "plural": false
+ },
+ {
+  "source": "Ready: Tools, on a folder",
+  "plural": false
+ },
+ {
+  "source": "Ready: Tools, on any file",
+  "plural": false
+ },
+ {
+  "source": "Ready: Tools, on PDFs and pictures",
+  "plural": false
+ },
+ {
+  "source": "Ready: Tools, on photos, video, sound and PDFs",
+  "plural": false
+ },
+ {
+  "source": "Ready: Tools, on pictures",
+  "plural": false
+ },
+ {
+  "source": "Ready: Tools, on pictures, video and sound",
+  "plural": false
+ },
+ {
   "source": "Recalculate",
+  "plural": false
+ },
+ {
+  "source": "Receive files",
+  "plural": false
+ },
+ {
+  "source": "Received files",
   "plural": false
  },
  {
@@ -1876,7 +2592,15 @@
   "plural": false
  },
  {
+  "source": "Remove from the list",
+  "plural": false
+ },
+ {
   "source": "Remove from the sidebar",
+  "plural": false
+ },
+ {
+  "source": "Remove sync folder?",
   "plural": false
  },
  {
@@ -1944,6 +2668,10 @@
   "plural": false
  },
  {
+  "source": "Resize picture",
+  "plural": false
+ },
+ {
   "source": "Restart",
   "plural": false
  },
@@ -1992,6 +2720,10 @@
   "plural": false
  },
  {
+  "source": "Rotate picture",
+  "plural": false
+ },
+ {
   "source": "Rounded",
   "plural": false
  },
@@ -2028,11 +2760,19 @@
   "plural": false
  },
  {
+  "source": "Saved in Downloads as they arrive",
+  "plural": false
+ },
+ {
   "source": "Saved in the sidebar",
   "plural": false
  },
  {
   "source": "Saved location updated",
+  "plural": false
+ },
+ {
+  "source": "Scan now",
   "plural": false
  },
  {
@@ -2080,6 +2820,10 @@
   "plural": false
  },
  {
+  "source": "See what a .torrent holds before opening it.",
+  "plural": false
+ },
+ {
   "source": "Select",
   "plural": false
  },
@@ -2124,7 +2868,27 @@
   "plural": true
  },
  {
+  "source": "Send and receive files with any phone by scanning a QR code. The phone needs no app.",
+  "plural": false
+ },
+ {
   "source": "Send the selection to the trash",
+  "plural": false
+ },
+ {
+  "source": "Send to iPhones and Macs with AirDrop, through Omdrop. Experimental: needs a Wi-Fi card that allows it.",
+  "plural": false
+ },
+ {
+  "source": "Send to phones and computers nearby: choose the device, see it go, cancel it.",
+  "plural": false
+ },
+ {
+  "source": "Send to phones paired with Flux.",
+  "plural": false
+ },
+ {
+  "source": "Send to phones paired with KDE Connect.",
   "plural": false
  },
  {
@@ -2132,7 +2896,15 @@
   "plural": false
  },
  {
+  "source": "Send with Taildrop to your machines and phones, whole folders too.",
+  "plural": false
+ },
+ {
   "source": "Sending to %1…",
+  "plural": false
+ },
+ {
+  "source": "Sending with AirDrop…",
   "plural": false
  },
  {
@@ -2141,6 +2913,10 @@
  },
  {
   "source": "Sent to %1",
+  "plural": false
+ },
+ {
+  "source": "Sent with AirDrop",
   "plural": false
  },
  {
@@ -2156,11 +2932,27 @@
   "plural": false
  },
  {
+  "source": "Set as background",
+  "plural": false
+ },
+ {
   "source": "Set Default",
   "plural": false
  },
  {
   "source": "Set up",
+  "plural": false
+ },
+ {
+  "source": "Setup cancelled",
+  "plural": false
+ },
+ {
+  "source": "SFTP server",
+  "plural": false
+ },
+ {
+  "source": "SHA-256 and others of any file, and checking them against the ones you were given.",
   "plural": false
  },
  {
@@ -2204,6 +2996,10 @@
   "plural": false
  },
  {
+  "source": "Show sync conflicts",
+  "plural": false
+ },
+ {
   "source": "Show these shortcuts",
   "plural": false
  },
@@ -2217,6 +3013,54 @@
  },
  {
   "source": "Sign in",
+  "plural": false
+ },
+ {
+  "source": "Sign in to iCloud",
+  "plural": false
+ },
+ {
+  "source": "Sign in to iCloud…",
+  "plural": false
+ },
+ {
+  "source": "Sign in to MEGA",
+  "plural": false
+ },
+ {
+  "source": "Sign in to MEGA…",
+  "plural": false
+ },
+ {
+  "source": "Sign in to Nextcloud",
+  "plural": false
+ },
+ {
+  "source": "Sign in to Nextcloud…",
+  "plural": false
+ },
+ {
+  "source": "Sign in to Proton Drive",
+  "plural": false
+ },
+ {
+  "source": "Sign in to Proton…",
+  "plural": false
+ },
+ {
+  "source": "Sign in…",
+  "plural": false
+ },
+ {
+  "source": "Sign out",
+  "plural": false
+ },
+ {
+  "source": "Sign out of Google Drive?",
+  "plural": false
+ },
+ {
+  "source": "Signed out of Google Drive",
   "plural": false
  },
  {
@@ -2260,7 +3104,15 @@
   "plural": false
  },
  {
+  "source": "Split into pages",
+  "plural": false
+ },
+ {
   "source": "Square",
+  "plural": false
+ },
+ {
+  "source": "SSH servers",
   "plural": false
  },
  {
@@ -2324,6 +3176,30 @@
   "plural": false
  },
  {
+  "source": "Sync now",
+  "plural": false
+ },
+ {
+  "source": "Sync rule removed",
+  "plural": false
+ },
+ {
+  "source": "Syncthing hasn't been set up yet. Start it once.",
+  "plural": false
+ },
+ {
+  "source": "Syncthing is looking for changes",
+  "plural": false
+ },
+ {
+  "source": "Syncthing isn't running.",
+  "plural": false
+ },
+ {
+  "source": "Syncthing's address isn't on this computer.",
+  "plural": false
+ },
+ {
   "source": "System",
   "plural": false
  },
@@ -2356,6 +3232,10 @@
   "plural": false
  },
  {
+  "source": "Tailscale isn't running.",
+  "plural": false
+ },
+ {
   "source": "Terminal",
   "plural": false
  },
@@ -2372,11 +3252,63 @@
   "plural": false
  },
  {
+  "source": "That account is no longer here.",
+  "plural": false
+ },
+ {
+  "source": "That device is no longer there.",
+  "plural": false
+ },
+ {
+  "source": "That folder is already in the list.",
+  "plural": false
+ },
+ {
+  "source": "That folder is no longer here.",
+  "plural": false
+ },
+ {
+  "source": "That folder is no longer there.",
+  "plural": false
+ },
+ {
+  "source": "That host is no longer there.",
+  "plural": false
+ },
+ {
+  "source": "That isn't in a connected account.",
+  "plural": false
+ },
+ {
+  "source": "That isn't in the connected Drive.",
+  "plural": false
+ },
+ {
   "source": "That name is taken",
   "plural": false
  },
  {
   "source": "That password didn't work. Try again.",
+  "plural": false
+ },
+ {
+  "source": "That password doesn't open it.",
+  "plural": false
+ },
+ {
+  "source": "That phone is no longer paired.",
+  "plural": false
+ },
+ {
+  "source": "That server didn't answer like a Nextcloud. Check the address.",
+  "plural": false
+ },
+ {
+  "source": "That sign-in is no longer waiting.",
+  "plural": false
+ },
+ {
+  "source": "The account didn't answer.",
   "plural": false
  },
  {
@@ -2392,7 +3324,19 @@
   "plural": false
  },
  {
+  "source": "The background couldn't be changed.",
+  "plural": false
+ },
+ {
   "source": "The bookmark no longer exists.",
+  "plural": false
+ },
+ {
+  "source": "The cloud couldn't be connected.",
+  "plural": false
+ },
+ {
+  "source": "The cloud gave no link.",
   "plural": false
  },
  {
@@ -2401,6 +3345,18 @@
  },
  {
   "source": "The default couldn't be changed: %1",
+  "plural": false
+ },
+ {
+  "source": "The download has no localsend-cli in it.",
+  "plural": false
+ },
+ {
+  "source": "The download is larger than expected.",
+  "plural": false
+ },
+ {
+  "source": "The download is not the expected file (its SHA-256 differs); nothing was installed.",
   "plural": false
  },
  {
@@ -2424,7 +3380,15 @@
   "plural": false
  },
  {
+  "source": "The files could not be sent.",
+  "plural": false
+ },
+ {
   "source": "The folder can't be created.",
+  "plural": false
+ },
+ {
+  "source": "The folder can't be written.",
   "plural": false
  },
  {
@@ -2448,6 +3412,14 @@
   "plural": false
  },
  {
+  "source": "The hosts of your SSH configuration and of this network, opened as folders.",
+  "plural": false
+ },
+ {
+  "source": "The LocalSend app isn't installed.",
+  "plural": false
+ },
+ {
   "source": "The location is still in use: close the files open in it",
   "plural": false
  },
@@ -2460,6 +3432,22 @@
   "plural": false
  },
  {
+  "source": "The password couldn't be stored.",
+  "plural": false
+ },
+ {
+  "source": "The PDF could not be read.",
+  "plural": false
+ },
+ {
+  "source": "The picture is damaged.",
+  "plural": false
+ },
+ {
+  "source": "The pictures could not be read.",
+  "plural": false
+ },
+ {
   "source": "The previous file chooser is back · restart xdg-desktop-portal to apply",
   "plural": false
  },
@@ -2468,11 +3456,31 @@
   "plural": false
  },
  {
+  "source": "The receiver couldn't be changed.",
+  "plural": false
+ },
+ {
   "source": "The saved location no longer exists.",
   "plural": false
  },
  {
+  "source": "The server didn't accept the name or the password.",
+  "plural": false
+ },
+ {
+  "source": "The server gave no link; it may not allow public ones.",
+  "plural": false
+ },
+ {
+  "source": "The server sent the sign-in to another address, so it was stopped.",
+  "plural": false
+ },
+ {
   "source": "The session can't be saved.",
+  "plural": false
+ },
+ {
+  "source": "The sign-in was not completed.",
   "plural": false
  },
  {
@@ -2484,11 +3492,23 @@
   "plural": false
  },
  {
+  "source": "The two passwords are different.",
+  "plural": false
+ },
+ {
+  "source": "The video could not be read.",
+  "plural": false
+ },
+ {
   "source": "Theme",
   "plural": false
  },
  {
   "source": "Theme text",
+  "plural": false
+ },
+ {
+  "source": "There is no private memory folder (XDG_RUNTIME_DIR) to work in.",
   "plural": false
  },
  {
@@ -2528,7 +3548,31 @@
   "plural": false
  },
  {
+  "source": "This isn't a Git repository.",
+  "plural": false
+ },
+ {
   "source": "This item is no longer available",
+  "plural": false
+ },
+ {
+  "source": "This kind of file isn't supported yet.",
+  "plural": false
+ },
+ {
+  "source": "This needs Omarchy.",
+  "plural": false
+ },
+ {
+  "source": "This repository has no remote.",
+  "plural": false
+ },
+ {
+  "source": "This repository sets programs of its own to run; look at it in a terminal.",
+  "plural": false
+ },
+ {
+  "source": "This week",
   "plural": false
  },
  {
@@ -2536,7 +3580,27 @@
   "plural": false
  },
  {
+  "source": "To the left",
+  "plural": false
+ },
+ {
+  "source": "To the right",
+  "plural": false
+ },
+ {
+  "source": "Today",
+  "plural": false
+ },
+ {
   "source": "Tools",
+  "plural": false
+ },
+ {
+  "source": "Torrent contents",
+  "plural": false
+ },
+ {
+  "source": "Torrent preview",
   "plural": false
  },
  {
@@ -2553,6 +3617,22 @@
  },
  {
   "source": "Try again",
+  "plural": false
+ },
+ {
+  "source": "Turn Flux on",
+  "plural": false
+ },
+ {
+  "source": "Turn off",
+  "plural": false
+ },
+ {
+  "source": "Turn on",
+  "plural": false
+ },
+ {
+  "source": "Turn on for 10 minutes",
   "plural": false
  },
  {
@@ -2580,7 +3660,35 @@
   "plural": false
  },
  {
+  "source": "Type pages such as 1-3,7",
+  "plural": false
+ },
+ {
+  "source": "Type the folder's whole path, such as ~/Private",
+  "plural": false
+ },
+ {
+  "source": "Type the password.",
+  "plural": false
+ },
+ {
+  "source": "Type the server as user@host, with :port or /folder after it if needed.",
+  "plural": false
+ },
+ {
+  "source": "Type the server's address, such as https://cloud.example.com",
+  "plural": false
+ },
+ {
+  "source": "Type the six digits Apple shows on your other devices.",
+  "plural": false
+ },
+ {
   "source": "Type to filter: *.pdf, ext:md, type:dir, !draft",
+  "plural": false
+ },
+ {
+  "source": "Undated",
   "plural": false
  },
  {
@@ -2601,6 +3709,14 @@
  },
  {
   "source": "Unknown size",
+  "plural": false
+ },
+ {
+  "source": "Unlock",
+  "plural": false
+ },
+ {
+  "source": "Unlock…",
   "plural": false
  },
  {
@@ -2636,7 +3752,15 @@
   "plural": false
  },
  {
+  "source": "Updated %1",
+  "plural": false
+ },
+ {
   "source": "Updates",
+  "plural": false
+ },
+ {
+  "source": "Updating %1…",
   "plural": false
  },
  {
@@ -2648,11 +3772,23 @@
   "plural": false
  },
  {
+  "source": "Upside down",
+  "plural": false
+ },
+ {
   "source": "URL copied.",
   "plural": false
  },
  {
   "source": "Use %1",
+  "plural": false
+ },
+ {
+  "source": "Use a password of 10 characters or more: it is all that protects the folder.",
+  "plural": false
+ },
+ {
+  "source": "Use an app password…",
   "plural": false
  },
  {
@@ -2673,6 +3809,10 @@
  },
  {
   "source": "Use Flo for everything",
+  "plural": false
+ },
+ {
+  "source": "Use https:// for that server: over http:// anyone on the way can read the password.",
   "plural": false
  },
  {
@@ -2704,6 +3844,10 @@
   "plural": false
  },
  {
+  "source": "Visible to nearby devices",
+  "plural": false
+ },
+ {
   "source": "Volume: %1 · %2 free of %3",
   "plural": false
  },
@@ -2717,6 +3861,30 @@
  },
  {
   "source": "Wait for the network connection in progress",
+  "plural": false
+ },
+ {
+  "source": "Wait for the plugin's work in progress, or cancel it",
+  "plural": false
+ },
+ {
+  "source": "Waiting for the other device to accept…",
+  "plural": false
+ },
+ {
+  "source": "Web address copied",
+  "plural": false
+ },
+ {
+  "source": "Web address copied; push the commit so others can open it",
+  "plural": false
+ },
+ {
+  "source": "WebDAV and SFTP servers, and every remote you set up in rclone, as folders.",
+  "plural": false
+ },
+ {
+  "source": "WebDAV server",
   "plural": false
  },
  {
@@ -2740,6 +3908,10 @@
   "plural": false
  },
  {
+  "source": "Without a password it uses your SSH keys.",
+  "plural": false
+ },
+ {
   "source": "Working",
   "plural": false
  },
@@ -2757,6 +3929,50 @@
  },
  {
   "source": "You don't have permission to open this folder.",
+  "plural": false
+ },
+ {
+  "source": "Your Box as a folder.",
+  "plural": false
+ },
+ {
+  "source": "Your browser opens the server's own sign-in.",
+  "plural": false
+ },
+ {
+  "source": "Your Dropbox as a folder, without Dropbox's own app.",
+  "plural": false
+ },
+ {
+  "source": "Your Google Drive as a folder, and folders synced on a schedule.",
+  "plural": false
+ },
+ {
+  "source": "Your iCloud Drive as a folder. Experimental: Apple asks again every month.",
+  "plural": false
+ },
+ {
+  "source": "Your MEGA as a folder. Experimental.",
+  "plural": false
+ },
+ {
+  "source": "Your Nextcloud as a folder, signed in through its own page.",
+  "plural": false
+ },
+ {
+  "source": "Your OneDrive as a folder.",
+  "plural": false
+ },
+ {
+  "source": "Your pCloud as a folder.",
+  "plural": false
+ },
+ {
+  "source": "Your Proton Drive as a folder, to read. Experimental.",
+  "plural": false
+ },
+ {
+  "source": "Your Syncthing folders in the sidebar, with their state and their conflicts.",
   "plural": false
  },
  {

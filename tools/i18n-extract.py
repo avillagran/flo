@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Lists Flo's translatable strings into i18n/strings.json.
 
-Scans src/ for fo::tr("...") and fo::trn("...") literals (adjacent string
+Scans the plugins (what their manifests declare and the whole sentences their
+Python says; the ones made at run time stay in English) and src/ for fo::tr("...") and fo::trn("...") literals (adjacent string
 literals are joined, C escapes decoded) and adds the strings translated at
 run time from data (sidebar places, sort names, the folder errors the core
 reports). Run after changing strings; tools/i18n-check.py then reports
@@ -9,6 +10,7 @@ what each catalog lacks.
 
     tools/i18n-extract.py
 """
+import ast
 import json
 import pathlib
 import re
@@ -26,6 +28,10 @@ DYNAMIC = [
     "Recents", "Trash",
     # The sort menu.
     "Name", "Kind", "Newest", "Oldest", "Size",
+    # The Groups view's headings (ui/file_view.cpp).
+    "Folders", "Today", "This week", "Earlier", "Undated",
+    # Said by plugins before the command that installs what they need.
+    "Needs KDE Connect here and its app on the phone.", "Needs Syncthing, started once.",
     # Folder errors from flo-core's lister, shown as they come.
     "This folder no longer exists.", "You don't have permission to open this folder.", "This is not a folder.",
     # Saved folder views (core/folder_views.cpp), shown as they come.
@@ -69,6 +75,11 @@ DYNAMIC = [
     "gio didn't answer in time", "gio failed", "The bookmark no longer exists.",
 ]
 
+# Plugins named for what they do, not after a service.
+DESCRIBED = {"remotes", "vault", "phone", "sshhosts", "convert", "pdf", "privacy", "checksums", "duplicates", "torrent",
+             "wallpaper"}
+SAME = {"WebP", "Opus", "AirDrop\u2026", "Flux\u2026", "KDE Connect\u2026", "Taildrop\u2026", "Taildrop"}
+
 call = re.compile(r'\b(?:fo::)?(trn?)\(\s*((?:"(?:[^"\\]|\\.)*"\s*)+)')
 literal = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
@@ -105,6 +116,63 @@ for path in sorted((root / "src").rglob("*.cpp")):
         strings[value] = strings.get(value, False) or plural
 for s in DYNAMIC:
     strings.setdefault(s, False)
+
+
+SAYS = {"label", "title", "message", "submit", "summary", "dependency_missing", "detail", "empty", "description", "pick"}
+
+
+def manifest_strings(node):
+    if isinstance(node, list):
+        for x in node:
+            yield from manifest_strings(x)
+    elif isinstance(node, dict):
+        for key, x in node.items():
+            if key in SAYS and isinstance(x, str):
+                yield x
+            else:
+                yield from manifest_strings(x)
+
+
+def whole(node):
+    """The constant strings an expression can be."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        yield node.value
+    elif isinstance(node, ast.IfExp):
+        yield from whole(node.body)
+        yield from whole(node.orelse)
+    elif isinstance(node, ast.BoolOp):
+        for x in node.values:
+            yield from whole(x)
+
+
+def python_strings(path):
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Dict):
+            for key, x in zip(node.keys, node.values):
+                if isinstance(key, ast.Constant) and key.value in SAYS:
+                    yield from whole(x)
+        elif isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") in ("summary", "detail"):
+            yield from whole(node.value)
+        elif isinstance(node, ast.Call) and node.args:
+            name = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            if name in ("Problem", "done", "progress"):
+                yield from whole(node.args[0])
+
+
+def add(s):
+    # Not formats, sizes and names that are the same everywhere.
+    if re.search(r"[a-z]{3}", s) and s not in SAME:
+        strings.setdefault(s, False)
+
+
+plugins = root / "plugins"
+for path in sorted([*plugins.glob("*/manifest.json.in"), *plugins.glob("cloud/providers/*.json.in")]):
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    for s in [*manifest_strings(manifest), *([manifest["name"]] if manifest["id"] in DESCRIBED else [])]:
+        add(s)
+for path in sorted([*plugins.glob("*/flo-*"), *plugins.glob("common/*.py")]):
+    for s in python_strings(path):
+        add(s)
 
 out = [{"source": k, "plural": v} for k, v in sorted(strings.items(), key=lambda kv: kv[0].lower())]
 (root / "i18n" / "strings.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
