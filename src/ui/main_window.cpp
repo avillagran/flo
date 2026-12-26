@@ -856,8 +856,8 @@ void MainWindow::update_header() {
         {"pencil", fo::tr("Edit path"), key(Cmd::Location), false, true, [this] { edit_path(); }},
     };
     // Priorities for a narrow window (fit::fold_row): the view switcher
-    // (group 1) folds first, then the inspector, Edit path and Actions;
-    // Search, Preferences and Create folder stay longest.
+    // (group 1) folds first, then the inspector and Edit path; Search,
+    // Actions and Preferences stay longest.
     auto add = [&items](fo::ToolBar::Item it, int priority, int group = 0) {
         it.priority = priority;
         it.group = group;
@@ -865,11 +865,6 @@ void MainWindow::update_header() {
     };
     items[0].priority = 100;
     items[1].priority = 60;
-    // Always in reach, whatever the view and the scroll (the Folders
-    // section's own button scrolls away with it).
-    add({"folder-plus", fo::tr("Create folder"), key(Cmd::NewFolder), false, p->can_create(),
-         [this] { active_pane()->new_folder(); }},
-        92);
     add({"groups", fo::tr("Groups"), key(Cmd::ViewGroups), v == V::Groups, true, view(V::Groups)}, 40, 1);
     add({"list", fo::tr("List"), key(Cmd::ViewList), v == V::List, true, view(V::List)}, 40, 1);
     add({"grid", fo::tr("Grid"), key(Cmd::ViewGrid), v == V::Grid, true, view(V::Grid)}, 40, 1);

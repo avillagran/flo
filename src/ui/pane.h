@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 
+#include "fltk-omarchy/anim.h"
 #include "fltk-omarchy/shell.h"
 
 namespace fo {
@@ -37,6 +38,7 @@ namespace flo::ui {
 class MainWindow;
 class FileView;
 class ColumnsView;
+class ContextBar;
 class SpaceView;
 class Pane;
 
@@ -242,6 +244,15 @@ private:
     void op_conflict(const OpConflict &c);
     void ask_mount(const MountRequest &r);
     void place_children();
+    // The tools above the listing: how much of the row is scrolled away.
+    // `scroll_tools` takes its part of a scroll step (positive = down) and
+    // returns the rest; `slide_tools` follows the motion while drawing.
+    ContextBar *tools_ = nullptr;
+    fo::Anim<double> tools_off_{0.0};
+    int tools_y_ = 0, tools_hidden_ = 0;
+    double scroll_tools(double delta);
+    void show_tools(bool on);
+    void slide_tools();
     void order_for_view(bool already_sorted = false); // Groups: folders, then files by age section
     void request_sizes();
     void sort_clicked(int column);

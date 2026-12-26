@@ -47,8 +47,11 @@ public:
     // section; `ends` are the five boundaries (folders | today | week |
     // earlier | undated), as Files keeps them.
     void groups(const int ends[5]);
-    // The new-folder button beside "FOLDERS".
-    void on_new_folder(std::function<void()> fn) { new_folder_ = std::move(fn); }
+    // The user moved the listing by `delta` pixels without the wheel (the
+    // keyboard, the scrollbar); the wheel reports through on_wheel().
+    void on_moved(std::function<void(double delta)> fn) { moved_ = std::move(fn); }
+    // The content is taller than `height`.
+    bool overflows(int height) const { return content_height() > height; }
 
     // Columns: the entry leading to the next column is lit.
     void trail(const std::string &name) { trail_ = name; redraw(); }
@@ -67,7 +70,6 @@ public:
     std::string item_text(int i) const override;
     void draw_item(int i, int x, int y, int w, int h, const ItemState &s) override;
     void draw_band_header(int band, int x, int y, int w, int h) override;
-    void band_header_clicked(int band, int x, int y) override;
     void draw() override;
     void sync_spinner();
 
@@ -89,9 +91,9 @@ private:
     std::string trail_, empty_;
     bool show_folders_ = false;
     int ends_[5] = {0, 0, 0, 0, 0};
-    int new_folder_x_ = 0, new_folder_y_ = 0;
     double zoom_ = 1.0;
-    std::function<void()> new_folder_;
+    std::function<void(double)> moved_;
+    double press_offset_ = 0;
     std::function<void(double)> zoom_cb_;
     bool spinning_ = false;
     bool spin_visible_ = false;

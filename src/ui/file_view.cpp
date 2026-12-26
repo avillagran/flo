@@ -250,7 +250,16 @@ int FileView::handle(int event) {
             zoom_cb_(Fl::event_dy() < 0 ? 1.1 : 1.0 / 1.1);
         return 1;
     }
-    return fo::Collection::handle(event);
+    const double before = target_offset();
+    if (event == FL_PUSH)
+        press_offset_ = before;
+    const int used = fo::Collection::handle(event);
+    // A drag is told when it ends: rows that come and go would move the
+    // scrollbar under the pointer.
+    const double from = event == FL_RELEASE ? press_offset_ : before;
+    if (moved_ && (event == FL_KEYBOARD || event == FL_RELEASE) && target_offset() != from)
+        moved_(target_offset() - from);
+    return used;
 }
 
 void FileView::groups(const int ends[5]) {
@@ -328,22 +337,8 @@ void FileView::draw_band_header(int band, int X, int Y, int W, int H) {
     static const char *labels[] = {"Folders", "Today", "This week", "Earlier", "Undated"};
     int count = band == 0 ? ends_[0] : ends_[band] - ends_[band - 1];
     std::string label = fo::text::upper(fo::tr(labels[band])) + " \xC2\xB7 " + std::to_string(count);
-    const fo::Theme &t = fo::theme();
-    fo::text::draw(label, X, Y, W, 24, t.dim(), fo::text::REGULAR, 10, FL_ALIGN_LEFT);
-    if (band == 0) {
-        // Files' quick action beside the section title: a new folder.
-        int bx = X + int(fo::text::width(label, fo::text::REGULAR, 10)) + 14;
-        new_folder_x_ = bx, new_folder_y_ = Y;
-        fo::paint::round_fill(bx, Y, 28, 24, rounded(4), t.selection());
-        fo::icon::draw("folder-plus", bx + 7, Y + 5, 14, t.accent());
-    }
+    fo::text::draw(label, X, Y, W, 24, fo::theme().dim(), fo::text::REGULAR, 10, FL_ALIGN_LEFT);
     (void)H;
-}
-
-void FileView::band_header_clicked(int band, int ex, int ey) {
-    if (band == 0 && ex >= new_folder_x_ && ex < new_folder_x_ + 28 && ey >= new_folder_y_ &&
-        ey < new_folder_y_ + 24 && new_folder_)
-        new_folder_();
 }
 
 void FileView::draw_item(int i, int x, int y, int w, int h, const ItemState &s) {

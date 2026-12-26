@@ -19,6 +19,7 @@
 #include "ui/plugin_session_dialog.h"
 #include "ui/properties.h"
 #include "ui/columns.h"
+#include "ui/context_bar.h"
 #include "ui/file_view.h"
 #include "ui/main_window.h"
 #include "ui/sizes.h"
@@ -82,6 +83,7 @@ Pane::Pane(MainWindow *win, int x, int y, int w, int h, const std::string &folde
     cancel_job_->hide();
     clear_pending_ = new fo::Button(0, 0, 138, 27, nullptr);
     clear_pending_->hide();
+    tools_ = new ContextBar(x, y, w);
     list_header_ = new fo::SortHeader(x, y, w, kListHeader);
     grid_ = new FileView(x, y, w, h, &model_);
     columns_ = new ColumnsView(x, y, w, h, this);
@@ -90,7 +92,8 @@ Pane::Pane(MainWindow *win, int x, int y, int w, int h, const std::string &folde
     resizable(nullptr);
     wire(grid_);
     wire(columns_->here());
-    grid_->on_new_folder([this] { new_folder(); });
+    grid_->on_wheel([this](double d) { return scroll_tools(d); });
+    grid_->on_moved([this](double d) { show_tools(d < 0); });
     grid_->on_zoom([this](double f) { zoom_by(f); });
     list_header_->on_sort([this](int c) { sort_clicked(c); });
     dismiss_->on_click([this] { dismiss_message(); });
@@ -307,6 +310,7 @@ void Pane::set_view(View v, bool remember) {
                               win_->remembered_focus() == old || win_->remembered_focus() == space_;
     bool reorder = (view_ == View::Groups) != (v == View::Groups);
     view_ = v;
+    tools_off_.jump(0);
     if (reorder)
         order_for_view();
     FileView *now = files();
@@ -448,6 +452,7 @@ void Pane::navigate(const std::string &path, const std::string &select, bool his
     keep_paths_.clear();
     keep_current_.clear();
     folder_ = p;
+    tools_off_.jump(0);
     // Files' saved folder view: the view (not in the dual pane), the sort
     // and the zoom; folders without one keep what the pane shows.
     if (const FolderView *fv = App::get().folder_views().get(p)) {
@@ -2620,6 +2625,24 @@ void Pane::place_children() {
     } else {
         empty_trash_->hide();
     }
+    // The tools of the folder, above the listing. In Columns and Space
+    // nothing scrolls as one: they stay.
+    const bool one_list = dual_ || (view_ != View::Columns && view_ != View::Space);
+    tools_y_ = ty;
+    if (can_create()) {
+        tools_->tools({{"folder-plus", fo::tr("Create folder"),
+                        primary_chord(App::get().settings().shortcuts, Cmd::NewFolder), [this] { new_folder(); }}});
+        if (!one_list)
+            tools_off_.jump(0);
+        tools_hidden_ = int(std::lround(tools_off_.value()));
+        tools_->place(cx, ty, cw, tools_hidden_);
+        tools_->show();
+        ty += ContextBar::kHeight - tools_hidden_;
+    } else {
+        tools_off_.jump(0);
+        tools_hidden_ = 0;
+        tools_->hide();
+    }
     bool list_header = dual_ || view_ == View::List;
     if (list_header) {
         list_header_->resize(cx, ty, cw, kListHeader);
@@ -2707,7 +2730,42 @@ void Pane::place_children() {
     if (space)
         space_->resize(cx, ty, cw, vh);
     grid_->resize(cx, ty, cw, vh);
+    // A listing that fits (a filter, another folder) has nothing to scroll
+    // the tools back with.
+    if (tools_off_.target() > 0 && !grid_->overflows(vh - tools_hidden_))
+        show_tools(true);
     redraw();
+}
+
+double Pane::scroll_tools(double delta) {
+    if (!tools_->visible())
+        return delta;
+    const double from = tools_off_.target();
+    if (delta > 0 && from <= 0 && !grid_->overflows(grid_->h()))
+        return delta; // nothing to make room for
+    const double to = std::clamp(from + delta, 0.0, double(ContextBar::kHeight));
+    if (to == from)
+        return delta;
+    tools_off_.set(to, fo::anim::ms::SCROLL); // the listing's own glide
+    redraw();
+    return delta - (to - from);
+}
+
+void Pane::show_tools(bool on) {
+    if (tools_->visible())
+        scroll_tools(on ? -ContextBar::kHeight : ContextBar::kHeight);
+}
+
+void Pane::slide_tools() {
+    const int hidden = int(std::lround(tools_off_.get(this)));
+    const int by = hidden - tools_hidden_;
+    if (by == 0 || !tools_->visible())
+        return;
+    tools_hidden_ = hidden;
+    tools_->place(tools_->x(), tools_y_, tools_->w(), hidden);
+    list_header_->resize(list_header_->x(), list_header_->y() - by, list_header_->w(), list_header_->h());
+    grid_header_y_ -= by;
+    grid_->resize(grid_->x(), grid_->y() - by, grid_->w(), std::max(10, grid_->h() + by));
 }
 
 void Pane::resize(int X, int Y, int W, int H) {
@@ -2721,6 +2779,7 @@ void Pane::draw() {
         draw_children(); // only a child changed
         return;
     }
+    slide_tools();
     fo::paint::fill(x(), y(), w(), h(), t.background());
     int top = y() + 4;
     if (dual_) {

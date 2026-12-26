@@ -27,7 +27,7 @@ marked folders, or the folder shown when none is marked. Saving over an
 existing file asks first. `SaveFiles` saves every name of `files` in the
 folder shown (or the one marked folder).
 
-Folders can be made on the way. The header's Create folder button (F7) makes
+Folders can be made on the way. The Create folder tool above the listing (F7) makes
 one and goes into it, ready to save. When saving or choosing folders, a path
 typed in the header (Ctrl+L) that isn't there is offered to be created, with
 the parents it lacks: Enter creates it and goes there; the accept button
