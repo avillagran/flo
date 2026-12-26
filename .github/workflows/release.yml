@@ -15,6 +15,10 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to stamp on the archives (default VERSION-COMMIT)
+        default: ''
 
 permissions:
   contents: read
@@ -83,8 +87,13 @@ jobs:
 
       - name: Build Time Capsule plugin
         run: |
-          cmake -S plugins/timecapsule -B build-plugin-tc -DCMAKE_BUILD_TYPE=Release
+          cmake -S plugins/timecapsule -B build-plugin-tc -DCMAKE_BUILD_TYPE=Release -DFLO_STATIC_FUSE=ON
           cmake --build build-plugin-tc -j"$(nproc)"
+          # Arch has libfuse3.so.4 and Ubuntu libfuse3.so.3: neither may be needed.
+          if readelf -d build-plugin-tc/flo-plugin-timecapsule | grep libfuse3; then
+            echo "Error: the Time Capsule plugin needs the system's libfuse3" >&2
+            exit 1
+          fi
 
       - name: Build Phone transfer plugin
         run: |
@@ -93,6 +102,8 @@ jobs:
 
       - name: Package
         id: pkg
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           cmake_ver=$(sed -n 's/^project(flo VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
           case "$GITHUB_REF" in
@@ -104,7 +115,7 @@ jobs:
               fi
               ;;
             *)
-              version="$cmake_ver-${GITHUB_SHA::7}"
+              version="${INPUT_VERSION:-$cmake_ver-${GITHUB_SHA::7}}"
               ;;
           esac
           name="flo-$version-linux-${{ matrix.arch }}"
