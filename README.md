@@ -160,7 +160,8 @@ next and what is left out of this phase.
   page in the thumbnail slot (List, Grid, inspector).
 - **File chooser for other programs**: `flo --portal` is an
   xdg-desktop-portal FileChooser backend (Open, Save, Save several), set up
-  at user level from Preferences → Default applications; see
+  at user level from Preferences → Default applications. A folder typed in
+  the path that isn't there is offered to be created, and saved into; see
   [docs/PORTAL.md](docs/PORTAL.md).
 - **Default applications** (Preferences): use Flo as the default file
   manager and as the file chooser, each confirmed and reversible.

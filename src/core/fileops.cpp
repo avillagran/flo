@@ -1471,6 +1471,41 @@ uint64_t FileOps::new_folder(std::string folder, std::string name) {
     });
 }
 
+uint64_t FileOps::new_folder_path(std::string path) {
+    return enqueue(impl_, OpKind::NewFolder, ConflictPolicy::KeepBoth, [path](Ctx &ctx) {
+        const std::string full = clean_path(absolute_path(path));
+        std::vector<std::string> missing; // outermost last
+        std::string at = full;
+        while (!exists_nofollow(at) && path_dirname(at) != at) {
+            missing.push_back(at);
+            at = path_dirname(at);
+        }
+        if (!folder_ok(ctx, at))
+            return;
+        std::string outermost;
+        for (auto it = missing.rbegin(); it != missing.rend(); ++it) {
+            if (::mkdir(it->c_str(), 0777) == 0) {
+                if (outermost.empty())
+                    outermost = *it;
+            } else if (errno != EEXIST || !is_dir(*it)) {
+                ctx.error("Couldn't create a folder here: " + std::string(std::strerror(errno)));
+                break;
+            }
+        }
+        if (!outermost.empty()) {
+            // The outermost folder stands for all of them: undo checks that
+            // nothing inside changed.
+            CreatedRecord rec;
+            if (record_created(outermost, rec, outermost == full))
+                ctx.entry.created.push_back(rec);
+            ctx.entry.label = "New folder " + quoted(full);
+        }
+        if (ctx.result.errors.empty())
+            ctx.result.created.push_back(full);
+        ctx.result.folder = path_dirname(full);
+    });
+}
+
 uint64_t FileOps::new_file(std::string folder, std::string name) {
     return enqueue(impl_, OpKind::NewFile, ConflictPolicy::KeepBoth, [folder, name](Ctx &ctx) {
         const std::string f = absolute_path(folder);

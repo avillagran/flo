@@ -25,8 +25,18 @@ Opening a file in the browser (Enter, a double click) picks it; folders open
 as usual. With `multiple` the marked files are picked; with `directory` the
 marked folders, or the folder shown when none is marked. Saving over an
 existing file asks first. `SaveFiles` saves every name of `files` in the
-folder shown (or the one marked folder). The picker starts in
-`current_folder` (home otherwise). Closing the window answers "cancelled";
+folder shown (or the one marked folder).
+
+Folders can be made on the way. The header's Create folder button (F7) makes
+one and goes into it, ready to save. When saving or choosing folders, a path
+typed in the header (Ctrl+L) that isn't there is offered to be created, with
+the parents it lacks: Enter creates it and goes there; the accept button
+creates it and answers in it ("Create and save"). A path still being typed
+counts when the accept button is pressed, so what is saved goes to that
+folder and not to the one shown behind the field. Nothing is created before
+the question is answered.
+
+The picker starts in `current_folder` (home otherwise). Closing the window answers "cancelled";
 the portal's `Request.Close` closes it. The portal's extra `choices` are
 answered with their defaults (Flo shows none of them). `parent_window` is
 not used yet: the picker is a normal top-level window.
@@ -120,7 +130,8 @@ dbus-daemon whose only service directory is the run's
 It checks `OpenFile` and `SaveFile` through the frontend
 (`tools/portal-client.py` stays on the bus until the answer, as applications
 do: the portal closes the requests of callers that leave), then `OpenFile`
-with `directory` and a cancel on the backend directly. The core tests cover
+with `directory`, a cancel, and saving into typed and new folders on the
+backend directly. The core tests cover
 the option parsing, the results and the choice rules (`tests/test_portal.cpp`)
 and the configuration edits (`tests/test_default_apps.cpp`), on private XDG
 directories only.

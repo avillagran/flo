@@ -856,8 +856,8 @@ void MainWindow::update_header() {
         {"pencil", fo::tr("Edit path"), key(Cmd::Location), false, true, [this] { edit_path(); }},
     };
     // Priorities for a narrow window (fit::fold_row): the view switcher
-    // (group 1) folds first, then the inspector and Edit path; Search,
-    // Actions and Preferences stay longest.
+    // (group 1) folds first, then the inspector, Edit path and Actions;
+    // Search, Preferences and Create folder stay longest.
     auto add = [&items](fo::ToolBar::Item it, int priority, int group = 0) {
         it.priority = priority;
         it.group = group;
@@ -865,6 +865,11 @@ void MainWindow::update_header() {
     };
     items[0].priority = 100;
     items[1].priority = 60;
+    // Always in reach, whatever the view and the scroll (the Folders
+    // section's own button scrolls away with it).
+    add({"folder-plus", fo::tr("Create folder"), key(Cmd::NewFolder), false, p->can_create(),
+         [this] { active_pane()->new_folder(); }},
+        92);
     add({"groups", fo::tr("Groups"), key(Cmd::ViewGroups), v == V::Groups, true, view(V::Groups)}, 40, 1);
     add({"list", fo::tr("List"), key(Cmd::ViewList), v == V::List, true, view(V::List)}, 40, 1);
     add({"grid", fo::tr("Grid"), key(Cmd::ViewGrid), v == V::Grid, true, view(V::Grid)}, 40, 1);
@@ -1198,6 +1203,10 @@ void MainWindow::run_omnibar(const std::string &text) {
         CommandPalette::open(this, fo::tr("Places"), fo::tr("Search a place\xE2\x80\xA6"), build(), q, build);
         return;
     }
+    if (std::string folder = picker_typed_folder(text); !folder.empty() && !exists_nofollow(folder)) {
+        picker_create(folder, false);
+        return;
+    }
     // "./>name" and "./:name" stay literal paths.
     if (active_pane()->go_typed(text))
         end_field();
@@ -1473,15 +1482,79 @@ bool MainWindow::picker_open(const std::string &path) {
     return true;
 }
 
+std::string MainWindow::picker_typed_folder(const std::string &text) const {
+    if (!picker_ || (!picker_->saving() && !picker_->req.directory) || text.empty() || text[0] == '>' ||
+        text[0] == ':' || is_network_uri(text) || (!uri_scheme(text).empty() && uri_scheme(text) != "file"))
+        return {};
+    const std::string cwd = active_pane()->folder();
+    return expand_typed(text, is_virtual_folder(cwd) ? xdg::home() : cwd);
+}
+
+void MainWindow::picker_create(const std::string &folder, bool accept) {
+    Pane *p = active_pane();
+    fo::Dialog::confirm(this, fo::tr("Create folder"),
+                        fo::i18n::arg(fo::tr("There's no folder %1"), "\xE2\x80\x9C" + tilde(folder) + "\xE2\x80\x9D"),
+                        accept && picker_->saving() ? fo::tr("Create and save") : fo::tr("Create"),
+                        [this, p, folder, accept](bool ok) {
+                            if (!ok)
+                                return; // the path stays in the field to be fixed
+                            p->create_and_open(folder, [this, accept] {
+                                if (accept)
+                                    picker_accept();
+                                else
+                                    picker_focus();
+                            });
+                        });
+}
+
+void MainWindow::picker_focus() {
+    if (!picker_)
+        return;
+    if (picker_->req.kind == PickerRequest::Kind::Save)
+        picker_bar_->focus_name();
+    else
+        active_pane()->focus_view();
+}
+
 void MainWindow::picker_accept() {
     if (!picker_)
         return;
     Pane *p = active_pane();
+    bool went = false;
+    if (field_mode_ == Field::Path && field_->value() != p->typed_path()) {
+        // A path still being typed counts: what is accepted goes there, not
+        // to the folder that happens to be shown behind it.
+        const std::string text = field_->value(), typed = picker_typed_folder(text);
+        if (typed.empty() && !text.empty()) {
+            run_omnibar(text);
+            return;
+        }
+        if (!typed.empty() && typed != p->folder()) {
+            if (exists_nofollow(typed) && !is_dir(typed)) {
+                run_omnibar(text); // a file: shown in its folder
+                return;
+            }
+            // What would stop the answer is said before a folder is made.
+            std::vector<std::string> uris;
+            std::string nav, why = picker_choice(picker_->req, typed, {}, {}, picker_bar_->name(), uris, nav);
+            if (!why.empty()) {
+                fo::Toast::show(this, fo::tr(why.c_str()), 2.5, fo::Toast::Error);
+                return;
+            }
+            if (!is_dir(typed)) {
+                picker_create(typed, true);
+                return;
+            }
+            p->navigate(typed);
+            went = true;
+        }
+    }
+    end_field(false);
     std::vector<std::string> marked = p->selected_paths();
     std::vector<bool> dirs;
     for (const auto &m : marked)
         dirs.push_back(is_dir(m));
-    if (picker_->req.kind == PickerRequest::Kind::Save)
+    if (picker_->req.kind == PickerRequest::Kind::Save || went)
         marked.clear(), dirs.clear(); // the name and the folder shown decide
     std::vector<std::string> uris;
     std::string nav;

@@ -1305,6 +1305,13 @@ void Pane::duplicate() {
         ops_->duplicate(paths);
 }
 
+bool Pane::can_create() const { return !folder_.empty() && !is_virtual_folder(folder_) && !in_trash_folder(folder_); }
+
+void Pane::create_and_open(const std::string &path, std::function<void()> then) {
+    after_open_ = std::move(then);
+    opening_op_ = ops_->new_folder_path(path);
+}
+
 void Pane::new_folder(const std::string &into) {
     const std::string target = into.empty() ? folder_ : into;
     if (target.empty() || is_virtual_folder(target) || in_trash_folder(target))
@@ -1317,7 +1324,12 @@ void Pane::new_folder(const std::string &into) {
                                  [this, target](bool ok, const std::string &name) {
                                      if (!ok)
                                          return;
-                                     ops_->new_folder(target, name);
+                                     // The file chooser goes into the new folder:
+                                     // it was made to pick or save there.
+                                     if (win_->picking())
+                                         create_and_open(path_join(target, name), [this] { win_->picker_focus(); });
+                                     else
+                                         ops_->new_folder(target, name);
                                  },
                                  0, -1);
     d->on_validate([d, target](const std::string &s) {
@@ -2498,6 +2510,16 @@ void Pane::op_done(const OpResult &r) {
         reload(true);
     }
     redraw();
+    if (opening_op_ && r.op == opening_op_) {
+        opening_op_ = 0;
+        auto then = std::move(after_open_);
+        after_open_ = nullptr;
+        if (r.ok && !r.created.empty()) {
+            navigate(r.created[0]);
+            if (then)
+                then(); // last: it may close the window
+        }
+    }
 }
 
 // --- Banner, layout, events ----------------------------------------------------

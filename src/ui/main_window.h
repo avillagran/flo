@@ -118,6 +118,8 @@ public:
     // when the picker took it.
     bool picker_open(const std::string &path);
     void picker_accept();
+    // Back to the name when saving, else to the listing.
+    void picker_focus();
     void picker_cancel();
     void picker_filter_changed();
     void session_owner(bool on) { session_owner_ = on; }
@@ -234,6 +236,12 @@ private:
     std::shared_ptr<PickerSession> picker_;
     PickerBar *picker_bar_ = nullptr;
     void picker_finish(const std::vector<std::string> &uris);
+    // The folder typed in the path field, when this picker saves or selects
+    // folders ("" when the text is something else).
+    std::string picker_typed_folder(const std::string &text) const;
+    // Asks to create a typed folder that isn't there and goes to it, then
+    // accepts too when `accept`.
+    void picker_create(const std::string &folder, bool accept);
     // Files' MC bar (Ctrl+Alt+B): shown from the setting; its height when shown.
     void toggle_operation_bar();
     std::string operation_reason(int i);

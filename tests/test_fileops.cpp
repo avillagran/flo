@@ -290,6 +290,33 @@ TEST(file_ops_copy_move_rename_undo) {
     CHECK(!r.ok);
 }
 
+TEST(file_ops_new_folder_path_makes_the_missing_parents) {
+    const std::string d = private_dir("ops-path");
+    Ops o;
+    OpResult r = o.wait(o.ops.new_folder_path(d + "/a/b/c/"));
+    CHECK(r.ok && r.created.size() == 1 && r.created[0] == d + "/a/b/c" && is_dir(d + "/a/b/c"));
+    // One undo takes the whole branch back, one redo returns it.
+    r = o.wait(o.ops.undo());
+    CHECK(r.ok && !exists(d + "/a"));
+    r = o.wait(o.ops.redo());
+    CHECK(r.ok && is_dir(d + "/a/b/c"));
+    // Something saved in it since: undo leaves it alone.
+    write_file(d + "/a/b/c/saved.txt", "kept");
+    r = o.wait(o.ops.undo());
+    CHECK(!r.ok && read_file(d + "/a/b/c/saved.txt") == "kept");
+    // Already there: fine, and nothing of it is Flo's to undo.
+    Ops again;
+    r = again.wait(again.ops.new_folder_path(d + "/a/b"));
+    CHECK(r.ok && r.created[0] == d + "/a/b");
+    again.wait(again.ops.undo());
+    CHECK(is_dir(d + "/a/b/c"));
+    // A file in the way, and the trash, are refused.
+    r = o.wait(o.ops.new_folder_path(d + "/a/b/c/saved.txt/x"));
+    CHECK(!r.ok && r.created.empty());
+    r = o.wait(o.ops.new_folder_path(trash::home_trash() + "/files/x/y"));
+    CHECK(!r.ok && !exists(trash::home_trash() + "/files/x"));
+}
+
 TEST(file_ops_new_folder_duplicate_trash_conflicts) {
     const std::string d = private_dir("ops2");
     Ops o;

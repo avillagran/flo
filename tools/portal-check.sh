@@ -94,6 +94,48 @@ sleep 4
 $X click 925 660 sleep 1.5
 check "Cancel answers response 1" "uint32 1" "$run/cancel.out"
 
+# 5. Save with a folder typed in the path field that isn't there: the accept
+#    button asks, creates it with its parents and answers inside it.
+gdbus_save() {
+  gdbus call --session --dest org.freedesktop.impl.portal.desktop.flo --object-path /org/freedesktop/portal/desktop \
+    --method org.freedesktop.impl.portal.FileChooser.SaveFile "/org/freedesktop/portal/desktop/request/1_1/$1" \
+    "" "" "Save $1" "{'current_folder': <b'$h/Documents'>, 'current_name': <'clip.mp4'>}" > "$run/$1.out" 2>&1
+}
+gdbus_save typed &
+sleep 4
+$X key ctrl+l sleep 0.3 key ctrl+a type "$h/Documents/New/Avatars" sleep 0.3 click 1035 660 sleep 0.6 \
+  shot "$run/typed-ask.png"
+check_not() { if [ -e "$2" ]; then echo "FAIL $1"; fail=1; else echo "PASS $1"; fi; }
+check_not "nothing is created before the answer" "$h/Documents/New"
+$X key Return sleep 1.5
+check "Save creates the typed folder and answers in it" "file://$h/Documents/New/Avatars/clip.mp4'" "$run/typed.out"
+[ -d "$h/Documents/New/Avatars" ] || { echo "FAIL the typed folder is there"; fail=1; }
+
+# 6. The same path, now there: it is used without a question, whatever
+#    folder is shown behind the field.
+gdbus_save there &
+sleep 4
+$X key ctrl+l sleep 0.3 key ctrl+a type "$h/Documents/New" sleep 0.3 click 1035 660 sleep 1.5
+check "Save goes to the typed folder, not the one shown" "file://$h/Documents/New/clip.mp4'" "$run/there.out"
+
+# 7. A new folder made in the chooser is entered, with the name focused:
+#    Enter saves there.
+gdbus_save made &
+sleep 4
+$X shot "$run/save-toolbar.png" key F7 sleep 0.5 key ctrl+a type "Made" key Return sleep 1.2 shot "$run/made.png" \
+  key Return sleep 1.5
+check "a folder made in the chooser is where it saves" "file://$h/Documents/Made/clip.mp4'" "$run/made.out"
+
+# 8. Enter in the path field asks, creates and goes there; Cancel in the
+#    question leaves the path to be fixed and makes nothing.
+gdbus_save enter &
+sleep 4
+$X key ctrl+l sleep 0.3 key ctrl+a type "$h/Documents/Typed" key Return sleep 0.6 key Escape sleep 0.5 \
+  shot "$run/enter-cancelled.png"
+check_not "Cancel creates nothing" "$h/Documents/Typed"
+$X key Return sleep 0.6 key Return sleep 1.2 shot "$run/enter.png" key Return sleep 1.5
+check "Enter creates the typed folder, Enter again saves" "file://$h/Documents/Typed/clip.mp4'" "$run/enter.out"
+
 kill $xdp 2>/dev/null
 sleep 0.3
 kill $bus $xvfb 2>/dev/null

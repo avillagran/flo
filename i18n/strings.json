@@ -188,6 +188,10 @@
   "plural": false
  },
  {
+  "source": "A file transfer is still in progress. Stopping now will cancel unfinished transfers.",
+  "plural": false
+ },
+ {
   "source": "A label holds 1 to 96 bytes.",
   "plural": false
  },
@@ -452,6 +456,10 @@
   "plural": false
  },
  {
+  "source": "Command copied.",
+  "plural": false
+ },
+ {
   "source": "Commands",
   "plural": false
  },
@@ -544,6 +552,10 @@
   "plural": false
  },
  {
+  "source": "Copy text",
+  "plural": false
+ },
+ {
   "source": "Copy the path",
   "plural": false
  },
@@ -553,6 +565,10 @@
  },
  {
   "source": "Copy to…",
+  "plural": false
+ },
+ {
+  "source": "Copy URL",
   "plural": false
  },
  {
@@ -601,6 +617,10 @@
  },
  {
   "source": "Create and organize",
+  "plural": false
+ },
+ {
+  "source": "Create and save",
   "plural": false
  },
  {
@@ -2176,6 +2196,14 @@
   "plural": false
  },
  {
+  "source": "Stop",
+  "plural": false
+ },
+ {
+  "source": "Stop transfer?",
+  "plural": false
+ },
+ {
   "source": "Subfolders not watched · not a snapshot",
   "plural": false
  },
@@ -2229,6 +2257,10 @@
  },
  {
   "source": "Text",
+  "plural": false
+ },
+ {
+  "source": "Text copied.",
   "plural": false
  },
  {
@@ -2404,6 +2436,10 @@
   "plural": false
  },
  {
+  "source": "Try again",
+  "plural": false
+ },
+ {
   "source": "Type",
   "plural": false
  },
@@ -2481,6 +2517,10 @@
  },
  {
   "source": "Updating…",
+  "plural": false
+ },
+ {
+  "source": "URL copied.",
   "plural": false
  },
  {

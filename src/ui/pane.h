@@ -115,6 +115,12 @@ public:
     void rename();
     void duplicate();
     void new_folder(const std::string &into = {});
+    // Whether a folder can be made in the one shown (not in Recents,
+    // Starred or the trash).
+    bool can_create() const;
+    // Makes `path` and the parents it lacks, goes there, then runs `then`
+    // (not when it failed: the pane says why).
+    void create_and_open(const std::string &path, std::function<void()> then = {});
     void delete_selected();
     void confirm_delete(const std::vector<std::string> &paths, bool direct = false);
     void empty_trash();
@@ -229,6 +235,9 @@ private:
         Pane &pane;
     };
     void op_done(const OpResult &r);
+    // What follows a folder being made (create_and_open), by operation.
+    uint64_t opening_op_ = 0;
+    std::function<void()> after_open_;
     void op_progress(const OpProgress &p);
     void op_conflict(const OpConflict &c);
     void ask_mount(const MountRequest &r);

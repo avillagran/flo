@@ -126,6 +126,10 @@ public:
     uint64_t rename(std::string path, std::string new_name);
     // "New Folder", "New Folder 2", ... unless a name is given.
     uint64_t new_folder(std::string folder, std::string name = {});
+    // The folder `path` with the parents it lacks (the file chooser's typed
+    // folder). One undo takes back everything it made, while untouched. A
+    // folder that is already there is a success that made nothing.
+    uint64_t new_folder_path(std::string path);
     // Files' New file (Ctrl+N): an empty file created exclusively (never
     // replacing anything, never through a link), recorded for undo: undo
     // sends it to the trash while it is still empty and untouched since.
