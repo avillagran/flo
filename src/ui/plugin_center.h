@@ -54,6 +54,8 @@ public:
     void install(MainWindow *win, const std::string &id);
 
 private:
+    // Before a plugin goes: folders of its mounts, its transfer and its work.
+    void let_go(const std::string &id) const;
     void exec(MainWindow *win, const std::string &id, const plugins::PluginAction &action,
               const std::string &payload);
     void start(const std::string &id, const std::string &what);

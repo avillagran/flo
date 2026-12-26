@@ -39,6 +39,10 @@ int compare_versions(const std::string &a, const std::string &b);
 // Extracts the release tag from a GitHub redirect URL (.../releases/tag/<tag>).
 std::string parse_tag_from_redirect_url(const std::string &url);
 
+// The tag of the latest release; "" with `error` set when unknown. Uses
+// the network: never on the UI thread.
+std::string fetch_latest_tag(const std::string &repo, std::string &error);
+
 std::string host_os();
 std::string host_arch();
 std::string release_asset_name(const std::string &version, const std::string &os = host_os(),

@@ -177,16 +177,16 @@ bool PluginSession::start(const std::string &entry_path, const std::string &sess
         error = "Could not start plugin session process";
         return false;
     }
-    const int flags = ::fcntl(child_.from_child, F_GETFL, 0);
-    if (flags >= 0)
-        ::fcntl(child_.from_child, F_SETFL, flags | O_NONBLOCK);
-
     const std::string init = build_init_payload(opts);
     if (!write_to_child(child_, init)) {
         kill_pipe_child(child_);
         error = "Could not send session configuration to plugin";
         return false;
     }
+    // Only now: a long selection doesn't fit in the socket at once.
+    const int flags = ::fcntl(child_.from_child, F_GETFL, 0);
+    if (flags >= 0)
+        ::fcntl(child_.from_child, F_SETFL, flags | O_NONBLOCK);
     return true;
 }
 

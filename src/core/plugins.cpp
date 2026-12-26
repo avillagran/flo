@@ -240,29 +240,6 @@ std::string env_or(const char *name, const char *fallback) {
     return fallback;
 }
 
-std::string resolve_latest_tag(const std::string &repo, std::string &error) {
-    const std::string url = "https://api.github.com/repos/" + repo + "/releases/latest";
-    RunOptions opt;
-    opt.timeout_ms = 20000;
-    const ProcessResult r = run_process(
-        {"curl", "-q", "-fsSL", "--proto", "=https", "--proto-redir", "=https", "-H", "Accept: application/vnd.github+json", "-H", "User-Agent: flo", url}, opt);
-    if (!r.ok()) {
-        error = "Could not query latest Flo release: " + trim(r.err.empty() ? "network error" : r.err);
-        return {};
-    }
-    json::Value root;
-    if (!json::parse(r.out, root) || !root.is_object()) {
-        error = "Invalid response from GitHub Releases API";
-        return {};
-    }
-    const std::string tag = root["tag_name"].str();
-    if (tag.empty()) {
-        error = "No published release found for " + repo;
-        return {};
-    }
-    return tag;
-}
-
 bool verify_tar_safe(const std::string &archive, std::string &error) {
     RunOptions opt;
     opt.timeout_ms = 15000;
@@ -556,7 +533,7 @@ bool install_plugin(const std::string &id_or_archive, const std::string &version
         std::string base_url = env_or("FLO_PLUGIN_BASE_URL", "");
         std::string ver = version;
         if (base_url.empty()) {
-            std::string tag = ver.empty() ? resolve_latest_tag(repo, error)
+            std::string tag = ver.empty() ? updater::fetch_latest_tag(repo, error)
                                           : (ver[0] == 'v' ? ver : "v" + ver);
             if (tag.empty())
                 return false;
@@ -654,10 +631,10 @@ bool install_plugin(const std::string &id_or_archive, const std::string &version
     ::chmod(loaded.entry_path.c_str(), 0755);
 
     const std::string dest = path_join(base, loaded.id);
-    const std::string backup = path_join(base, ".backup-" + loaded.id + "-" + std::to_string(::getpid()));
+    // Of this install alone: another one at the same time has its own.
+    const std::string backup = path_join(stage, "previous");
     bool had_old = exists_nofollow(dest);
     if (had_old) {
-        remove_tree(backup);
         if (::rename(dest.c_str(), backup.c_str()) != 0) {
             error = "Could not replace existing plugin: " + std::string(std::strerror(errno));
             return false;
@@ -670,10 +647,14 @@ bool install_plugin(const std::string &id_or_archive, const std::string &version
         error = "Could not install plugin: " + why;
         return false;
     }
-    if (had_old)
-        remove_tree(backup);
     if (installed_id)
         *installed_id = loaded.id;
+    // Removing it stopped its timers and mounts, and kept its setup: with
+    // that, they come back. An update left them running.
+    PluginInfo fresh;
+    std::string ignored;
+    if (!had_old && load_manifest_dir(dest, fresh))
+        switch_plugin(fresh, true, ignored);
     return true;
 }
 
@@ -756,6 +737,20 @@ PluginStatus query_status(const PluginInfo &plugin, int timeout_ms, bool mounts_
     }
     json::Value root;
     if (!json::parse(r.out, root) || !root.is_object()) {
+        // The loader's own words: "error while loading shared libraries: libx.so.0: cannot open...".
+        static const std::string lib_error = "error while loading shared libraries: ";
+        const std::size_t at = r.err.find(lib_error);
+        if (r.exit_code == 127 && at != std::string::npos) {
+            const std::size_t from = at + lib_error.size();
+            st.ok = true;
+            st.dependency_missing = "Needs a library that isn't installed: " + r.err.substr(from, r.err.find(':', from) - from);
+            return st;
+        }
+        if (r.exit_code == 127 && r.err.find("python3") != std::string::npos) {
+            st.ok = true;
+            st.dependency_missing = "Needs Python 3. Install the package python (python3 on Debian and Ubuntu).";
+            return st;
+        }
         st.error = trim(r.err.empty() ? "Plugin returned invalid status JSON" : r.err);
         return st;
     }

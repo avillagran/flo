@@ -181,6 +181,8 @@ public:
     void drop_into(const std::vector<std::string> &paths, const std::string &folder);
     void start_drag();
     bool escape();
+    // Ends the work a plugin's tool is doing here.
+    void cancel_job_of(const std::string &plugin_id);
     // A recursive search below the folder (Ctrl+Shift+F); "" ends it.
     void set_query(const std::string &q);
     const std::string &query() const { return query_; }
@@ -274,6 +276,9 @@ private:
     void zoom_rects(int &minus_x, int &plus_x, int &y) const;
     int grid_header_y_ = 0;
     std::string banner_text(bool &error, bool &progress) const;
+    // A file operation is what the banner tells about (copies have a card).
+    bool op_in_banner() const { return progress_on_ && !copy_card(); }
+    void cancel_job();
     void wire(FileView *v);
     std::vector<fo::MenuItem> menu_for(int index, FolderModel *where, const std::string &folder);
     std::vector<fo::MenuItem> share_menu(const std::vector<std::string> &paths, const std::string &target);
@@ -285,6 +290,7 @@ private:
     // Plugins' tools (pane_tools.cpp): one job at a time in each pane.
     struct ToolJob {
         CancelToken cancel;
+        std::string plugin;
         std::string text;
         double fraction = -1;
     };
@@ -293,9 +299,8 @@ private:
     void pick_target(const plugins::InstalledTool &t, const std::vector<std::string> &paths);
     void run_tool_job(const plugins::InstalledTool &t, const std::vector<std::string> &paths,
                       const std::string &target, const std::string &fields);
-    std::shared_ptr<ToolJob> begin_job(const std::string &text);
+    std::shared_ptr<ToolJob> begin_job(const std::string &text, const std::string &plugin);
     void end_job();
-    void cancel_job();
     void job_done(const plugins::JobResult &r, const std::string &where);
     void read_emblems();
     bool emblems_busy_ = false, emblems_again_ = false;

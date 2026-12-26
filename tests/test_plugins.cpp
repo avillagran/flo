@@ -1,6 +1,7 @@
 #include "harness.h"
 
 #include "core/fsutil.h"
+#include "core/plugin_session.h"
 #include "core/plugins.h"
 #include "core/process.h"
 #include "core/settings.h"
@@ -64,6 +65,8 @@ TEST(plugins_catalog_install_status_action_remove) {
                "  printf '{\"ok\":true,\"message\":\"echo:%s\",\"open_path\":\"/tmp/demo-mnt\"}\\n' \"$(printf '%s' \"$body\" | tr -cd 'a-zA-Z0-9:_-')\"\n"
                "elif [ \"$cmd\" = cleanup ]; then\n"
                "  echo cleaned > " + marker + "\n"
+               "elif [ \"$cmd\" = enable ]; then\n"
+               "  echo on >> " + marker + ".on\n"
                "fi\n");
     ::chmod(script.c_str(), 0755);
 
@@ -139,6 +142,21 @@ TEST(plugins_catalog_install_status_action_remove) {
     // Installing over it replaces it.
     CHECK(plugins::install_plugin(tarball, "", err, &inst_id));
     CHECK(::symlink(kept.c_str(), path_join(info.install_dir, "link").c_str()) == 0);
+    // What it had running comes back with a new install; an update left it.
+    CHECK_EQ(read_file(marker + ".on"), std::string("on\n"));
+
+    // One that can't start says what is missing.
+    plugins::PluginInfo lame = info;
+    lame.entry_path = path_join(sandbox, "lame.sh");
+    write_file(lame.entry_path, "#!/bin/sh\necho \"$0: error while loading shared libraries: libqrencode.so.4: cannot open "
+                                "shared object file: No such file or directory\" >&2\nexit 127\n");
+    ::chmod(lame.entry_path.c_str(), 0755);
+    CHECK_EQ(plugins::query_status(lame).dependency_missing,
+             std::string("Needs a library that isn't installed: libqrencode.so.4"));
+    lame.entry_path = path_join(sandbox, "lame-python.sh");
+    write_file(lame.entry_path, "#!/usr/bin/env no-such-python3\n");
+    ::chmod(lame.entry_path.c_str(), 0755);
+    CHECK_EQ(plugins::query_status(lame).dependency_missing.rfind("Needs Python 3", 0), std::size_t(0));
 
     CHECK(plugins::remove_plugin("demo", err));
     CHECK(exists_nofollow(path_join(kept, "file.txt")));
@@ -195,4 +213,20 @@ TEST(plugin_mount_look_and_name_round_trip) {
         CHECK_EQ(look->color, std::string("blue"));
     }
     CHECK_EQ(loaded.net_name(key), std::string("Mi Google Drive"));
+}
+
+TEST(plugin_session_takes_a_long_selection) {
+    // More than fits in the socket, given to a plugin that is slow to read.
+    const std::string entry = path_join(private_dir("session"), "slow.sh");
+    CHECK(atomic_write_file(entry, "#!/bin/sh\nsleep 0.2\nn=$(head -n 1 | wc -c)\n"
+                                   "echo \"{\\\"event\\\":\\\"text\\\",\\\"text\\\":\\\"$n\\\"}\"\n", 0755));
+    plugins::SessionStartOptions opts;
+    for (int i = 0; i < 20000; ++i)
+        opts.paths.push_back("/a/long/folder/name/that/repeats/file-" + std::to_string(i));
+    plugins::PluginSession sess;
+    std::string err;
+    CHECK(sess.start(entry, "transfer", opts, err));
+    plugins::SessionEvent ev;
+    CHECK(sess.wait_event(ev, 5000));
+    CHECK(std::atoi(ev.text.c_str()) > 800000);
 }

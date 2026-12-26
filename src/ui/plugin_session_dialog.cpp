@@ -174,7 +174,17 @@ void PluginSessionDialog::start_session() {
     redraw();
 }
 
-void PluginSessionDialog::closing() {
+// A window closed with its dialog open deletes it without closing().
+PluginSessionDialog::~PluginSessionDialog() { end_session(); }
+
+void PluginSessionDialog::closing() { end_session(); }
+
+void PluginSessionDialog::close_for(const std::string &plugin_id) {
+    if (g_session_open && g_session_open->plugin_.id == plugin_id)
+        g_session_open->close();
+}
+
+void PluginSessionDialog::end_session() {
     Fl::remove_timeout(on_connect_nudge, this);
     if (watched_fd_ >= 0) {
         Fl::remove_fd(watched_fd_);

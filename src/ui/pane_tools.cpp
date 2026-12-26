@@ -83,7 +83,7 @@ void Pane::start_tool(const plugins::InstalledTool &t, const std::vector<std::st
 
 // Asks the plugin what there is to send to, then the user which one.
 void Pane::pick_target(const plugins::InstalledTool &t, const std::vector<std::string> &paths) {
-    auto job = begin_job(fo::tr(t.tool.pick.c_str()));
+    auto job = begin_job(fo::tr(t.tool.pick.c_str()), t.plugin.id);
     auto out = std::make_shared<plugins::TargetList>();
     const std::string request = plugins::tool_request(paths, folder_);
     std::weak_ptr<char> weak = alive_.weak();
@@ -117,10 +117,11 @@ void Pane::pick_target(const plugins::InstalledTool &t, const std::vector<std::s
     }).detach();
 }
 
-std::shared_ptr<Pane::ToolJob> Pane::begin_job(const std::string &text) {
+std::shared_ptr<Pane::ToolJob> Pane::begin_job(const std::string &text, const std::string &plugin) {
     message_.clear();
     job_ = std::make_shared<ToolJob>();
     job_->text = text;
+    job_->plugin = plugin;
     place_children();
     redraw();
     return job_;
@@ -130,6 +131,11 @@ void Pane::end_job() {
     job_.reset();
     place_children();
     redraw();
+}
+
+void Pane::cancel_job_of(const std::string &plugin_id) {
+    if (job_ && job_->plugin == plugin_id)
+        cancel_job();
 }
 
 void Pane::cancel_job() {
@@ -143,7 +149,7 @@ void Pane::run_tool_job(const plugins::InstalledTool &t, const std::vector<std::
                         const std::string &target, const std::string &fields) {
     if (job_)
         return;
-    auto job = begin_job(std::string(fo::tr(t.tool.label.c_str())));
+    auto job = begin_job(std::string(fo::tr(t.tool.label.c_str())), t.plugin.id);
     const std::string request = plugins::tool_request(paths, folder_, target, fields), where = folder_;
     std::weak_ptr<char> weak = alive_.weak();
     auto poster = App::get().queue().poster();

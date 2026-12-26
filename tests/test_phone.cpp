@@ -664,3 +664,25 @@ TEST(phone_plugin_keeps_its_port_and_says_when_it_is_busy) {
     ::close(fd);
     CHECK_EQ(ask_firewall(bin, "", port, false).port, port); // "Try again"
 }
+
+TEST(phone_plugin_says_when_files_are_left_out) {
+    const char *bin = std::getenv("FLO_PHONE_PLUGIN");
+    CHECK(bin != nullptr && *bin != '\0');
+    if (!bin || !*bin)
+        return;
+    const std::string dir = private_dir("phone-many");
+    plugins::SessionStartOptions opts;
+    for (int i = 0; i < 1100; ++i)
+        opts.paths.push_back(write_file(path_join(dir, "a-file-with-a-long-name-to-fill-the-first-line-" + std::to_string(i)), "x"));
+    opts.bind_ip = "127.0.0.1";
+    opts.port = -1;
+    plugins::PluginSession sess;
+    std::string err;
+    CHECK(sess.start(bin, "transfer", opts, err));
+    plugins::SessionEvent ev;
+    CHECK(sess.wait_event(ev, 5000));
+    CHECK(ev.type == plugins::SessionEvent::Type::Ready);
+    CHECK_EQ(ev.send_count, 1024);
+    CHECK(sess.wait_event(ev, 3000));
+    CHECK(ev.type == plugins::SessionEvent::Type::Notice && ev.text.rfind("Only 1024 files", 0) == 0);
+}

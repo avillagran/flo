@@ -455,6 +455,8 @@ ParsedVersion parse_version(const std::string &raw) {
     return pv;
 }
 
+} // namespace
+
 std::string fetch_latest_tag(const std::string &repo, std::string &error) {
     if (xdg::find_program("curl").empty()) {
         error = "curl is required to check for updates";
@@ -494,6 +496,8 @@ std::string fetch_latest_tag(const std::string &repo, std::string &error) {
     }
     return tag;
 }
+
+namespace {
 
 bool remote_asset_exists(const std::string &repo, const std::string &norm_tag, const std::string &filename) {
     if (xdg::find_program("curl").empty())

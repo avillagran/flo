@@ -99,7 +99,7 @@ Pane::Pane(MainWindow *win, int x, int y, int w, int h, const std::string &folde
     list_header_->on_sort([this](int c) { sort_clicked(c); });
     dismiss_->on_click([this] { dismiss_message(); });
     cancel_->on_click([this] {
-        if (ops_ && progress_on_)
+        if (ops_ && op_in_banner())
             ops_->cancel(progress_.op);
         else
             cancel_job();
@@ -1750,7 +1750,7 @@ void Pane::start_drag() {
 }
 
 bool Pane::escape() {
-    if (job_ && !progress_on_) {
+    if (job_ && !op_in_banner()) {
         cancel_job();
         return true;
     }
@@ -2582,7 +2582,7 @@ std::string Pane::banner_text(bool &error, bool &progress) const {
         error = true;
         return fo::tr(model_.error.c_str()); // the core's sentences are in the catalogs
     }
-    if (progress_on_ && !copy_card()) {
+    if (op_in_banner()) {
         progress = true;
         std::string verb;
         switch (progress_.kind) {
@@ -2894,7 +2894,7 @@ void Pane::draw() {
         int r = t.radius() > 0 ? 7 : 0;
         fo::paint::round_fill(x() + 16, top, w() - 32, bh - 4, r, err ? t.tint(t.red(), 0.16) : t.card());
         int right = x() + w() - 12 - (dismiss_->visible() ? 40 : cancel_->visible() ? 100 : 0);
-        const bool of_job = prog && !progress_on_ && job_;
+        const bool of_job = prog && !op_in_banner() && job_;
         if (prog && (of_job ? job_->fraction >= 0 : progress_.bytes_total > 0)) {
             double f = of_job ? job_->fraction
                               : std::min(1.0, double(progress_.bytes_done) / double(progress_.bytes_total));
@@ -3413,7 +3413,7 @@ void Pane::spin_banner(void *data) {
     auto *p = static_cast<Pane *>(data);
     bool err = false, prog = false;
     const bool active = !p->banner_text(err, prog).empty() && !err &&
-                        (prog ? !p->progress_on_ && p->job_ && p->job_->fraction < 0
+                        (prog ? !p->op_in_banner() && p->job_ && p->job_->fraction < 0
                               : !p->busy_.empty() || p->searching_);
     if (!active || !fo::anim::enabled()) {
         p->banner_spinning_ = false;

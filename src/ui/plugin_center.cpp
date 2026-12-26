@@ -3,9 +3,11 @@
 #include "ui/app.h"
 #include "ui/main_window.h"
 #include "ui/pane.h"
+#include "ui/plugin_session_dialog.h"
 #include "ui/settings_sheet.h"
 
 #include "core/plugin_catalog.h"
+#include "core/updater.h"
 
 #include "fltk-omarchy/dialog.h"
 #include "fltk-omarchy/i18n.h"
@@ -101,7 +103,8 @@ void PluginCenter::query_all() {
 }
 
 void PluginCenter::refresh() {
-    if (!App::get().settings().auto_updates || std::getenv("FLO_NO_UPDATE_CHECK"))
+    // Packages have no switch for updates: the list is asked for there too.
+    if ((updater::self_update_enabled() && !App::get().settings().auto_updates) || std::getenv("FLO_NO_UPDATE_CHECK"))
         return;
     auto changed = std::make_shared<bool>(false);
     fo::tasks::run([changed] { *changed = plugins::refresh_catalog(); },
@@ -111,6 +114,22 @@ void PluginCenter::refresh() {
                        reload();
                        SettingsSheet::refresh_open();
                    });
+}
+
+void PluginCenter::let_go(const std::string &id) const {
+    if (const auto *st = status(id))
+        for (const auto &m : st->mounts)
+            MainWindow::leave_folder(m.path);
+    for (const auto &m : App::get().places().plugin_mounts) // not asked yet
+        if (m.plugin_id == id)
+            MainWindow::leave_folder(m.path);
+    PluginSessionDialog::close_for(id);
+    for (MainWindow *w : App::get().windows()) {
+        for (Pane *p : w->tab_panes())
+            p->cancel_job_of(id);
+        if (Pane *p = w->pane(1))
+            p->cancel_job_of(id);
+    }
 }
 
 void PluginCenter::set_on(MainWindow *win, const std::string &id, bool on) {
@@ -123,9 +142,7 @@ void PluginCenter::set_on(MainWindow *win, const std::string &id, bool on) {
         return;
     }
     if (!on)
-        if (const auto *st = status(id))
-            for (const auto &m : st->mounts)
-                MainWindow::leave_folder(m.path);
+        let_go(id);
     start(id, fo::i18n::arg(on ? fo::tr("Turning on %1\xE2\x80\xA6") : fo::tr("Turning off %1\xE2\x80\xA6"), fo::tr(p->name.c_str())));
     auto ok = std::make_shared<bool>(false);
     auto err = std::make_shared<std::string>();
@@ -163,9 +180,7 @@ void PluginCenter::remove(MainWindow *win, const std::string &id) {
         [this, win, id, name](bool yes) {
             if (!yes)
                 return;
-            if (const auto *st = status(id))
-                for (const auto &m : st->mounts)
-                    MainWindow::leave_folder(m.path);
+            let_go(id);
             start(id, fo::i18n::arg(fo::tr("Removing %1\xE2\x80\xA6"), name));
             auto ok = std::make_shared<bool>(false);
             auto err = std::make_shared<std::string>();
@@ -254,7 +269,7 @@ void PluginCenter::update(MainWindow *win, const std::string &id) {
     start(id, fo::i18n::arg(fo::tr("Updating %1\xE2\x80\xA6"), name));
     auto ok = std::make_shared<bool>(false);
     auto err = std::make_shared<std::string>();
-    fo::tasks::run([id, ok, err] { *ok = plugins::install_plugin(id, "", *err); },
+    fo::tasks::run([id, ok, err] { *ok = plugins::install_plugin(id, FLO_VERSION, *err); },
                    [this, win, ok, err, id, name] {
                        plugins::forget_active_plugins();
                        if (*ok)

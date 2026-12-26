@@ -348,8 +348,10 @@ void App::refresh_shares() {
 }
 
 void App::refresh_plugin_mounts() {
-    if (plugin_refreshing_)
+    if (plugin_refreshing_) {
+        plugin_refresh_again_ = true; // what changed since it asked
         return;
+    }
     if (!plugins::has_installed_plugins()) {
         if (!places_.plugin_mounts.empty()) {
             places_.plugin_mounts.clear();
@@ -363,10 +365,14 @@ void App::refresh_plugin_mounts() {
         [out] { *out = plugins::query_all_mounts(); },
         [this, out] {
             plugin_refreshing_ = false;
-            if (*out == places_.plugin_mounts)
-                return;
-            places_.plugin_mounts = std::move(*out);
-            places_changed();
+            if (*out != places_.plugin_mounts) {
+                places_.plugin_mounts = std::move(*out);
+                places_changed();
+            }
+            if (plugin_refresh_again_) {
+                plugin_refresh_again_ = false;
+                refresh_plugin_mounts();
+            }
         });
 }
 

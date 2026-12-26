@@ -24,6 +24,10 @@ public:
                                      const std::vector<std::string> &paths, const std::string &dest_folder,
                                      std::function<void(const std::string &)> on_saved);
 
+    ~PluginSessionDialog() override;
+    // Closes the open session of that plugin (it was switched off).
+    static void close_for(const std::string &plugin_id);
+
     void draw() override;
     int handle(int event) override;
     void relayout() override;
@@ -32,6 +36,7 @@ protected:
     void closing() override;
 
 private:
+    void end_session();
     struct TransferRow {
         std::string id;
         std::string name;

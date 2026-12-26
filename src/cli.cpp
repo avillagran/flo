@@ -287,8 +287,8 @@ int cmd_restore(const Args &a) {
 
 int cmd_plugin(const Args &a) {
     const std::string sub = a.paths.empty() ? std::string("list") : a.paths[0];
+    plugins::set_switched_off(Settings::load().plugins_off);
     if (sub == "list") {
-        plugins::set_switched_off(Settings::load().plugins_off);
         plugins::refresh_catalog();
         auto list = plugins::list_plugins();
         list.erase(std::remove_if(list.begin(), list.end(), [](const auto &p) { return !p.offered; }), list.end());

@@ -197,7 +197,7 @@ private:
     int bookmarks_watch_ = 0;
     bool devices_started_ = false, polling_ = false;
     bool gvfs_checking_ = false, gvfs_failed_ = false;
-    bool plugin_refreshing_ = false;
+    bool plugin_refreshing_ = false, plugin_refresh_again_ = false;
     unsigned network_ticks_ = 0;
     std::string mountinfo_; // when the plugins were last asked for mounts
     int network_jobs_ = 0;

@@ -13,6 +13,7 @@
 // it steps to, and each side follows the other.
 
 #include "core/plugin_tools.h"
+#include "core/plugins.h"
 #include "core/entry.h"
 #include "core/event_queue.h"
 #include "core/fsutil.h"
@@ -574,7 +575,9 @@ int run_preview(int argc, char **argv) {
     opts.app_class = "flo-preview";
     fo::init(opts);
     fo::icon::set_style(fo::icon::Style::Folio); // the icon line of the windows
-    ui::apply_look(Settings::load());
+    const Settings settings = Settings::load();
+    plugins::set_switched_off(settings.plugins_off);
+    ui::apply_look(settings);
     EventQueue queue;
     Fl::add_fd(queue.fd(), FL_READ, [](int, void *q) { static_cast<EventQueue *>(q)->dispatch(); }, &queue);
     auto *win = new ui::PreviewWindow(queue, path, hidden, sort);

@@ -113,9 +113,16 @@ bool refresh_catalog(int max_age) {
     std::lock_guard<std::mutex> lock(mutex);
     const std::string url = catalog_url(), path = cache_path();
     const std::time_t now = std::time(nullptr);
-    struct stat st{};
     const auto fresh = [&](std::time_t when) { return when <= now && now - when < max_age; };
-    if (url.empty() || (tried && fresh(tried)) || (::stat(path.c_str(), &st) == 0 && fresh(st.st_mtime)))
+    // One kept by an older Flo isn't used, whatever its age.
+    const auto kept_is_fresh = [&] {
+        struct stat st{};
+        std::string text;
+        json::Value root;
+        return ::stat(path.c_str(), &st) == 0 && fresh(st.st_mtime) &&
+               read_file_capped(path, kMaxCatalog, text, false) && parse_catalog(text, root);
+    };
+    if (url.empty() || (tried && fresh(tried)) || kept_is_fresh())
         return false;
     tried = now;
     RunOptions opt;
