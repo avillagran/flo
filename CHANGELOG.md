@@ -5,6 +5,16 @@ Changelog shows this file, and the release notes on GitHub are its latest
 section, so entries are plain sentences: no commits, no file names. Every
 version has a date and lists under `New`, `Improved` and `Fixed`.
 
+## 0.0.10 - 2026-12-29
+
+### Improved
+- In Omarchy's package, the plugins offered are always the ones reviewed with it, in the same version as Flo.
+- In Omarchy's package, Flo's icon follows the theme without writing anything in your Omarchy configuration.
+
+### Fixed
+- Google Drive says when two folders can't be synced both ways because their paths are too long.
+- A plugin is refused when its checksum belongs to another file.
+
 ## 0.0.9 - 2026-12-26
 
 ### New
