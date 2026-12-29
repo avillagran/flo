@@ -159,7 +159,10 @@ void PluginCenter::install(MainWindow *win, const std::string &id) {
     start(id, fo::i18n::arg(fo::tr("Installing %1\xE2\x80\xA6"), name));
     auto ok = std::make_shared<bool>(false);
     auto err = std::make_shared<std::string>();
-    fo::tasks::run([id, ok, err] { *ok = plugins::install_plugin(id, "", *err); },
+    fo::tasks::run([id, ok, err] {
+                       plugins::refresh_catalog(); // it may have been withdrawn
+                       *ok = plugins::install_plugin(id, "", *err);
+                   },
                    [this, win, ok, err, id, name] {
                        if (*ok) {
                            App::get().set_plugin_on(id, true);

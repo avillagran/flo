@@ -348,7 +348,7 @@ unsigned switched_off_turn() {
 }
 
 bool PluginInfo::outdated() const {
-    return official && installed && !version.empty() && updater::compare_versions(version, FLO_VERSION) < 0;
+    return official && installed && (!beta || beta_offered()) && !version.empty() && updater::compare_versions(version, FLO_VERSION) < 0;
 }
 
 bool switched_off(const std::string &id) {
@@ -480,6 +480,9 @@ bool install_plugin(const std::string &id_or_archive, const std::string &version
     error.clear();
     // The plugin made with this Flo; a Flo that was never released takes
     // the latest one.
+    const bool fixed = fixed_plugins();
+    if (fixed && version.empty() && valid_plugin_id(id_or_archive))
+        return install_plugin(id_or_archive, FLO_VERSION, error, installed_id);
     if (version.empty() && !std::getenv("FLO_PLUGIN_BASE_URL") && valid_plugin_id(id_or_archive) &&
         install_plugin(id_or_archive, FLO_VERSION, error, installed_id))
         return true;
@@ -520,7 +523,15 @@ bool install_plugin(const std::string &id_or_archive, const std::string &version
             error = "Unknown plugin: " + id_or_archive;
             return false;
         }
-        if (!info.offered) {
+        if (!version.empty() && !updater::valid_tag(version)) {
+            error = "Invalid version: " + version;
+            return false;
+        }
+        if (fixed && updater::normalize_version(version) != FLO_VERSION) {
+            error = std::string("This package of Flo installs only plugins of its own version, ") + FLO_VERSION;
+            return false;
+        }
+        if (info.beta && !beta_offered()) {
             error = info.name + " is still in beta: this package of Flo offers only tested plugins";
             return false;
         }
@@ -574,23 +585,8 @@ bool install_plugin(const std::string &id_or_archive, const std::string &version
             error = "Checksum download failed (" + filename + ".sha256)";
             return false;
         }
-        RunOptions chk_opt;
-        chk_opt.cwd = stage;
-        chk_opt.timeout_ms = 15000;
-        std::vector<std::string> chk_argv;
-        if (!xdg::find_program("sha256sum").empty()) {
-            chk_argv = {"sha256sum", "-c", sha_path};
-        } else if (!xdg::find_program("shasum").empty()) {
-            chk_argv = {"shasum", "-a", "256", "-c", sha_path};
-        } else {
-            error = "sha256sum or shasum is required to verify plugin downloads";
+        if (!updater::check_sha256(archive_path, sha_path, filename, error))
             return false;
-        }
-        const ProcessResult chk = run_process(chk_argv, chk_opt);
-        if (!chk.ok()) {
-            error = "SHA-256 verification failed for " + filename;
-            return false;
-        }
     }
 
     if (!verify_tar_safe(archive_path, error))

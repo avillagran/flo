@@ -6,6 +6,7 @@
 #include "core/plugin_catalog.h"
 #include "core/plugin_tools.h"
 #include "core/process.h"
+#include "core/updater.h"
 #include "core/xdg.h"
 
 #include <chrono>
@@ -270,6 +271,7 @@ TEST(plugin_catalog_marks_betas_and_follows_the_repository) {
         return;
     const std::string root = private_dir("plugin-catalog"), served = path_join(root, "catalog.json"),
                       cache = path_join(root, "cache/flo/plugins.json");
+    Env live("FLO_TEST_FIXED_PLUGINS", "0"); // also when a package's build runs the tests
     Env data("XDG_DATA_HOME", path_join(root, "data")), cached("XDG_CACHE_HOME", path_join(root, "cache")),
         url("FLO_PLUGIN_CATALOG_URL", "file://" + served);
     const auto get = [](const char *id) {
@@ -316,4 +318,83 @@ TEST(plugin_catalog_marks_betas_and_follows_the_repository) {
     CHECK(!plugins::refresh_catalog(0));
     CHECK(atomic_write_file(cache, read_file(served), 0644));
     CHECK(!get("phone").beta && get("gdrive").official);
+}
+
+// A distribution package: the list fetched takes plugins out and nothing else,
+// and no plugin of another version gets in.
+TEST(plugins_of_a_package_are_the_ones_it_was_reviewed_with) {
+    if (xdg::find_program("curl").empty())
+        return;
+    const std::string root = private_dir("plugin-fixed"), cache = path_join(root, "cache/flo/plugins.json"),
+                      mirror = path_join(root, "mirror");
+    Env data("XDG_DATA_HOME", path_join(root, "data")), cached("XDG_CACHE_HOME", path_join(root, "cache")),
+        fixed("FLO_TEST_FIXED_PLUGINS", "1"), betas("FLO_TEST_BETA_PLUGINS", "0"),
+        from("FLO_PLUGIN_BASE_URL", "file://" + mirror);
+    const auto get = [](const char *id) {
+        plugins::PluginInfo p;
+        plugins::find_plugin(id, p);
+        return p;
+    };
+    const auto offered = [] {
+        std::size_t n = 0;
+        for (const auto &p : plugins::list_plugins())
+            n += p.offered;
+        return n;
+    };
+    const std::size_t reviewed = offered();
+    CHECK(reviewed >= 21);
+    CHECK(make_dirs(path_dirname(cache), 0755) && make_dirs(mirror, 0755));
+
+    // Left by any Flo, also a newer one of the user's own.
+    const auto keep = [&](const std::string &plugins) {
+        CHECK(atomic_write_file(cache, "{\"format\":1,\"flo\":\"999.0\",\"plugins\":[" + plugins + "]}", 0644));
+    };
+    const std::string name = get("git").name;
+    keep("{\"id\":\"dropbox\",\"tested\":\"0.0.1\"},{\"id\":\"fresh\",\"name\":\"Fresh\",\"group\":\"tool\","
+         "\"arch\":\"any\",\"tested\":\"0.0.1\"},{\"id\":\"git\",\"name\":\"Other\",\"tested\":\"0.0.1\"},"
+         "{\"id\":\"pdf\"},{\"id\":\"convert\",\"tested\":\"999.0\"},{\"id\":\"checksums\",\"tested\":\"yes\"}");
+    CHECK(get("dropbox").beta && !get("dropbox").offered);
+    CHECK(get("fresh").id.empty());
+    CHECK(get("git").offered && get("git").name == name);
+    CHECK(!get("pdf").offered && !get("convert").offered && !get("checksums").offered); // beta again
+    CHECK(get("gdrive").id.empty());                                                    // withdrawn
+    CHECK_EQ(offered(), std::size_t(1));
+    std::string err;
+    CHECK(!plugins::install_plugin("dropbox", "", err) && err.find("beta") != std::string::npos);
+    CHECK(!plugins::install_plugin("fresh", "", err) && err.find("Unknown") != std::string::npos);
+    CHECK(!plugins::install_plugin("gdrive", "", err) && err.find("Unknown") != std::string::npos);
+
+    // Only this version's archive, and never the latest instead.
+    CHECK(!plugins::install_plugin("git", "999.0", err) && err.find("own version") != std::string::npos);
+    CHECK(!plugins::install_plugin("git", "", err));
+    CHECK(err.find(std::string("flo-plugin-git-") + FLO_VERSION) != std::string::npos);
+    CHECK(!plugins::install_plugin("git", "../x", err) && err.find("Invalid version") != std::string::npos);
+
+    // A beta installed by another build stays, and isn't updated from here.
+    const std::string dir = path_join(plugins::plugins_dir(), "dropbox");
+    CHECK(make_dirs(dir, 0755));
+    write_file(path_join(dir, "manifest.json"),
+               "{\"id\":\"dropbox\",\"name\":\"Dropbox\",\"version\":\"0.0.1\",\"entry\":\"run.sh\"}");
+    write_file(path_join(dir, "run.sh"), "#!/bin/sh\n");
+    CHECK(::chmod(path_join(dir, "run.sh").c_str(), 0755) == 0);
+    CHECK(get("dropbox").installed && get("dropbox").offered && !get("dropbox").outdated());
+    CHECK(!plugins::install_plugin("dropbox", FLO_VERSION, err) && err.find("beta") != std::string::npos);
+    {
+        Env all("FLO_TEST_BETA_PLUGINS", "1");
+        CHECK(get("dropbox").outdated());
+    }
+}
+
+// The checksum has to be of the archive asked for.
+TEST(plugins_refuse_a_checksum_of_another_file) {
+    const std::string root = private_dir("plugin-sum"), file = path_join(root, "a.tar.gz"), sum = file + ".sha256";
+    const std::string empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    write_file(file, "x");
+    std::string err;
+    write_file(sum, empty + "  /dev/null\n");
+    CHECK(!updater::check_sha256(file, sum, "a.tar.gz", err));
+    CHECK(atomic_write_file(sum, empty + "  a.tar.gz\n", 0644));
+    CHECK(!updater::check_sha256(file, sum, "a.tar.gz", err) && err.find("SHA-256") != std::string::npos);
+    CHECK(atomic_write_file(file, "", 0644));
+    CHECK(updater::check_sha256(file, sum, "a.tar.gz", err));
 }

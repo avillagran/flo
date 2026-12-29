@@ -309,7 +309,7 @@ bool compute_file_sha256(const std::string &file_path, std::string &out_hex, std
     } else if (!xdg::find_program("shasum").empty()) {
         argv = {"shasum", "-a", "256", file_path};
     } else {
-        error = "sha256sum or shasum is required to verify updates";
+        error = "sha256sum or shasum is required to verify downloads";
         return false;
     }
     const ProcessResult res = run_process(argv, opt);
@@ -567,6 +567,16 @@ bool valid_tag(const std::string &tag) {
             return false;
     }
     return true;
+}
+
+bool check_sha256(const std::string &path, const std::string &sha_path, const std::string &filename,
+                  std::string &error) {
+    std::string expected, actual;
+    if (!parse_expected_sha256(sha_path, filename, expected, error) || !compute_file_sha256(path, actual, error))
+        return false;
+    if (expected != actual)
+        error = "SHA-256 checksum verification failed for " + filename;
+    return expected == actual;
 }
 
 int compare_versions(const std::string &a, const std::string &b) {
@@ -891,15 +901,8 @@ bool install_update(const std::string &tag, const std::string &exe_path, std::st
         return false;
     }
 
-    std::string expected_hex, actual_hex;
-    if (!parse_expected_sha256(sha_path, filename, expected_hex, error))
+    if (!check_sha256(archive_path, sha_path, filename, error))
         return false;
-    if (!compute_file_sha256(archive_path, actual_hex, error))
-        return false;
-    if (expected_hex != actual_hex) {
-        error = "SHA-256 checksum verification failed";
-        return false;
-    }
 
     const std::string bundle = macos_app_bundle_for(resolved_exe);
     if (!verify_tar_safe(archive_path, !bundle.empty(), error))

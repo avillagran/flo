@@ -177,6 +177,7 @@ bool find_plugin(const std::string &id, PluginInfo &out);
 
 // Installs an official plugin by id from GitHub Releases (this Flo's own
 // release when version is empty, or else the latest), OR installs directly from a local .tar.gz archive path.
+// With fixed_plugins() it is always the one of this Flo's version.
 // Overridable via FLO_PLUGIN_REPO (default "avillagran/flo") or
 // FLO_PLUGIN_BASE_URL (for tests / mirrors).
 bool install_plugin(const std::string &id_or_archive, const std::string &version,

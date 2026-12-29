@@ -32,6 +32,11 @@ std::string normalize_version(const std::string &tag);
 // True when `tag` is a safe release tag such as "v0.0.4" or "0.0.4-rc1".
 bool valid_tag(const std::string &tag);
 
+// True when the checksum file at `sha_path` names `filename` and holds the
+// SHA-256 of the file at `path`; otherwise false, with why.
+bool check_sha256(const std::string &path, const std::string &sha_path, const std::string &filename,
+                  std::string &error);
+
 // Compares semantic version strings (ignoring any leading 'v').
 // Returns -1 if a < b, 0 if equal, +1 if a > b.
 int compare_versions(const std::string &a, const std::string &b);

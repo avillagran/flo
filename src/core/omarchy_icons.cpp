@@ -3,6 +3,7 @@
 #include "core/fsutil.h"
 #include "core/xdg.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <sys/stat.h>
 
@@ -25,11 +26,29 @@ Kind kind_of(const std::string &path) {
 
 bool read(const std::string &path, std::string &out) { return read_file_capped(path, 1 << 20, out, false); }
 
+std::string built_in(const std::string &omarchy_path, const std::string &set) {
+    return omarchy_path + "/icons/" + set + "/flo.svg.tpl";
+}
+
 } // namespace
 
-bool sync(const std::string &config_home, const std::string &data_home) {
+bool missing_drawing(const std::string &omarchy_path, const std::string &home) {
+    // Where Omarchy keeps them, whatever XDG_STATE_HOME says.
+    const std::string current = home + "/.local/state/omarchy/current";
+    std::string set;
+    read(current + "/icons.name", set);
+    set.erase(std::min(set.find('\n'), set.size()));
+    if (set.empty())
+        set = "papercraft";
+    return !omarchy_path.empty() && set.find('/') == std::string::npos &&
+           kind_of(built_in(omarchy_path, set)) == Kind::File && kind_of(current + "/icons/flo.svg") == Kind::Missing;
+}
+
+bool sync(const std::string &config_home, const std::string &data_home, const std::string &omarchy_path) {
     bool changed = false;
     for (const Template &t : templates()) {
+        if (!omarchy_path.empty() && kind_of(built_in(omarchy_path, t.set)) == Kind::File)
+            continue;
         const std::string dir = config_home + "/omarchy/icons/" + t.set;
         const std::string file = dir + "/flo.svg.tpl";
         const Kind k = kind_of(file);

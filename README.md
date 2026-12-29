@@ -145,9 +145,11 @@ next and what is left out of this phase.
   drop (files dragged out reach other apps as `text/uri-list`), the SFTP password prompt, file operations with progress, conflict
   prompts and undo, and F1 for every shortcut. The live Omarchy theme and
   font apply throughout; the icons are Folio's line icons. Flo's own app
-  icon follows the theme too: it ships templates for Omarchy's Papercraft
-  and Arcade icon sets and writes them to `~/.config/omarchy/icons` at
-  start (a template without its `flo-icon` line is yours and stays).
+  icon follows the theme too, with templates for Omarchy's Papercraft and
+  Arcade icon sets. The package installs them beside Omarchy's own, and Flo
+  writes nothing in your Omarchy configuration; installed any other way, Flo
+  keeps them in `~/.config/omarchy/icons`, where a template without its
+  `flo-icon` line is yours and stays.
 - **Narrow windows**: the header's buttons fold by priority into one
   button that drops the rest down as a column (hover, click or Actions
   → View → Change view), the path chips always show the current folder,
@@ -325,9 +327,9 @@ each puts back what it replaced.
   `~/.local/share/icons/hicolor/scalable/apps/flo.svg`,
   `~/.local/share/xdg-desktop-portal/portals/flo.portal`, and
   `~/.local/share/dbus-1/services/org.freedesktop.impl.portal.desktop.flo.service`.
-- **User files left behind:** user-level Omarchy icon templates written at
-  startup (`~/.config/omarchy/icons/{papercraft,arcade}/flo.svg.tpl`),
-  optional plugins (`~/.local/share/flo/plugins`), settings
+- **User files left behind:** Omarchy icon templates, which only a Flo
+  that isn't the package writes
+  (`~/.config/omarchy/icons/{papercraft,arcade}/flo.svg.tpl`), optional plugins (`~/.local/share/flo/plugins`), settings
   (`~/.config/flo`), and cached thumbnails/state (`~/.local/state/flo`) are
   not removed automatically and can be deleted manually if no longer needed.
   If you migrate from `install.sh` to the system package, remove the

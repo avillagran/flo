@@ -50,14 +50,24 @@ rclone signs in).
 A plugin is a beta until its author's own accounts or devices have used it.
 Flo's own builds (from git, and the GitHub releases) offer the betas with a
 **Beta** tag. Distribution packages offer only the tested ones: they build
-with `-DFLO_SELF_UPDATE=OFF`, which also sets `-DFLO_BETA_PLUGINS=OFF`. A beta
-installed before stays, with its tag.
+with `-DFLO_SELF_UPDATE=OFF`, which also sets `-DFLO_BETA_PLUGINS=OFF` and
+`-DFLO_LIVE_PLUGINS=OFF`. A beta installed before stays, with its tag, and
+isn't updated from there.
+
+In a distribution package the plugins are the ones it was reviewed with: the
+tested ones of the release it was built from. The list described below can
+only take a plugin out, or make it a beta again. It never adds one, takes one
+out of beta or changes its texts, and only plugins of the package's own
+version are installed. So a plugin that leaves beta reaches the packages with
+the next version of Flo. A plugin taken out can't be installed any more;
+copies already installed stay. An archive the user has on disk
+(`flo plugin install ./file.tar.gz`) is theirs to install, as before.
 
 Which ones are tested comes from `plugins/catalog.json` on the `main` branch.
 Flo reads it when **Preferences → Plugins** opens and on `flo plugin list` and
 `install`, at most once an hour, never in the background; without a network
 the last copy (`~/.cache/flo/plugins.json`) or the built-in list serves. So
-taking a plugin out of beta needs a commit, not a release:
+taking a plugin out of beta for Flo's own builds needs a commit, not a release:
 
 ```sh
 tools/plugin-catalog.py tested dropbox         # since this version
@@ -68,7 +78,7 @@ git commit -am "Dropbox plugin: tested" && git push
 
 `"tested"` in the manifest is the first version of Flo it counts for; older
 ones keep it as a beta. A plugin taken out of the catalog is withdrawn, and
-one added to it shows in Flos built before it. `ctest` checks that
+one added to it shows in Flo's own builds made before it. `ctest` checks that
 `catalog.json` matches the manifests; run the script after changing one, or
 after changing Flo's version.
 
@@ -114,8 +124,9 @@ run while they do something.
 ## Installing, updating, removing
 
 - Archives come from the GitHub release of Flo's own version, and are
-  installed only if their SHA-256 matches and they hold no links or paths
-  that leave their folder.
+  installed only if the checksum is of that archive and matches, and they
+  hold no links or paths that leave their folder. A published release can't
+  be changed.
 - With automatic updates on, installed plugins are brought to Flo's version
   shortly after it starts; their setup is kept. Otherwise, and always in
   distribution packages, the plugin's page has an Update button.

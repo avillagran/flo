@@ -649,12 +649,17 @@ int App::run(const std::string &folder, const std::string &select, bool restore)
     }, this);
 
     // Flo's icon in the theme's colors under Omarchy (core/omarchy_icons.h),
-    // drawn again only when a template or the packaged icon moved. Never in a
-    // test session, whose home is a fixture.
+    // drawn again only when it wasn't yet, or a template or the packaged icon
+    // moved. Never in a test session, whose home is a fixture.
     Fl::add_timeout(2.0, [](void *) {
         if (std::getenv("FLO_TEST_RUN") || !omarchy_icons::available())
             return;
-        if (omarchy_icons::sync(xdg::config_home(), xdg::data_home()))
+        const char *omarchy = std::getenv("OMARCHY_PATH");
+        bool draw = omarchy_icons::missing_drawing(omarchy ? omarchy : "", xdg::home());
+#if !defined(FLO_NO_USER_ICONS)
+        draw = omarchy_icons::sync(xdg::config_home(), xdg::data_home(), omarchy ? omarchy : "") || draw;
+#endif
+        if (draw)
             spawn_detached({"omarchy-theme-set-icons"});
     }, nullptr);
 

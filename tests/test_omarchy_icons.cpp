@@ -55,6 +55,30 @@ TEST(omarchy_icons_sync_writes_updates_and_keeps_the_users_own) {
     CHECK_EQ(read_file(arcade), std::string("<svg><!-- mine --></svg>\n"));
 }
 
+TEST(omarchy_icons_of_the_package_need_nothing_in_the_config) {
+    const std::string root = private_dir("omarchy-icons-package");
+    const std::string config = root + "/config", omarchy = root + "/omarchy", home = root + "/home";
+    const std::string current = home + "/.local/state/omarchy/current";
+    CHECK(make_dirs(omarchy + "/icons/papercraft", 0755) && make_dirs(omarchy + "/icons/original", 0755) &&
+          make_dirs(current + "/icons", 0755));
+    CHECK(!omarchy_icons::missing_drawing(omarchy, home)); // no template there
+    write_file(omarchy + "/icons/papercraft/flo.svg.tpl", omarchy_icons::templates()[0].svg);
+
+    // Only the set Omarchy doesn't have yet is written for the user.
+    CHECK(omarchy_icons::sync(config, root + "/data", omarchy));
+    CHECK(!is_file(config + "/omarchy/icons/papercraft/flo.svg.tpl"));
+    CHECK(is_file(config + "/omarchy/icons/arcade/flo.svg.tpl"));
+
+    CHECK(omarchy_icons::missing_drawing(omarchy, home)); // Papercraft is the default
+    CHECK(!omarchy_icons::missing_drawing("", home));
+    write_file(current + "/icons.name", "original\n");
+    CHECK(!omarchy_icons::missing_drawing(omarchy, home));
+    CHECK(atomic_write_file(current + "/icons.name", "papercraft\n", 0644));
+    CHECK(omarchy_icons::missing_drawing(omarchy, home));
+    write_file(current + "/icons/flo.svg", "<svg/>");
+    CHECK(!omarchy_icons::missing_drawing(omarchy, home));
+}
+
 TEST(omarchy_icons_sync_moves_only_flos_packaged_icon) {
     const std::string root = private_dir("omarchy-icons-data");
     const std::string config = root + "/config", data = root + "/data";

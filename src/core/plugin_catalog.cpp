@@ -40,6 +40,7 @@ std::string cache_path() { return path_join(xdg::cache_home(), "flo/plugins.json
 bool parse_catalog(const std::string &text, json::Value &root) {
     return json::parse(text, root, kMaxCatalog) && root.is_object() && root["format"].type == json::Value::Number &&
            int(root["format"].number) == 1 && root["plugins"].is_array() && !root["plugins"].array.empty() &&
+           updater::valid_tag(root["flo"].str()) &&
            updater::compare_versions(root["flo"].str(), FLO_VERSION) >= 0;
 }
 
@@ -57,7 +58,7 @@ std::string catalog_url() {
 } // namespace
 
 bool CatalogPlugin::beta() const {
-    return tested.empty() || updater::compare_versions(tested, FLO_VERSION) > 0;
+    return !updater::valid_tag(tested) || updater::compare_versions(tested, FLO_VERSION) > 0;
 }
 
 bool beta_offered() {
@@ -71,7 +72,19 @@ bool beta_offered() {
 #endif
 }
 
+bool fixed_plugins() {
+    const std::string forced = xdg::test_hook("FLO_TEST_FIXED_PLUGINS");
+    if (!forced.empty())
+        return forced != "0";
+#if defined(FLO_FIXED_PLUGINS)
+    return true;
+#else
+    return false;
+#endif
+}
+
 std::vector<CatalogPlugin> catalog() {
+    const bool fixed = fixed_plugins();
     std::vector<CatalogPlugin> out;
     for (const auto &c : kCatalog)
         out.push_back({c.id, c.name, c.description, c.icon, c.group, c.arch_specific, c.linux_only, c.tested});
@@ -86,9 +99,12 @@ std::vector<CatalogPlugin> catalog() {
             named.push_back(id);
             auto it = std::find_if(out.begin(), out.end(), [&](const CatalogPlugin &p) { return p.id == id; });
             if (it != out.end()) {
-                it->tested = v["tested"].str(); // its texts stay the translated ones
+                if (!fixed || !it->beta())
+                    it->tested = v["tested"].str(); // its texts stay the translated ones
                 continue;
             }
+            if (fixed)
+                continue;
             // Newer than this Flo.
             if (v["name"].str().empty() || (!v["min_flo"].str().empty() &&
                                             updater::compare_versions(v["min_flo"].str(), FLO_VERSION) > 0))

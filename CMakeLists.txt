@@ -41,6 +41,19 @@ option(FLO_BETA_PLUGINS "Offer the plugins that are still in beta" ${FLO_SELF_UP
 if(NOT FLO_BETA_PLUGINS)
   add_compile_definitions(FLO_NO_BETA_PLUGINS=1)
 endif()
+# In a distribution package the plugins are the ones reviewed with it: the
+# list in Flo's repository can only take plugins out, and they are always
+# those of this version.
+option(FLO_LIVE_PLUGINS "Let the list in Flo's repository add plugins to this build's" ${FLO_SELF_UPDATE})
+if(NOT FLO_LIVE_PLUGINS)
+  add_compile_definitions(FLO_FIXED_PLUGINS=1)
+endif()
+# A distribution package installs packaging/omarchy-icons beside Omarchy's own
+# icon sets, so Flo writes nothing in the user's Omarchy configuration.
+option(FLO_USER_ICONS "Write Flo's icon templates in ~/.config/omarchy/icons" ${FLO_SELF_UPDATE})
+if(NOT FLO_USER_ICONS)
+  add_compile_definitions(FLO_NO_USER_ICONS=1)
+endif()
 
 # Code-size and link hygiene for all product targets (tests keep exceptions
 # enabled for tests/harness.cpp).
