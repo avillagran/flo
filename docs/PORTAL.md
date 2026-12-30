@@ -65,8 +65,12 @@ System → Default
 applications → "Use Flo as the file chooser" writes user-level copies under
 `$XDG_DATA_HOME` (`~/.local/share/xdg-desktop-portal/portals/flo.portal` and
 `~/.local/share/dbus-1/services/…service`, `Exec=` pointing at the running
-Flo binary). Being registered changes nothing by itself: a portal
-configuration has to name Flo.
+Flo binary). Being registered changes nothing with the configuration Omarchy
+ships, which names its file choosers. Flo is used only when a portal
+configuration names it or uses `*`: that takes the backends whose `UseIn=`
+matches the desktop first and then the rest by name. None of these file
+choosers lists Hyprland there, so on Hyprland `flo` comes before `folio` and
+`gtk`.
 
 ## Choosing Flo (user level, no root)
 
@@ -84,12 +88,14 @@ Checked on this system with xdg-desktop-portal 1.22.1 (`xdg-desktop-portal
   beats a system `hyprland-portals.conf`, but a user `hyprland-portals.conf`
   hides the user's `portals.conf`.
 
-Omarchy on Hyprland ships `/usr/share/xdg-desktop-portal/hyprland-portals.conf`
-(`default=hyprland;gtk`); xdg-desktop-portal-hyprland has no file chooser, so
-files are picked by xdg-desktop-portal-gtk. On this machine the user already
-has `~/.config/xdg-desktop-portal/hyprland-portals.conf`
-(`default=hyprland;gtk`, the Secret portal on gnome-keyring), so that is the
-file to edit.
+Omarchy gives new users `~/.config/xdg-desktop-portal/hyprland-portals.conf`
+with `org.freedesktop.impl.portal.FileChooser=folio;gtk` and
+`default=hyprland;gtk`, and a migration adds the `FileChooser` line to existing
+ones, so Folio picks files and that is the file to edit.
+Without that file, the `hyprland` package's
+`/usr/share/xdg-desktop-portal/hyprland-portals.conf` (`default=hyprland;gtk`)
+applies; xdg-desktop-portal-hyprland has no file chooser, so
+xdg-desktop-portal-gtk picks files.
 
 "Use Flo as the file chooser" (Preferences → System) does
 exactly this, after a confirmation: registers the backend for the user when

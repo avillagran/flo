@@ -385,7 +385,8 @@ ctest --test-dir build
 
 To install as a package, `cd packaging && makepkg -si` (desktop entry for
 `inode/directory`, icon, `flo` and `flo-thumbnailer`, and the file chooser's
-`flo.portal` and D-Bus service, used only when a portals.conf names Flo). The package builds
+`flo.portal` and D-Bus service, used only when a portals.conf names Flo or
+uses `*`; see [docs/PORTAL.md](docs/PORTAL.md)). The package builds
 cleanly with `BUILDDIR`, `PKGDEST` and `SRCDEST` pointing into `build/`
 (checked 2026-11-11: a 1.5 MiB `flo-0.1.0-1-x86_64.pkg.tar.zst` with all
 translations, FLTK

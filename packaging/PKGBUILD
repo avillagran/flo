@@ -65,7 +65,7 @@ package() {
   install -Dm644 packaging/flo.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/flo.svg"
   install -Dm644 packaging/flo.desktop "$pkgdir/usr/share/applications/flo.desktop"
   # The desktop portal's file chooser backend (docs/PORTAL.md); used only
-  # when a portals.conf names it.
+  # when a portals.conf names it or uses `*`.
   install -Dm644 packaging/flo.portal "$pkgdir/usr/share/xdg-desktop-portal/portals/flo.portal"
   install -Dm644 packaging/org.freedesktop.impl.portal.desktop.flo.service \
     "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.flo.service"
